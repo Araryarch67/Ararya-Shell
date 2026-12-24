@@ -40,7 +40,8 @@ Scope {
 
     function parse(json) {
         const cats = new Map();
-        for (const b of JSON.parse(json)) {
+        let binds = []; try { binds = JSON.parse(json); } catch (e) {}      // Hyprland did not answer
+        for (const b of binds) {
             const keys = Binds.canon([...Binds.order.filter(m => b.modmask & Binds.bits[m]), b.key].join(" + "));
             if (Config.s.binds[keys] === false) continue;      // turned off in Settings
             const m = /^([^:]+):\s*(.+)$/.exec(b.description);

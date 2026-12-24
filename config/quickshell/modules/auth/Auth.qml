@@ -13,22 +13,26 @@ import qs.components
 Scope {
     id: root
     property var fake: null
-    readonly property var flow: fake ?? agent.item?.flow ?? null
-    readonly property bool active: !!flow && (fake ? true : agent.item?.isActive ?? false)     // the flow arrives after isActive
+    readonly property var flow: fake ?? agent?.flow ?? null
+    readonly property bool active: !!flow && (fake ? true : agent?.isActive ?? false)     // the flow arrives after isActive
 
     Process {
         running: true
         stdinEnabled: true
-        command: ["setsid", "sh", "-c", "trap '' TERM HUP INT; systemctl --user stop hyprpolkitagent; echo free; cat >/dev/null; sleep 2; pgrep -u \"$(id -u)\" -x 'qs|quickshell' >/dev/null || systemctl --user start hyprpolkitagent"]
-        stdout: SplitParser { onRead: agent.active = true }
+        command: ["setsid", "sh", "-c", "trap '' TERM HUP INT; systemctl --user stop hyprpolkitagent; for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -u \"$(id -u)\" -x hyprpolkitagent >/dev/null || break; sleep 0.3; done; sleep 0.4; echo free; cat >/dev/null; sleep 2; pgrep -u \"$(id -u)\" -x 'qs|quickshell' >/dev/null || systemctl --user start hyprpolkitagent"]
+        stdout: SplitParser { onRead: if (!root.agent) { root.agent = maker.createObject(root); ask.start(); } }
     }
-    Loader { id: agent; active: false; sourceComponent: PolkitAgent {} }
-    // the other agent may need a moment to let go
+    // One try only, and what was refused stays: Quickshell crashes when a refused agent is destroyed
+    property var agent: null
+    Component { id: maker; PolkitAgent {} }
     Timer {
-        property int tries: 0
-        interval: 1500; repeat: true
-        running: agent.active && !(agent.item?.isRegistered ?? false) && tries < 6
-        onTriggered: { tries++; agent.active = false; agent.active = true; if (tries === 6) { console.warn("could not become the polkit agent, leaving it to hyprpolkitagent"); agent.active = false; Quickshell.execDetached(["systemctl", "--user", "start", "hyprpolkitagent"]); } }
+        id: ask
+        interval: 4000
+        onTriggered: {
+            if (root.agent.isRegistered) return;
+            console.warn("could not become the polkit agent, leaving it to hyprpolkitagent");
+            Quickshell.execDetached(["systemctl", "--user", "start", "hyprpolkitagent"]);
+        }
     }
 
     property bool open: false
