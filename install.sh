@@ -61,9 +61,9 @@ if [ -d "$conf/quickshell" ] && [ ! -e "$conf/quickshell/modules/drawers/Drawers
     mkdir -p "$backup/.config"; mv "$conf/quickshell" "$backup/.config/quickshell"
 fi
 say "Copying files"
-for d in quickshell hypr ararya-lock matugen kitty fastfetch gtk-3.0 gtk-4.0; do tree "$here/config/$d" "$conf/$d"; done
+for d in quickshell hypr ararya-lock matugen kitty fastfetch gtk-3.0 gtk-4.0 xdg-desktop-portal; do tree "$here/config/$d" "$conf/$d"; done
 tree "$here/data" "$data"
-chmod +x "$conf"/hypr/scripts/*.sh "$conf"/matugen/scripts/* "$conf"/quickshell/scripts/*.{sh,py}
+chmod +x "$conf"/hypr/scripts/*.sh "$conf"/matugen/scripts/* "$conf"/quickshell/scripts/*.{sh,py} "$conf"/quickshell/scripts/bin/*
 if [ ! -e "$HOME/.vimrc" ]; then put "$here/config/vim/vimrc" "$HOME/.vim/vimrc"; fi
 if [ -e "$conf/hypr/hyprland.conf" ]; then
     mkdir -p "$backup/.config/hypr"; mv "$conf/hypr/hyprland.conf" "$backup/.config/hypr/"      # the Lua file takes over
@@ -96,6 +96,13 @@ for file in "${!now[@]}"; do printf '%s %s\n' "${now[$file]}" "$file"; done > "$
 # the portal for screen sharing reads its settings only when it starts; one that is sharing right now is left alone
 share="$conf/hypr/xdph.conf"
 if [ "${before[$share]:-}" != "${now[$share]:-}" ] && ! pw-dump 2>/dev/null | grep -q xdph-streaming; then systemctl --user try-restart xdg-desktop-portal-hyprland 2>/dev/null || true; fi
+
+# the one for choosing files too: without this it finds our dialogs at the next login
+portals="$conf/xdg-desktop-portal/hyprland-portals.conf"
+if [ "${before[$portals]:-}" != "${now[$portals]:-}" ] && ! pw-dump 2>/dev/null | grep -q xdph-streaming; then
+    busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig >/dev/null 2>&1 || true
+    systemctl --user try-restart xdg-desktop-portal 2>/dev/null || true
+fi
 
 say "Setting the colors"
 settings="$conf/quickshell/settings.json"

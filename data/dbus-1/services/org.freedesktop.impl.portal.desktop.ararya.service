@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.ararya
+Exec=/bin/sh -c 'exec "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/scripts/portal.py"'

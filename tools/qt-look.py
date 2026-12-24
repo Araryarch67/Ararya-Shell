@@ -36,6 +36,10 @@ for v in ('5','6'):
         f='Space Grotesk,11,-1,5,500,0,0,0,0,0,0,0,0,0,0,1'; m='Iosevka Nerd Font,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1'
         if v=='5': f='Space Grotesk,11,-1,5,57,0,0,0,0,0'; m='Iosevka Nerd Font,11,-1,5,50,0,0,0,0,0'
         put(q,{'Fonts':{'general':f'"{f}"','fixed':f'"{m}"'},'Interface':{'stylesheets':str(h/f'.config/qt6ct/qss/ararya.qss'),'menus_have_icons':'true','toolbutton_style':'4'}})
+# VLC: its controls in connected groups (the style paints them, see qtstyle/vlc.h). Your own arrangement stays
+v=h/'.config/vlc/vlc-qt-interface.conf'
+if 'MainToolbar2' not in (v.read_text(errors='replace') if v.exists() else ''):
+    put(v,{'MainWindow':{'MainToolbar2':'"35-4;42;65;19;3;0-2;4;20;65;1;11;10;9;7"','FSCtoolbar':'"35-4;65;19;3;0-2;4;20;65;8"','status-bar-visible':'false'}})
 # the sidebar keeps only the places people use
 b=h/'.local/share/user-places.xbel'
 if b.exists():

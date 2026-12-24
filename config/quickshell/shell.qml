@@ -12,6 +12,7 @@ import qs.modules.background
 import qs.modules.backup
 import qs.modules.cheatsheet
 import qs.modules.dev
+import qs.modules.dialogs
 import qs.modules.disks
 import qs.modules.drawers
 import qs.modules.emulator
@@ -55,6 +56,8 @@ ShellRoot {
     Switcher {}
     Screenshot {}
     Share {}
+    Dialogs {}
+    ConfigErrors {}
     LazyLoader { active: Shell.settings; Settings {} }
     LazyLoader { active: Shell.disks; DiskWindow {} }
     LazyLoader { active: Shell.updates; UpdateWindow {} }

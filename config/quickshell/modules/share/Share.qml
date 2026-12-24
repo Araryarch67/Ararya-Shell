@@ -71,18 +71,15 @@ Scope {
         command: ["setpriv", "--pdeathsig", "TERM", "tail", "--pid=" + root.from, "-f", "/dev/null"]
         onExited: if (root.at !== "") { pen.running = false; root.at = ""; root.drawing = false; }
     }
-    FileView {
-        id: question
-        blockLoading: true
-        printErrors: false
-    }
+    // a new one each time: one that gets another path may still have the old text
+    Component { id: reader; FileView { blockLoading: true; printErrors: false } }
     IpcHandler {
         target: "share"
         function ask(folder: string, pid: int): string {
             if (root.at !== "") root.cancel();
-            question.path = folder + "/ask.json";
+            const file = reader.createObject(root, { path: folder + "/ask.json" });
             let q;
-            try { q = JSON.parse(question.text()); } catch (e) { return "unreadable"; }
+            try { q = JSON.parse(file.text()); } catch (e) { return "unreadable"; } finally { file.destroy(); }
             Shell.close();
             Hyprland.refreshMonitors(); Hyprland.refreshWorkspaces(); Hyprland.refreshToplevels();
             root.ask = q;
@@ -148,7 +145,7 @@ Scope {
                             Cookie {
                                 id: badge
                                 width: 56; height: 56
-                                color: Theme.selected; depth: 0.07
+                                color: Theme.selected
                                 NumberAnimation on rotation { from: 0; to: 360; duration: 16000; loops: Animation.Infinite; running: root.open && !Config.calm }
                             }
                             Icon { anchors.centerIn: badge; text: "screen_share"; size: 25; filled: true; color: Theme.selectedText }

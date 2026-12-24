@@ -57,6 +57,9 @@ Singleton {
             property real termSize: 12
             property real termOpacity: 1
             property bool clip: true              // keep a clipboard history
+            property bool pickGrid: true          // the file chooser: pictures or rows
+            property bool pickHidden: false
+            property string pickSort: "name"      // name, date, size
             property list<string> emoji: []       // the last ones you used
             property string recSound: "system"    // system, mic, none
             property bool updCheck: true

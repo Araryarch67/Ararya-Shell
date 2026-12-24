@@ -13,6 +13,9 @@
 #include <QTimer>
 #include <QWidget>
 
+#include <QtMath>
+#include "vlc.h"
+
 static bool isPlaces(const QWidget *w)
 {
     for (; w; w = w->parentWidget())
@@ -88,6 +91,7 @@ public:
     void polish(QWidget *w) override
     {
         QProxyStyle::polish(w);
+        if (VlcLook::here()) { if (!vlc) vlc = new VlcLook(const_cast<Ararya *>(this)); vlc->polish(w); return; }
         if (!w->inherits("KFilePlacesView")) return;
         w->removeEventFilter(this);
         w->installEventFilter(this);
@@ -136,6 +140,7 @@ private:
         if (v->minimumWidth() != width) v->setMinimumWidth(width);
     }
 
+    VlcLook *vlc = nullptr;
     static constexpr int inset = 10;
 };
 
@@ -153,3 +158,4 @@ public:
 };
 
 #include "ararya.moc"
+#include "vlc.moc"

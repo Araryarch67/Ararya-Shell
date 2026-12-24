@@ -1,0 +1,41 @@
+#!/usr/bin/env -S python3 -I
+"""Questions of Hyprland itself, such as "not responding", asked by the shell. This folder comes first in Hyprland's PATH.
+Prints the button that was pressed, like the original, which is used when the shell is not there."""
+import json, os, shutil, signal, subprocess, sys, tempfile, time
+from pathlib import Path
+
+
+def usual(): os.execv("/usr/bin/hyprland-dialog", ["hyprland-dialog", *sys.argv[1:]])
+
+
+def shell(*a):
+    try: r = subprocess.run(["qs", "ipc", "call", "dialog", *a], capture_output=True, text=True, timeout=4, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired): return ""
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def main():
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    given, args = {}, sys.argv[1:]
+    while args:
+        a = args.pop(0)
+        if a in ("--title", "--apptitle", "--text", "--buttons") and args: given[a[2:]] = args.pop(0)
+        else: usual()
+    buttons = [b for b in given.get("buttons", "").split(";") if b] or ["OK"]
+    home, said = Path(tempfile.mkdtemp(prefix="ararya-ask-", dir=os.environ.get("XDG_RUNTIME_DIR"))), None
+    try:
+        (home / "ask.json").write_text(json.dumps({"kind": "note", "title": given.get("apptitle") or given.get("title", ""), "body": given.get("text", ""), "buttons": buttons}))
+        if shell("ask", str(home), str(os.getpid())) == "ok":
+            f, look = home / "answer", time.monotonic() + 2
+            while said is None:
+                time.sleep(0.06)
+                if f.exists() and (t := f.read_text()).endswith("\n"): said = json.loads(t) or {}
+                elif time.monotonic() > look:
+                    if shell("asking", str(home)) != "yes" and not f.exists(): break
+                    look = time.monotonic() + 2
+    finally: shutil.rmtree(home, ignore_errors=True)
+    if said is None: usual()
+    if "button" in said: print(said["button"], flush=True)
+
+
+main()

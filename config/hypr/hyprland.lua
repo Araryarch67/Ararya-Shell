@@ -10,6 +10,14 @@
 -- require("myColors")
 
 
+-- The shell shows mistakes in this config (modules/dialogs/ConfigErrors.qml). When it does not run, Hyprland does it.
+do
+    local p = io.popen("pgrep -u $(id -u) -x 'qs|quickshell'")
+    local on = p and p:read("l")
+    if p then p:close() end
+    hl.config({ debug = { suppress_errors = on ~= nil } })
+end
+
 -- Changes from Ararya Shell Settings > Hyprland; must stay above everything else
 pcall(require, "gui")
 -- Shortcut changes from Ararya Shell Settings; must come before the first hl.bind
@@ -73,6 +81,11 @@ hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("QT_PLUGIN_PATH", os.getenv("HOME") .. "/.local/lib/qt6/plugins") -- the "Ararya" Qt style
 hl.env("QT_QPA_PLATFORMTHEME", "qt5ct") -- dikenali qt5ct dan qt6ct
+
+-- Questions of Hyprland itself ("not responding") are asked by the shell: scripts/bin comes first
+local shellBin = os.getenv("HOME") .. "/.config/quickshell/scripts/bin"
+local path = os.getenv("PATH") or "/usr/local/bin:/usr/bin"
+if not path:find(shellBin, 1, true) then hl.env("PATH", shellBin .. ":" .. path) end
 
 
 -----------------------

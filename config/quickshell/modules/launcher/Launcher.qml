@@ -108,10 +108,8 @@ FocusScope {
         onExited: if (about !== root.asked) Qt.callLater(find.look)
     }
     function entry(path) {
-        const folder = path.endsWith("/"), clean = path.replace(/\/$/, ""), cut = clean.lastIndexOf("/"), name = clean.slice(cut + 1), ext = name.split(".").pop().toLowerCase();
-        const kind = [["image", "png jpg jpeg webp gif svg avif bmp"], ["movie", "mp4 mkv webm mov avi"], ["music_note", "mp3 flac ogg wav opus m4a"], ["picture_as_pdf", "pdf"], ["folder_zip", "zip tar gz xz zst 7z rar iso"],
-            ["code", "js ts jsx tsx py rs go c h cpp java kt lua sh qml html css json toml yaml yml php rb dart vue svelte"], ["table", "csv xlsx xls ods"], ["article", "md txt doc docx odt rtf"]].find(k => k[1].split(" ").includes(ext));
-        return { name, comment: clean.slice(0, cut).replace(home, "~"), glyph: folder ? "folder" : kind && name.includes(".") ? kind[0] : "draft", path: clean };
+        const folder = path.endsWith("/"), clean = path.replace(/\/$/, ""), cut = clean.lastIndexOf("/"), name = clean.slice(cut + 1);
+        return { name, comment: clean.slice(0, cut).replace(home, "~"), glyph: Files.icon(name, folder), path: clean };
     }
     function reveal(path) {
         Shell.close();
