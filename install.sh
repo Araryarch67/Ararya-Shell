@@ -15,7 +15,7 @@ packages=(
     qt6-multimedia qt6-multimedia-ffmpeg qt6-5compat qt6-svg qt6-wayland qt5-wayland qt5ct qt6ct breeze
     kitty dolphin ark ffmpegthumbs kio-extras fastfetch vim firefox
     pipewire wireplumber pipewire-pulse pavucontrol networkmanager network-manager-applet bluez blueman upower power-profiles-daemon brightnessctl
-    grim slurp wl-clipboard wf-recorder hyprsunset tesseract tesseract-data-eng pacman-contrib pciutils libnotify xdg-utils udisks2 dosfstools efibootmgr python gcc pkgconf qt6-base
+    grim slurp wl-clipboard wf-recorder hyprsunset tesseract tesseract-data-eng pacman-contrib pciutils libnotify xdg-utils udisks2 restic kdeconnect sshfs dosfstools efibootmgr python gcc pkgconf qt6-base
     adw-gtk-theme tela-circle-icon-theme-standard ttf-material-symbols-variable ttf-iosevka-nerd ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji
 )
 # for Ararya Emulator; about 150 MB, so it is a choice

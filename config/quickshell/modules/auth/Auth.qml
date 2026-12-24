@@ -34,7 +34,7 @@ Scope {
     property bool open: false
     property bool alive: false        // stays a moment longer, for the way out
     onOpenChanged: if (open) { gone.stop(); alive = true; } else gone.start()
-    Timer { id: gone; interval: 260 * Config.s.speed; onTriggered: root.alive = false }
+    Timer { id: gone; interval: 260 * Config.speed; onTriggered: root.alive = false }
     property bool wrong: false
     property bool passed: false
     property bool busy: false
@@ -45,7 +45,7 @@ Scope {
         if (active) { message = flow.message; action = flow.actionId; who = flow.selectedIdentity?.displayName || flow.selectedIdentity?.name || Quickshell.env("USER"); passed = false; wrong = false; busy = false; open = true; }
         else { busy = false; if (passed) bye.start(); else open = false; }
     }
-    Timer { id: bye; interval: 420 * Config.s.speed; onTriggered: root.open = false }
+    Timer { id: bye; interval: 420 * Config.speed; onTriggered: root.open = false }
     Connections {
         target: root.flow
         function onAuthenticationSucceeded() { root.passed = true; root.busy = false; }
@@ -79,7 +79,7 @@ Scope {
                 anchors.fill: parent
                 property bool made: false
                 property real p: made && root.open ? 1 : 0
-                Behavior on p { Anim { type: root.open ? Anim.Spatial : Anim.Accel; duration: (root.open ? 620 : 240) * Config.s.speed } }
+                Behavior on p { Anim { type: root.open ? Anim.Spatial : Anim.Accel; duration: (root.open ? 620 : 240) * Config.speed } }
                 Component.onCompleted: made = true
                 Rectangle { anchors.fill: parent; color: "black"; opacity: 0.55 * Math.min(1, stage.p) }
                 MouseArea { anchors.fill: parent; hoverEnabled: true }
@@ -182,7 +182,7 @@ Scope {
                                         bumps: [4, 6, 3, 8, 5][index % 5]; depth: [0.12, 0.12, 0.16, 0.1, 0.13][index % 5]
                                         Component.onCompleted: { grow.start(); turn.start(); }
                                         Anim { id: grow; target: dot; property: "scale"; from: 0; to: 1; type: Anim.FastSpatial }
-                                        Anim { id: turn; target: dot; property: "rotation"; from: -140; to: 0; type: Anim.Decel; duration: 420 * Config.s.speed }
+                                        Anim { id: turn; target: dot; property: "rotation"; from: -140; to: 0; type: Anim.Decel; duration: 420 * Config.speed }
                                     }
                                 }
                             }

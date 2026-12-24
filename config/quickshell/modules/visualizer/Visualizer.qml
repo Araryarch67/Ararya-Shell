@@ -14,9 +14,9 @@ PanelWindow {
     // tiled and full screen windows cover the desktop, so stop drawing behind them
     readonly property var windows: Hyprland.monitorFor(screen)?.activeWorkspace?.toplevels.values ?? []
     readonly property bool covered: windows.some(w => !w.lastIpcObject?.floating || w.lastIpcObject.fullscreen > 0)
-    readonly property bool seen: Config.s.viz && !covered && !Shell.placing
+    readonly property bool seen: Config.s.viz && !Config.saving && !covered && !Shell.placing
 
-    visible: Config.s.viz && !Shell.placing
+    visible: Config.s.viz && !Config.saving && !Shell.placing
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "ararya-visualizer"

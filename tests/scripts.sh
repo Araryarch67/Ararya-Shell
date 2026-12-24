@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# The scripts that touch files, on made-up ones. Runs in a home of its own.
+set -euo pipefail
+S=${SCRIPTS:-$HOME/.config/quickshell/scripts}
+T=$(mktemp -d); trap 'chmod -R u+w "$T"; rm -rf "$T"' EXIT
+export HOME=$T/home XDG_CONFIG_HOME=$T/home/.config XDG_STATE_HOME=$T/home/.local/state; mkdir -p "$HOME/work" "$T/disk" "$T/bin"
+ok() { echo "ok   $1"; }; no() { echo "FAIL $1"; exit 1; }
+val() { python3 -c "import json,sys; d=json.loads(sys.stdin.read().strip().split('\n')[-1]); print($1)"; }
+
+echo "== clean"
+mkdir -p "$HOME/work/app/node_modules/a" "$HOME/work/plain/node_modules"; echo '{}' > "$HOME/work/app/package.json"
+head -c 3000000 /dev/urandom > "$HOME/work/app/node_modules/a/big"; head -c 3000000 /dev/urandom > "$HOME/work/plain/node_modules/mine"
+[ "$(python3 -I "$S/clean.py" list | val 'len(d)')" = 1 ] && ok "finds only the real one" || no "list"
+python3 -I "$S/clean.py" remove "$HOME/work/plain/node_modules" "$HOME/work" | grep -q '"freed": 0' && [ -e "$HOME/work/plain/node_modules/mine" ] && ok "refuses the others" || no "refuse"
+
+echo "== backup"
+cat > "$T/bin/lsblk" <<X
+#!/bin/sh
+echo '{"blockdevices":[{"path":"/dev/test","type":"disk","uuid":"T-1","label":"Vault","size":9000000000,"fstype":"ext4","mountpoints":["$T/disk"],"fsavail":8000000000,"tran":"usb","rm":true,"hotplug":true,"model":""}]}'
+X
+chmod +x "$T/bin/lsblk"; export PATH=$T/bin:$PATH
+b() { python3 -I "$S/backup.py" "$@"; }
+echo "first" > "$HOME/work/note [1] \$x.txt"; mkdir "$HOME/.cache"; echo junk > "$HOME/.cache/junk"
+echo short | b setup T-1 | grep -q "8 characters" && ok "short password refused" || no "short"
+echo "correct horse" | b setup T-1 | grep -q '"done": true' && ok "set up" || no "setup"
+[ "$(stat -c %a "$HOME/.config/ararya/backup.key")" = 600 ] && ok "password file is private" || no "mode"
+b run | tail -1 | grep -q '"done": true' && ok "first backup" || no "run"
+id=$(b state | val 'd["items"][0]["id"]')
+b files "$id" "$HOME/work" | grep -q 'note \[1\]' && ok "looks inside" || no "files"
+b files "$id" "$HOME" | grep -q '\.cache' && no "cache is in it" || ok "cache left out"
+b files "$id" "$HOME/work/app" | grep -q node_modules && no "node_modules is in it" || ok "node_modules left out"
+b files "$id" "$HOME/work/plain" | grep -q node_modules && ok "a folder that only looks like it is kept" || no "plain"
+echo "second" > "$HOME/work/note [1] \$x.txt"
+got=$(b restore "$id" "$HOME/work/note [1] \$x.txt" | val 'd["to"]'); [ "$(cat "$got")" = first ] && [ "$(cat "$HOME/work/note [1] \$x.txt")" = second ] && ok "old file back, new one untouched" || no "restore"
+got=$(b restore "$id" "$HOME/work" | val 'd["to"]'); [ -s "$got/plain/node_modules/mine" ] && ok "whole folder back" || no "folder"
+b restore "$id" "$HOME/nothing" | grep -q '"error"' && ok "missing file says so" || no "missing"
+b leave >/dev/null; echo "wrong horse" | b setup T-1 | grep -q "does not open" && [ ! -e "$HOME/.config/ararya/backup.key" ] && ok "wrong password refused" || no "wrong"
+echo "correct horse" | b setup T-1 | grep -q '"old": true' && [ "$(b state | val 'len(d["items"])')" = 1 ] && ok "opens old backups again" || no "reopen"
+
+echo "== phone"
+QT_QPA_PLATFORM=offscreen timeout 40 dbus-run-session -- python3 -I "$S/phone.py" list | tee "$T/phone"; grep -q '"list": \[\]' "$T/phone" && ok "KDE Connect answers" || no "phone"

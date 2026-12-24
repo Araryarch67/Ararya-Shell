@@ -68,7 +68,7 @@ PanelWindow {
         id: run
         target: blend; property: "t"
         from: 0; to: 1
-        duration: (blend.style === 3 ? 800 : 1400) * Math.max(0.3, Config.s.speed)
+        duration: (blend.style === 3 ? 800 : 1400) * Math.max(0.3, Config.speed)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: [0.4, 0, 0.3, 1, 1, 1]
         onFinished: {

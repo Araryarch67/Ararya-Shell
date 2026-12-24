@@ -20,7 +20,7 @@ Singleton {
 
     // glides between daylight and the chosen warmth
     property real shown: on ? Config.s.nightTemp : 6500
-    Behavior on shown { NumberAnimation { duration: 1800 * Config.s.speed; easing.type: Easing.InOutSine } }
+    Behavior on shown { NumberAnimation { duration: 1800 * Config.speed; easing.type: Easing.InOutSine } }
     readonly property bool needed: on || shown < 6450
     readonly property int step: Math.round(shown / 50) * 50
     onStepChanged: if (sun.running && !pace.running) pace.start()

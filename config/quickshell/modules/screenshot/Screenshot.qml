@@ -146,14 +146,14 @@ Scope {
                 property real vy: sel.y
                 property real vw: sel.width
                 property real vh: sel.height
-                Behavior on vx { enabled: pick.glide && !pick.dragging; Anim { type: Anim.Decel; duration: 280 * Config.s.speed } }
-                Behavior on vy { enabled: pick.glide && !pick.dragging; Anim { type: Anim.Decel; duration: 280 * Config.s.speed } }
-                Behavior on vw { enabled: pick.glide && !pick.dragging; Anim { type: Anim.Decel; duration: 280 * Config.s.speed } }
-                Behavior on vh { enabled: pick.glide && !pick.dragging; Anim { type: Anim.Decel; duration: 280 * Config.s.speed } }
+                Behavior on vx { enabled: pick.glide && !pick.dragging; Anim { type: Anim.Decel; duration: 280 * Config.speed } }
+                Behavior on vy { enabled: pick.glide && !pick.dragging; Anim { type: Anim.Decel; duration: 280 * Config.speed } }
+                Behavior on vw { enabled: pick.glide && !pick.dragging; Anim { type: Anim.Decel; duration: 280 * Config.speed } }
+                Behavior on vh { enabled: pick.glide && !pick.dragging; Anim { type: Anim.Decel; duration: 280 * Config.speed } }
                 property real dark: 0
                 property real shade: eye ? 0 : dark
                 Behavior on shade { Anim { type: Anim.Effects } }
-                Anim on dark { to: 0.45; type: Anim.Effects; duration: 300 * Config.s.speed }
+                Anim on dark { to: 0.45; type: Anim.Effects; duration: 300 * Config.speed }
 
                 function hoverWindow(x, y) {
                     const w = root.windows.find(r => x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height);

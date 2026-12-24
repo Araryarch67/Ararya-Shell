@@ -15,7 +15,7 @@ Shape {
     property bool moving: false
     property real phase: 0
     property real grown: 0            // fills up when it appears
-    NumberAnimation on grown { from: 0; to: 1; duration: 1100 * Config.s.speed; easing.type: Easing.OutQuint }
+    NumberAnimation on grown { from: 0; to: 1; duration: 1100 * Config.speed; easing.type: Easing.OutQuint }
     readonly property real v: Math.max(0, Math.min(1, value * grown))
     readonly property real r: (Math.min(width, height) - stroke) / 2 - (wavy ? 2 : 0)
     readonly property real gap: r > 0 ? (stroke + 4) / r * 180 / Math.PI : 0

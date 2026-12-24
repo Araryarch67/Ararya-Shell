@@ -48,7 +48,7 @@ FocusScope {
         scale: root.fit
         // starts where it was cut out
         property real go: 0
-        NumberAnimation on go { to: 1; duration: 460 * Config.s.speed; easing.type: Easing.OutCubic }
+        NumberAnimation on go { to: 1; duration: 460 * Config.speed; easing.type: Easing.OutCubic }
         transform: Translate {
             x: (1 - stage.go) * (root.area.x / root.k + stage.width / 2 - root.width / 2)
             y: (1 - stage.go) * (root.area.y / root.k + stage.height / 2 - root.height / 2 - 36)

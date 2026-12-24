@@ -21,6 +21,10 @@ Column {
         SetChoice { title: "Sound"; key: "recSound"; options: [{ name: "Computer", value: "system" }, { name: "Microphone", value: "mic" }, { name: "None", value: "none" }] }
     }
     Group {
+        title: "Battery"
+        SetChoice { title: "Save power"; note: "No visualizer, blur or shadows, and shorter animations"; key: "saver"; options: [{ name: "On battery", value: "battery" }, { name: "Below 30%", value: "low" }, { name: "Always", value: "always" }, { name: "Never", value: "never" }] }
+    }
+    Group {
         title: "Updates"
         SetToggle { title: "Look for updates"; note: "Every three hours. The number shows up in the bar"; key: "updCheck" }
         SetRow { title: "Snapshots"; note: Restore.data.on ? "One is taken before every update" : Restore.data.why || "Off"; Btn { icon: "history"; word: "Open"; onClicked: { Shell.updatesPage = 1; Shell.updates = true; } } }

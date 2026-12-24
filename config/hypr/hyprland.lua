@@ -407,7 +407,7 @@ hl.window_rule({
 hl.on("hyprland.start", function ()
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE QT_PLUGIN_PATH QT_QPA_PLATFORMTHEME")
     hl.exec_cmd("systemctl --user start hyprpolkitagent")
-    hl.exec_cmd("if command -v qs >/dev/null; then qs; else waybar; fi") -- Waybar hanya cadangan
+    hl.exec_cmd("if command -v qs >/dev/null; then ~/.config/quickshell/scripts/run.sh; else waybar; fi") -- starts the shell again if it dies
     -- notifikasi ditangani Ararya Shell; untuk kembali ke mako: hl.exec_cmd("mako")
     hl.exec_cmd("hypridle")
     hl.exec_cmd("nm-applet --indicator")
@@ -454,6 +454,7 @@ hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("qs ipc call screenshot recor
 hl.bind(mainMod .. " + SHIFT + D", hl.dsp.exec_cmd("qs ipc call screenshot draw"), { description = "System: Screenshot and draw on it" })
 hl.bind(mainMod .. " + SHIFT + T", hl.dsp.exec_cmd("qs ipc call screenshot text"), { description = "System: Copy text from the screen" })
 hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("qs ipc call screenshot color"), { description = "System: Pick a color" })
+hl.bind(mainMod .. " + O", hl.dsp.exec_cmd("qs ipc call arcade toggle"), { description = "Apps: Arcade: focus, stages, score" })
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("qs ipc call clipboard toggle"), { description = "Apps: Clipboard history" })
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("qs ipc call night toggle"), { description = "System: Night light" })
 hl.bind(mainMod .. " + U", hl.dsp.exec_cmd("qs ipc call updates toggle"), { description = "Apps: Ararya Updates" })

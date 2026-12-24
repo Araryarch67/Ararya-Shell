@@ -85,7 +85,7 @@ Rectangle {
         Behavior on at {
             NumberAnimation {
                 id: walk
-                duration: 280 * Config.s.speed
+                duration: 280 * Config.speed
                 easing.type: Easing.OutCubic
             }
         }

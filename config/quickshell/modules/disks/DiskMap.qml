@@ -55,7 +55,7 @@ Item {
                     readonly property real part: cell.p.used ? Math.max(0.03, cell.p.used / (cell.p.size * 512)) : 0
                     property real level: 0
                     Component.onCompleted: level = Qt.binding(() => part)
-                    Behavior on level { Anim { duration: 900 * Config.s.speed } }
+                    Behavior on level { Anim { duration: 900 * Config.speed } }
                     visible: !cell.free
                     anchors.bottom: parent.bottom
                     width: parent.width; height: parent.height * level

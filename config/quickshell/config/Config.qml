@@ -7,12 +7,14 @@ import Quickshell.Io
 Singleton {
     id: root
     property alias s: adapter
+    property bool saving: false       // set by services/Saver.qml
+    readonly property real speed: adapter.speed * (saving ? 0.7 : 1)
     readonly property var defaults: ({
         font: "Space Grotesk", fontScale: 1, radius: 25, frame: 10, speed: 1,
         workspaces: 5, pacman: true, showTitle: true, showTray: true, clockIcon: true,
         peek: true, osd: true, toasts: true, eqOn: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], scheme: "scheme-tonal-spot", wallEffect: "reveal", palette: "wallpaper",
         termFont: "Iosevka Nerd Font", termSize: 12, termOpacity: 1,
-        clip: true, recSound: "system", updCheck: true, nightAuto: false, nightFrom: 18.5, nightTo: 6, nightTemp: 4000,
+        clip: true, recSound: "system", updCheck: true, saver: "battery", backupAuto: true, nightAuto: false, nightFrom: 18.5, nightTo: 6, nightTemp: 4000,
         viz: true, vizStyle: "bars", vizBars: 48, vizMirror: true, vizW: 0.46, vizH: 0.16, vizX: 0.52, vizY: 0.94
     })
     function reset() { for (const k in defaults) adapter[k] = defaults[k]; }
@@ -53,6 +55,9 @@ Singleton {
             property bool clip: true              // keep a clipboard history
             property string recSound: "system"    // system, mic, none
             property bool updCheck: true
+            property string saver: "battery"      // use less power: battery, low, always, never
+            property bool backupAuto: true        // every day, when the disk is there
+            property bool phone: false            // KDE Connect listens on the network
             property bool nightAuto: false        // warm colors between two hours
             property real nightFrom: 18.5
             property real nightTo: 6

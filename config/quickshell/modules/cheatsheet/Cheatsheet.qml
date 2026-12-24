@@ -17,7 +17,7 @@ Scope {
     onOpenChanged: if (open) binds.running = true
     Component.onCompleted: binds.running = true
     property real p: open ? 1 : 0
-    Behavior on p { Anim { type: root.open ? Anim.Spatial : Anim.Effects; duration: (root.open ? 480 : 220) * Config.s.speed } }
+    Behavior on p { Anim { type: root.open ? Anim.Spatial : Anim.Effects; duration: (root.open ? 480 : 220) * Config.speed } }
     property string read
 
     readonly property var keyNames: ({

@@ -46,8 +46,8 @@ FloatingWindow {
                 readonly property bool down: win.page > last
                 y: head; height: Math.max(20, foot - head); width: parent.width; radius: 22
                 color: Theme.selected
-                Behavior on head { Anim { type: Anim.Decel; duration: (pill.down ? 420 : 240) * Config.s.speed } }
-                Behavior on foot { Anim { type: Anim.Decel; duration: (pill.down ? 240 : 420) * Config.s.speed } }
+                Behavior on head { Anim { type: Anim.Decel; duration: (pill.down ? 420 : 240) * Config.speed } }
+                Behavior on foot { Anim { type: Anim.Decel; duration: (pill.down ? 240 : 420) * Config.speed } }
             }
             Repeater {
                 model: win.pages.length

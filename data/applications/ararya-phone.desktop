@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ararya Phone
+Comment=Files, clipboard and notifications with your phone
+Exec=qs ipc call phone toggle
+Icon=phone
+Categories=System;
+Keywords=phone;kdeconnect;android;send;

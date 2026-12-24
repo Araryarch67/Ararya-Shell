@@ -1,12 +1,15 @@
 //@ pragma UseQApplication
 //@ pragma IconTheme Tela-circle-dark
 // Ararya Shell: titik masuk
+import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
 import qs.services
+import qs.modules.arcade
 import qs.modules.auth
 import qs.modules.background
+import qs.modules.backup
 import qs.modules.cheatsheet
 import qs.modules.dev
 import qs.modules.disks
@@ -14,6 +17,7 @@ import qs.modules.drawers
 import qs.modules.emulator
 import qs.modules.monitor
 import qs.modules.overview
+import qs.modules.phone
 import qs.modules.screenshot
 import qs.modules.settings
 import qs.modules.updates
@@ -26,6 +30,12 @@ ShellRoot {
     readonly property var clips: Clips
     readonly property var night: Night
     readonly property var updates: Updates
+    readonly property var saver: Saver
+    readonly property var score: Score
+    readonly property var rounds: Focus
+    readonly property var backup: Backup
+    readonly property var phone: Phone
+    Timer { running: Quickshell.env("ARARYA_BACK") === "1"; interval: 1500; onTriggered: Quickshell.execDetached(["notify-send", "-a", "Ararya Shell", "Still here", "The shell stopped unexpectedly and started again."]) }
     Variants {
         model: Quickshell.screens
         Scope {
@@ -48,6 +58,9 @@ ShellRoot {
     LazyLoader { active: Shell.monitoring; MonitorWindow {} }
     LazyLoader { active: Shell.dev; DevWindow {} }
     LazyLoader { active: Shell.emulator; EmuWindow {} }
+    LazyLoader { active: Shell.arcade; ArcadeWindow {} }
+    LazyLoader { active: Shell.backup; BackupWindow {} }
+    LazyLoader { active: Shell.phone; PhoneWindow {} }
     LazyLoader { active: Shell.welcome; Welcome {} }
     LazyLoader { active: Shell.placing; Placer {} }
 
@@ -112,6 +125,22 @@ ShellRoot {
     IpcHandler {
         target: "emulator"
         function toggle(): void { Shell.emulator = !Shell.emulator; }
+    }
+    IpcHandler {
+        target: "arcade"
+        function toggle(): void { Shell.arcade = !Shell.arcade; }
+        function page(n: int): void { Shell.arcadePage = Math.max(0, Math.min(2, n)); Shell.arcade = true; }
+        function stage(name: string): void { Stages.run("open", name); }
+        function focus(minutes: int): void { if (minutes > 0) Focus.start(Math.min(240, minutes)); else Focus.stop(); }
+    }
+    IpcHandler {
+        target: "backup"
+        function toggle(): void { Shell.backup = !Shell.backup; }
+        function run(): void { Backup.run(); }
+    }
+    IpcHandler {
+        target: "phone"
+        function toggle(): void { Shell.phone = !Shell.phone; }
     }
     IpcHandler {
         target: "welcome"

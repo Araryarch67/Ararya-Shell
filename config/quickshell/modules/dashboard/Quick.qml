@@ -11,6 +11,7 @@ Row {
         { icon: "bedtime", name: "Night light", on: Night.on, run: () => Night.toggle() },
         { icon: "radio_button_checked", name: Recorder.on ? Recorder.clock : "Record", on: Recorder.on, run: () => { if (Recorder.on) Recorder.stop(); else go(() => Shell.shot("record")); } },
         { icon: "content_paste", name: "Clipboard", run: () => Shell.show("clipboard") },
+        { icon: "timer", name: Focus.phase ? Focus.clock : "Focus", on: Focus.on, run: () => go(() => { Shell.arcadePage = 0; Shell.arcade = true; }) },
         { icon: "colorize", name: "Pick color", run: () => go(() => Shell.shot("color")) },
         { icon: "document_scanner", name: "Copy text", run: () => go(() => Shell.shot("text")) },
         { icon: "monitoring", name: "Monitor", run: () => go(() => Shell.monitoring = true) },

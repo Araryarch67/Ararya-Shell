@@ -26,7 +26,7 @@ Item {
         width: parent.width; height: root.reach
         readonly property real at: height / 2 * (1 - shown / Eq.most)
         property real shown: root.gain
-        Behavior on shown { enabled: !area.pressed; Anim { type: Anim.Decel; duration: 260 * Config.s.speed } }
+        Behavior on shown { enabled: !area.pressed; Anim { type: Anim.Decel; duration: 260 * Config.speed } }
         Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 8; height: parent.height; radius: 4; color: Theme.line }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter

@@ -40,9 +40,9 @@ MouseArea {
             }
             SequentialAnimation {
                 running: true
-                Anim { target: wave; property: "grow"; to: 1; type: Anim.Decel; duration: 420 * Config.s.speed }
+                Anim { target: wave; property: "grow"; to: 1; type: Anim.Decel; duration: 420 * Config.speed }
                 PauseAnimation { duration: root.pressed ? 60 : 0 }
-                Anim { target: wave; property: "opacity"; to: 0; type: Anim.Effects; duration: 260 * Config.s.speed }
+                Anim { target: wave; property: "opacity"; to: 0; type: Anim.Effects; duration: 260 * Config.speed }
                 ScriptAction { script: Qt.callLater(() => ripple.active = false) }
             }
         }

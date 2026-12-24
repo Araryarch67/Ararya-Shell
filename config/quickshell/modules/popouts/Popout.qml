@@ -17,7 +17,7 @@ Item {
     anchors.fill: parent
     Behavior on offsetScale { Anim {} }
     property real spread: open ? 1 : 0        // the height follows a little behind the slide
-    Behavior on spread { Anim { duration: (root.open ? 640 : 400) * Config.s.speed; easing.bezierCurve: root.open ? [0.3, 0.1, 0.1, 1.06, 0.6, 1.015, 0.75, 1, 0.9, 1, 1, 1] : [0.3, 0, 0.3, 1, 1, 1] } }
+    Behavior on spread { Anim { duration: (root.open ? 640 : 400) * Config.speed; easing.bezierCurve: root.open ? [0.3, 0.1, 0.1, 1.06, 0.6, 1.015, 0.75, 1, 0.9, 1, 1, 1] : [0.3, 0, 0.3, 1, 1, 1] } }
 
     onWantedChanged: {
         if (wanted === "" || wanted === name) return;

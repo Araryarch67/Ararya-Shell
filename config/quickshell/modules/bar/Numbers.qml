@@ -20,7 +20,7 @@ Rectangle {
         const up = at * 32 < from;
         a.stop(); b.stop();
         a.to = at * 32; b.to = at * 32 + 32;
-        a.duration = (up ? 500 : 750) * Config.s.speed; b.duration = (up ? 750 : 500) * Config.s.speed;
+        a.duration = (up ? 500 : 750) * Config.speed; b.duration = (up ? 750 : 500) * Config.speed;
         a.start(); b.start();
     }
     onAtChanged: move()

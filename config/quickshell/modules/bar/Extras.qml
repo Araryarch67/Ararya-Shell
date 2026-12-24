@@ -33,6 +33,18 @@ Column {
         }
     }
     Spot {
+        on: Focus.phase !== ""; full: 44
+        Ring { anchors.centerIn: parent; width: 38; height: 38; stroke: 3; value: Focus.total ? 1 - Focus.left / Focus.total : 0; tone: Focus.on ? Theme.accent : Theme.variant }
+        Label { anchors.centerIn: parent; text: Math.ceil(Focus.left / 60); bold: true; font.pixelSize: Theme.px(12); color: Focus.paused ? Theme.dim : Theme.text }
+        StateLayer { radius: width / 2; onClicked: { Shell.arcadePage = 0; Shell.arcade = !Shell.arcade; } }
+    }
+    Spot {
+        on: Backup.running; full: 38
+        Ring { anchors.centerIn: parent; width: 34; height: 34; stroke: 3; value: Backup.part }
+        Icon { anchors.centerIn: parent; text: "backup"; size: 16; color: Theme.accent }
+        StateLayer { radius: width / 2; onClicked: Shell.backup = !Shell.backup }
+    }
+    Spot {
         on: Emu.running.length > 0
         IconButton { anchors.centerIn: parent; icon: "stadia_controller"; size: 19; tone: Theme.accent; onClicked: Shell.emulator = !Shell.emulator }
     }

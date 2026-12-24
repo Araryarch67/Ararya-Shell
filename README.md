@@ -32,6 +32,9 @@ screen until you are back. Colors are the lights of the arcade: they follow your
 - **Ararya Updates and Restore**: waiting updates, Arch news, and on btrfs a snapshot before every update that you can go back to.
 - **Ararya Monitor**: which apps use the processor, memory and graphics card, and a way to stop them.
 - **Ararya Dev**: dev servers and their ports, recent projects to open in Neovim, and a clean-up for `node_modules`, Rust and Flutter builds, and package caches.
+- **Ararya Arcade** (`Super+O`): focus rounds that keep notifications waiting outside, stages that put a set of apps back on their workspaces, and a high score with badges.
+- **Ararya Backup**: your home folder, encrypted, on an external disk every day, and a way to get single files back. Uses restic.
+- **Ararya Phone**: files, clipboard and notifications between phone and computer. Uses KDE Connect and is off until you turn it on.
 - **Ararya Emulator**: Windows or Linux in QEMU, from an ISO file you bring. It can hand a second graphics card to the machine.
 - **Password dialog** (polkit) and a **lock screen** in the same style. More than 40 lock screen themes from [qylock](https://github.com/Darkkal44/qylock) can be downloaded in Settings.
 - **Qt style** that gives Dolphin and other Qt apps Material 3 shapes.

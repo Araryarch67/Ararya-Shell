@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 import qs.config
+import qs.services
 
 // Screen recording through wf-recorder, into ~/Videos/Recordings
 Singleton {
@@ -35,6 +36,7 @@ Singleton {
         onExited: code => {
             const good = root.saving && code === 0;
             root.saving = false;
+            if (good) Score.add("films");
             if (good) Quickshell.execDetached(["sh", "-c", 'a=$(notify-send -a "Screen recorder" -i video-x-generic -A default=Play -A folder="Show folder" "Recording saved" "$2, in Videos/Recordings"); case "$a" in default) xdg-open "$1";; folder) xdg-open "$(dirname "$1")";; esac', "sh", root.file, root.clock]);
             else Quickshell.execDetached(["notify-send", "-u", "critical", "Recording failed", code === 127 ? "The package wf-recorder is missing" : said.text.trim().split("\n").pop().slice(0, 200)]);
         }

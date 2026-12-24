@@ -18,13 +18,13 @@ Item {
     property real grow: 0
     SequentialAnimation {
         id: unfold
-        PauseAnimation { duration: 230 * Config.s.speed }
-        Anim { target: root; property: "grow"; to: 1; duration: 620 * Config.s.speed; easing.bezierCurve: [0.3, 0.1, 0.1, 1.05, 0.6, 1.01, 0.75, 1, 0.9, 1, 1, 1] }
+        PauseAnimation { duration: 230 * Config.speed }
+        Anim { target: root; property: "grow"; to: 1; duration: 620 * Config.speed; easing.bezierCurve: [0.3, 0.1, 0.1, 1.05, 0.6, 1.01, 0.75, 1, 0.9, 1, 1, 1] }
     }
     Component.onCompleted: { room = 1; card.x = 0; unfold.start(); }
     onGoneChanged: if (gone) { card.x = width + 40; room = 0; bye.start(); }
-    Behavior on room { Anim { type: Anim.Decel; duration: 320 * Config.s.speed } }
-    Timer { id: bye; interval: 340 * Config.s.speed + 20; onTriggered: Notifs.drop(root.t) }
+    Behavior on room { Anim { type: Anim.Decel; duration: 320 * Config.speed } }
+    Timer { id: bye; interval: 340 * Config.speed + 20; onTriggered: Notifs.drop(root.t) }
 
     Rectangle {
         id: card
@@ -36,7 +36,7 @@ Item {
         opacity: Math.max(0, 1 - x / root.width)
         scale: 0.86 + 0.14 * Math.min(1, opacity)
         transformOrigin: Item.Right
-        Behavior on x { enabled: !area.drag.active; Anim { duration: 450 * Config.s.speed } }
+        Behavior on x { enabled: !area.drag.active; Anim { duration: 450 * Config.speed } }
 
         Rectangle {
         id: skin

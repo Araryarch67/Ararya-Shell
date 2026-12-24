@@ -43,7 +43,7 @@ AppWindow {
         onExited: {
             let m = { freed: 0, error: "Stopped unexpectedly" };
             try { m = JSON.parse(swept.text); } catch (e) {}
-            win.freed = m.freed; win.trouble = m.error; win.picked = {}; look.running = true;
+            win.freed = m.freed; if (m.freed) Score.add("swept", m.freed); win.trouble = m.error; win.picked = {}; look.running = true;
         }
     }
     function term(dir, cmd) { Quickshell.execDetached({ command: DefaultApps.terminal(cmd), workingDirectory: dir }); }

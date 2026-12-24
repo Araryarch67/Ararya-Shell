@@ -24,7 +24,7 @@ Singleton {
     // new colors glide in together with the new wallpaper
     property bool ready: false
     Timer { running: true; interval: 800; onTriggered: root.ready = true }
-    component Glide: ColorAnimation { duration: 900 * Config.s.speed; easing.type: Easing.InOutCubic }
+    component Glide: ColorAnimation { duration: 900 * Config.speed; easing.type: Easing.InOutCubic }
     Behavior on base { enabled: root.ready; Glide {} }
     Behavior on line { enabled: root.ready; Glide {} }
     Behavior on surface { enabled: root.ready; Glide {} }

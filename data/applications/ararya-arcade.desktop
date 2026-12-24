@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ararya Arcade
+Comment=Focus rounds, stages and high score
+Exec=qs ipc call arcade toggle
+Icon=applications-games
+Categories=System;
+Keywords=focus;timer;pomodoro;stage;workspace;score;

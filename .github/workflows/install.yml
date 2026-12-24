@@ -1,0 +1,34 @@
+name: Fresh install
+# Builds the package on an empty Arch, installs it for a new user, starts the shell and opens every window.
+on:
+  push:
+  pull_request:
+  schedule: [{ cron: "0 3 * * 1" }]     # Arch moves on without us
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  arch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container: { image: "archlinux:base-devel" }
+    steps:
+      - run: pacman -Syu --noconfirm --needed git sudo sway grim dbus
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Build and install the package
+        run: |
+          useradd -m rara && echo "rara ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/rara
+          git config --system --add safe.directory '*'
+          git switch -qC here
+          cp -r packaging /tmp/pkg && sed -i "s|git+\$url.git|Ararya-Shell::git+file://$PWD#branch=here|" /tmp/pkg/PKGBUILD && chown -R rara /tmp/pkg
+          cd /tmp/pkg && sudo -u rara makepkg -si --noconfirm
+      - name: Set it up for a new user
+        run: sudo -iu rara dbus-run-session ararya-shell-setup
+      - name: Scripts
+        run: cp -r tests /tmp/tests && chmod -R a+rX /tmp/tests && sudo -iu rara bash /tmp/tests/scripts.sh
+      - name: Start the shell
+        run: sudo -iu rara bash /tmp/tests/shell.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: /tmp/shots, if-no-files-found: ignore }

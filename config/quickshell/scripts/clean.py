@@ -162,6 +162,7 @@ def remove(paths):
     return {"done": True, "freed": freed, "error": ". ".join(bad)}
 
 
-if sys.argv[1:] == ["list"]: print(json.dumps(listing()))
-elif sys.argv[1:2] == ["remove"] and len(sys.argv) > 2: print(json.dumps(remove(sys.argv[2:])))
-else: sys.exit(__doc__)
+if __name__ == "__main__":
+    if sys.argv[1:] == ["list"]: print(json.dumps(listing()))
+    elif sys.argv[1:2] == ["remove"] and len(sys.argv) > 2: print(json.dumps(remove(sys.argv[2:])))
+    else: sys.exit(__doc__)

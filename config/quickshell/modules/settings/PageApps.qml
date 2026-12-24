@@ -32,7 +32,7 @@ Column {
                     width: parent.width
                     height: 58 + (wide ? list.implicitHeight + 8 : 0)
                     clip: true
-                    Behavior on height { Anim { type: Anim.Decel; duration: 320 * Config.s.speed } }
+                    Behavior on height { Anim { type: Anim.Decel; duration: 320 * Config.speed } }
                     Rectangle {
                         x: 6; width: parent.width - 12; height: 58; radius: 14; color: "transparent"
                         Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; text: role.r.icon; size: 21; color: Theme.variant }

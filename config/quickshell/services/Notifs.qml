@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Notifications
 import qs.config
+import qs.services
 
 // Server notifikasi. Setiap notifikasi dibungkus Toast supaya isinya tetap ada selama animasi keluar.
 Singleton {
@@ -16,6 +17,7 @@ Singleton {
         if (same) { same.sync(); return; }
         const critical = n.urgency === NotificationUrgency.Critical;
         if (!Config.s.toasts && !critical) { n.expire(); return; }
+        if (Focus.quiet && !critical && !n.appName.startsWith("Ararya")) { Focus.miss(n.appName === "notify-send" ? "" : n.appName, n.summary); n.expire(); return; }
         const t = toast.createObject(root, { n: n });
         list = [t].concat(list);
         list.filter(x => !x.gone && !x.critical).slice(most).forEach(x => x.leave(false));

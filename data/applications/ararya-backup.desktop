@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ararya Backup
+Comment=Your files, safe on another disk
+Exec=qs ipc call backup toggle
+Icon=deja-dup
+Categories=System;
+Keywords=backup;restore;restic;

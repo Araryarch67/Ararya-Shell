@@ -20,13 +20,17 @@ Singleton {
     property int updatesPage: 0
     property bool monitoring: false    // Ararya Monitor
     property bool dev: false           // Ararya Dev
+    property bool arcade: false        // Ararya Arcade
+    property int arcadePage: 0
+    property bool backup: false        // Ararya Backup
+    property bool phone: false         // Ararya Phone
     property bool emulator: false      // Ararya Emulator
     property bool welcome: Config.s.welcome   // the tour for a new owner
     signal shot(string mode)           // screenshot tools: area, draw, text, color, record
     // something to do once a panel has moved out of sight
     property var wait: null
     function later(f) { wait = f; pause.restart(); }
-    Timer { id: pause; interval: 420 * Config.s.speed + 60; onTriggered: { const f = root.wait; root.wait = null; if (f) f(); } }
+    Timer { id: pause; interval: 420 * Config.speed + 60; onTriggered: { const f = root.wait; root.wait = null; if (f) f(); } }
     property int settingsPage: 0
     property string hyprSection: ""    // category on the Hyprland page
     property bool placing: false       // moving the visualizer by hand

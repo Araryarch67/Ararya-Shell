@@ -15,7 +15,7 @@ Scope {
     id: root
     property bool open: false
     property real p: open ? 1 : 0
-    Behavior on p { Anim { type: root.open ? Anim.Spatial : Anim.Effects; duration: (root.open ? 460 : 260) * Config.s.speed } }
+    Behavior on p { Anim { type: root.open ? Anim.Spatial : Anim.Effects; duration: (root.open ? 460 : 260) * Config.speed } }
     readonly property var special: Hyprland.activeToplevel?.workspace ?? Hyprland.focusedWorkspace
     // the same order as the shortcut in hyprland.lua: left to right, then top to bottom
     readonly property var tops: [...(special?.toplevels.values ?? [])].filter(t => t.lastIpcObject?.size).sort((a, b) => {
@@ -82,8 +82,8 @@ Scope {
                         onIChanged: { forth = i > last; last = i; }
                         property real a: panel.spot(i) - 6
                         property real b: panel.spot(i) + (panel.shape[i] ?? 1) * panel.thumb + 6
-                        Behavior on a { enabled: root.p > 0.2; Anim { type: Anim.Decel; duration: (mark.forth ? 420 : 200) * Config.s.speed } }
-                        Behavior on b { enabled: root.p > 0.2; Anim { type: Anim.Decel; duration: (mark.forth ? 200 : 420) * Config.s.speed } }
+                        Behavior on a { enabled: root.p > 0.2; Anim { type: Anim.Decel; duration: (mark.forth ? 420 : 200) * Config.speed } }
+                        Behavior on b { enabled: root.p > 0.2; Anim { type: Anim.Decel; duration: (mark.forth ? 200 : 420) * Config.speed } }
                         x: a; width: Math.max(20, b - a)
                         y: panel.gap - 6; height: panel.thumb + 12
                         radius: 20

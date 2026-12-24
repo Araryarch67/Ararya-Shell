@@ -74,7 +74,7 @@ FloatingWindow {
                     onAllChanged: { n = 0; type.restart(); }
                     Component.onCompleted: type.start()
                     onNChanged: text = all.slice(0, n)
-                    Timer { id: type; interval: 18; repeat: true; onTriggered: { if (Config.s.speed === 0) line.n = line.all.length; else line.n += 1; if (line.n >= line.all.length) stop(); } }
+                    Timer { id: type; interval: 18; repeat: true; onTriggered: { if (Config.speed === 0) line.n = line.all.length; else line.n += 1; if (line.n >= line.all.length) stop(); } }
                 }
                 Label { id: ghostly; visible: false; width: line.width; wrapMode: Text.WordWrap; lineHeight: 1.2; font.pixelSize: Theme.px(14); text: win.now.words }
                 Behavior on height { Anim {} }
@@ -120,7 +120,7 @@ FloatingWindow {
             Canvas {
                 id: pac
                 width: 24; height: 24
-                x: win.page * 34; Behavior on x { NumberAnimation { duration: 420 * Config.s.speed; easing.type: Easing.InOutCubic } }
+                x: win.page * 34; Behavior on x { NumberAnimation { duration: 420 * Config.speed; easing.type: Easing.InOutCubic } }
                 property real jaw: 0.2
                 property color tone: Theme.accent
                 onJawChanged: requestPaint(); onToneChanged: requestPaint()

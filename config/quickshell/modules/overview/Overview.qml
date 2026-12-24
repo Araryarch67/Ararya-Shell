@@ -78,11 +78,11 @@ Scope {
     SequentialAnimation {
         id: enter
         PauseAnimation { duration: 70 }      // the first pictures arrive
-        NumberAnimation { target: root; property: "p"; to: 1; duration: 620 * Config.s.speed; easing { type: Easing.BezierSpline; bezierCurve: [0.3, 0, 0.1, 1, 1, 1] } }
+        NumberAnimation { target: root; property: "p"; to: 1; duration: 620 * Config.speed; easing { type: Easing.BezierSpline; bezierCurve: [0.3, 0, 0.1, 1, 1, 1] } }
     }
     SequentialAnimation {
         id: out
-        NumberAnimation { target: root; property: "p"; to: 0; duration: 460 * Config.s.speed; easing { type: Easing.BezierSpline; bezierCurve: [0.3, 0, 0.1, 1, 1, 1] } }
+        NumberAnimation { target: root; property: "p"; to: 0; duration: 460 * Config.speed; easing { type: Easing.BezierSpline; bezierCurve: [0.3, 0, 0.1, 1, 1, 1] } }
         ScriptAction { script: { root.open = false; root.leaving = false; } }
     }
 

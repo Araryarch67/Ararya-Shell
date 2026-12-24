@@ -9,6 +9,7 @@ Rectangle {
     property string hint
     property bool wrong: false
     property alias text: input.text
+    property alias echoMode: input.echoMode
     signal accepted(string text)
     implicitWidth: 200; implicitHeight: 34
     radius: 17
