@@ -10,8 +10,8 @@ depends=(
     hyprland hyprlock hypridle hyprpolkitagent quickshell matugen
     xdg-desktop-portal-hyprland xdg-desktop-portal-gtk qt6-multimedia qt6-multimedia-ffmpeg qt6-5compat qt6-svg
     qt6-wayland qt5-wayland qt5ct qt6ct breeze kitty
-    dolphin ark ffmpegthumbs kio-extras fastfetch vim
-    firefox pipewire wireplumber pipewire-pulse pavucontrol networkmanager
+    dolphin ark ffmpegthumbs kio-extras fastfetch
+    pipewire wireplumber pipewire-pulse pavucontrol networkmanager
     network-manager-applet bluez blueman upower power-profiles-daemon brightnessctl
     grim slurp wl-clipboard wf-recorder hyprsunset tesseract
     tesseract-data-eng pacman-contrib pciutils libnotify xdg-utils udisks2
@@ -21,6 +21,8 @@ depends=(
 )
 makedepends=(git)
 optdepends=(
+    'firefox: default browser for Super+B'
+    'vim: themed editor setup'
     'qemu-system-x86: Ararya Emulator'
     'qemu-ui-gtk: Ararya Emulator'
     'qemu-ui-opengl: Ararya Emulator'
