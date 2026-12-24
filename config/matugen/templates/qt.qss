@@ -1,0 +1,53 @@
+/* Look of Qt apps, on top of the Fusion style. Written by matugen or by a theme from Ararya Shell Settings.
+   Template: ~/.config/matugen/templates/qt.qss */
+QToolBar { border: none; padding: 8px 10px; spacing: 4px; background: #{{colors.surface_container_lowest.default.hex_stripped}}; }
+QToolBar::separator { width: 1px; margin: 6px 6px; background: #{{colors.surface_container_highest.default.hex_stripped}}; }
+QToolBar::handle { width: 0; height: 0; image: none; }
+QToolBar QToolButton { border: none; border-radius: 11px; padding: 7px; background: transparent; }
+QToolBar QToolButton:hover { background: #{{colors.surface_container_high.default.hex_stripped}}; }
+QToolBar QToolButton:pressed, QToolBar QToolButton:checked { background: #{{colors.secondary_container.default.hex_stripped}}; color: #{{colors.on_secondary_container.default.hex_stripped}}; }
+QToolBar QToolButton[popupMode="1"] { padding-right: 18px; }
+QToolButton::menu-button { border: none; width: 16px; }
+QToolButton::menu-indicator { image: none; }
+
+QMainWindow::separator { width: 1px; height: 1px; background: #{{colors.surface_container_lowest.default.hex_stripped}}; }
+QStatusBar { border: none; background: transparent; }
+QStatusBar::item { border: none; }
+
+QMenu { padding: 7px; border: 1px solid #{{colors.surface_container_highest.default.hex_stripped}}; background: #{{colors.surface_container.default.hex_stripped}}; }
+QMenu::item { padding: 7px 26px 7px 12px; border-radius: 9px; background: transparent; }
+QMenu::item:selected { background: #{{colors.secondary_container.default.hex_stripped}}; color: #{{colors.on_secondary_container.default.hex_stripped}}; }
+QMenu::item:disabled { color: #{{colors.outline.default.hex_stripped}}; }
+QMenu::icon { padding-left: 10px; }
+QMenu::separator { height: 1px; margin: 6px 10px; background: #{{colors.surface_container_highest.default.hex_stripped}}; }
+QToolTip { padding: 6px 10px; border: 1px solid #{{colors.surface_container_highest.default.hex_stripped}}; background: #{{colors.surface_container.default.hex_stripped}}; color: #{{colors.on_surface.default.hex_stripped}}; }
+
+QScrollBar:vertical { width: 10px; margin: 2px; border: none; background: transparent; }
+QScrollBar:horizontal { height: 10px; margin: 2px; border: none; background: transparent; }
+QScrollBar::handle { border-radius: 3px; background: #{{colors.outline_variant.default.hex_stripped}}; }
+QScrollBar::handle:vertical { min-height: 36px; }
+QScrollBar::handle:horizontal { min-width: 36px; }
+QScrollBar::handle:hover { background: #{{colors.primary.default.hex_stripped}}; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+
+QLineEdit { padding: 7px 12px; border: 1px solid transparent; border-radius: 11px; background: #{{colors.surface_container.default.hex_stripped}}; selection-background-color: #{{colors.primary.default.hex_stripped}}; selection-color: #{{colors.on_primary.default.hex_stripped}}; }
+QLineEdit:focus { border: 1px solid #{{colors.primary.default.hex_stripped}}; }
+QAbstractItemView QLineEdit, QAbstractSpinBox QLineEdit, QComboBox QLineEdit { padding: 0 4px; border-radius: 4px; }
+QPushButton { padding: 8px 14px; border: none; border-radius: 12px; background: #{{colors.surface_container_high.default.hex_stripped}}; }
+QPushButton:hover { background: #{{colors.surface_container_highest.default.hex_stripped}}; }
+QPushButton:pressed, QPushButton:default { background: #{{colors.primary.default.hex_stripped}}; color: #{{colors.on_primary.default.hex_stripped}}; }
+QPushButton:disabled { color: #{{colors.outline.default.hex_stripped}}; background: #{{colors.surface_container.default.hex_stripped}}; }
+
+QTabBar { qproperty-drawBase: 0; }
+QTabBar::tab { padding: 8px 18px; margin: 4px 3px; border: none; border-radius: 12px; color: #{{colors.on_surface_variant.default.hex_stripped}}; background: transparent; }
+QTabBar::tab:hover { background: #{{colors.surface_container.default.hex_stripped}}; }
+QTabBar::tab:selected { background: #{{colors.secondary_container.default.hex_stripped}}; color: #{{colors.on_secondary_container.default.hex_stripped}}; }
+
+/* Dolphin: the address is a pill, places are rounded rows */
+KUrlNavigator { border-radius: 12px; background: #{{colors.surface_container.default.hex_stripped}}; }
+KFilePlacesView { margin: 4px 4px 10px 10px; padding: 10px 10px; border: none; border-radius: 22px; background: #{{colors.surface_container_low.default.hex_stripped}}; outline: 0; }
+QStatusBar, DolphinStatusBar { background: #{{colors.surface_container_lowest.default.hex_stripped}}; }
+QDockWidget, QDockWidget > QWidget { background: #{{colors.surface_container_lowest.default.hex_stripped}}; border: none; }
+/* Dolphin keeps its palette until it is opened again; naming the text color keeps open windows readable */
+QToolBar, QToolBar QToolButton, KUrlNavigator, KUrlNavigator *, KFilePlacesView, DolphinStatusBar, DolphinStatusBar *, QMenu { color: #{{colors.on_surface.default.hex_stripped}}; }

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ararya Shell Settings
+Comment=Fonts, bar, colors, and animations
+Exec=qs ipc call settings toggle
+Icon=preferences-system
+Categories=Settings;
+Keywords=font;theme;color;wallpaper;kitty;settings;

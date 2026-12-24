@@ -1,0 +1,107 @@
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "file-raw",
+    "source": "~/.config/fastfetch/ghost.txt",
+    "padding": {
+      "top": 2,
+      "left": 3,
+      "right": 4
+    }
+  },
+  "display": {
+    "separator": " ",
+    "size": {
+      "binaryPrefix": "si",
+      "maxPrefix": "GB",
+      "ndigits": 0
+    }
+  },
+  "modules": [
+    {
+      "type": "title",
+      "format": "  {#1;34}{user-name}{#0;90} at {#1;35}{host-name}"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}╭─ {#1;34}System {#0;90}────────────────────────────────────"
+    },
+    {
+      "type": "os",
+      "key": "{#90}│ {#34}󰣇 {#0;37}distro   ",
+      "keyColor": "default",
+      "format": "{name}"
+    },
+    {
+      "type": "kernel",
+      "key": "{#90}│ {#34} {#0;37}kernel   ",
+      "keyColor": "default",
+      "format": "{release}"
+    },
+    {
+      "type": "wm",
+      "key": "{#90}│ {#34} {#0;37}desktop  ",
+      "keyColor": "default",
+      "format": "{pretty-name} {version}"
+    },
+    {
+      "type": "command",
+      "key": "{#90}│ {#34}󰊠 {#0;37}shell ui ",
+      "keyColor": "default",
+      "text": "pgrep -x qs >/dev/null && echo Ararya Shell || echo none"
+    },
+    {
+      "type": "packages",
+      "key": "{#90}│ {#34}󰏖 {#0;37}packages ",
+      "keyColor": "default",
+      "format": "{all}"
+    },
+    {
+      "type": "uptime",
+      "key": "{#90}│ {#34}󰔛 {#0;37}uptime   ",
+      "keyColor": "default"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}╰─────────────────────────────────────────────"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}╭─ {#1;34}Hardware {#0;90}──────────────────────────────────"
+    },
+    {
+      "type": "cpu",
+      "key": "{#90}│ {#35} {#0;37}cpu      ",
+      "keyColor": "default",
+      "format": "{name}"
+    },
+    {
+      "type": "gpu",
+      "key": "{#90}│ {#35}󰢮 {#0;37}gpu      ",
+      "keyColor": "default",
+      "format": "{name}",
+      "hideType": "integrated"
+    },
+    {
+      "type": "memory",
+      "key": "{#90}│ {#35} {#0;37}memory   ",
+      "keyColor": "default",
+      "format": "{used} of {total}"
+    },
+    {
+      "type": "disk",
+      "key": "{#90}│ {#35}󰋊 {#0;37}disk     ",
+      "keyColor": "default",
+      "folders": "/",
+      "format": "{size-used} of {size-total}"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}╰─────────────────────────────────────────────"
+    },
+    {
+      "type": "custom",
+      "format": "  {#31}󰊠  {#32}󰊠  {#33}󰊠  {#34}󰊠  {#35}󰊠  {#36}󰊠  {#37}󰊠"
+    }
+  ]
+}

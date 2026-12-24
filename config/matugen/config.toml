@@ -1,0 +1,49 @@
+# Dijalankan oleh wallpaper picker Quickshell (SUPER + W), atau manual:
+#   matugen image /path/gambar.png --mode dark --source-color-index 0
+# Wallpaper-nya sendiri digambar oleh Quickshell (Background.qml).
+[config]
+
+[templates.quickshell]
+input_path = "~/.config/matugen/templates/quickshell.json"
+output_path = "~/.config/quickshell/colors.json"
+
+[templates.hyprland]
+input_path = "~/.config/matugen/templates/hyprland.lua"
+output_path = "~/.config/hypr/colors.lua"
+post_hook = "hyprctl reload"
+
+[templates.kitty]
+input_path = "~/.config/matugen/templates/kitty.conf"
+output_path = "~/.config/kitty/colors.conf"
+post_hook = "pkill -USR1 -x kitty || true"
+
+[templates.gtk3]
+input_path = "~/.config/matugen/templates/gtk.css"
+output_path = "~/.config/gtk-3.0/colors.css"
+
+[templates.gtk4]
+input_path = "~/.config/matugen/templates/gtk4.css"
+output_path = "~/.config/gtk-4.0/colors.css"
+post_hook = "~/.config/matugen/scripts/reload-gtk.sh"
+
+[templates.qss]
+input_path = "~/.config/matugen/templates/qt.qss"
+output_path = "~/.config/qt6ct/qss/ararya.qss"
+
+[templates.qt5ct]
+input_path = "~/.config/matugen/templates/qt5ct.conf"
+output_path = "~/.config/qt5ct/colors/matugen.conf"
+
+[templates.qt6ct]
+input_path = "~/.config/matugen/templates/qt6ct.conf"
+output_path = "~/.config/qt6ct/colors/matugen.conf"
+post_hook = "~/.config/matugen/scripts/reload-qt.sh"
+
+[templates.kde]
+input_path = "~/.config/matugen/templates/kde.colors"
+output_path = "~/.local/share/color-schemes/Matugen.colors"
+post_hook = "~/.config/matugen/scripts/kdeglobals.py"
+
+[templates.vim]
+input_path = "~/.config/matugen/templates/vim.vim"
+output_path = "~/.vim/colors/ararya.vim"

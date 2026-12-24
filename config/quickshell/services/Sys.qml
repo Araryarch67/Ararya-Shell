@@ -1,0 +1,149 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Bluetooth
+import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
+
+// Status sistem yang dipakai bar, OSD, dan dashboard
+Singleton {
+    id: root
+
+    // ---- suara
+    readonly property var audio: Pipewire.defaultAudioSink?.audio ?? null
+    readonly property int volume: Math.round((audio?.volume ?? 0) * 100)
+    readonly property bool muted: !audio || audio.muted
+    readonly property string volumeIcon: muted || volume === 0 ? "volume_off" : (volume < 34 ? "volume_mute" : (volume < 67 ? "volume_down" : "volume_up"))
+    function changeVolume(step) { if (audio) audio.volume = Math.max(0, Math.min(1, audio.volume + step * 0.05)); }
+    function toggleMute() { if (audio) audio.muted = !audio.muted; }
+    PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
+
+    // ---- kecerahan
+    property int lightNow: 0
+    property int lightMax: 0
+    readonly property int light: lightMax > 0 ? Math.round(lightNow / lightMax * 100) : 0
+    readonly property string lightIcon: light < 34 ? "brightness_low" : (light < 67 ? "brightness_medium" : "brightness_high")
+    FileView {
+        path: "/sys/class/backlight/intel_backlight/max_brightness"
+        printErrors: false
+        onLoaded: root.lightMax = parseInt(text()) || 0
+    }
+    FileView {
+        id: lightFile
+        path: "/sys/class/backlight/intel_backlight/brightness"
+        printErrors: false
+        onLoaded: root.lightNow = parseInt(text()) || 0
+    }
+    function setLight(v) {
+        const p = Math.round(Math.max(0.01, Math.min(1, v)) * 100);
+        lightNow = Math.round(p / 100 * lightMax);
+        Quickshell.execDetached(["brightnessctl", "-q", "set", p + "%"]);
+    }
+    function setVolume(v) { if (audio) audio.volume = Math.max(0, Math.min(1, v)); }
+    Timer { interval: 500; running: root.lightMax > 0; repeat: true; onTriggered: lightFile.reload() }
+
+    // ---- jaringan
+    property string net: ""
+    property bool vpn: false
+    readonly property string netIcon: net === "ethernet" ? "lan" : (net === "wifi" ? "wifi" : "wifi_off")
+    Process {
+        id: nm
+        running: true
+        command: ["nmcli", "-t", "-f", "TYPE,STATE", "device"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const up = text.split("\n").map(l => l.split(":")).filter(f => (f[1] ?? "").startsWith("connected")).map(f => f[0]);
+                root.net = up.find(t => t === "ethernet") ?? up.find(t => t === "wifi") ?? "";
+                root.vpn = up.some(t => ["vpn", "wireguard", "tun"].includes(t));
+            }
+        }
+    }
+    Timer { id: nmWait; interval: 400; onTriggered: nm.running = true }
+    Process {
+        running: true
+        command: ["nmcli", "monitor"]
+        stdout: SplitParser { onRead: nmWait.restart() }
+    }
+
+    // ---- bluetooth
+    readonly property bool btOn: Bluetooth.defaultAdapter?.enabled ?? false
+    readonly property bool btUsed: Bluetooth.devices.values.some(d => d.connected)
+    readonly property string btIcon: !btOn ? "bluetooth_disabled" : (btUsed ? "bluetooth_connected" : "bluetooth")
+
+    // ---- baterai dan mode daya
+    readonly property var dev: UPower.displayDevice
+    readonly property bool hasBattery: dev?.isLaptopBattery ?? false
+    readonly property int battery: Math.round((dev?.percentage ?? 0) * 100)
+    readonly property bool plugged: !UPower.onBattery
+    readonly property bool low: hasBattery && !plugged && battery <= 20
+    readonly property string batteryIcon: plugged ? "battery_charging_full"
+        : (battery >= 95 ? "battery_full" : (battery < 6 ? "battery_alert" : `battery_${Math.min(6, Math.floor(battery / 14.3))}_bar`))
+    readonly property string profile: PowerProfiles.profile === PowerProfile.PowerSaver ? "power saver"
+        : (PowerProfiles.profile === PowerProfile.Performance ? "performance" : "balanced")
+    function nextProfile() {
+        const p = PowerProfiles.profile;
+        if (p === PowerProfile.PowerSaver) PowerProfiles.profile = PowerProfile.Balanced;
+        else if (p === PowerProfile.Balanced && PowerProfiles.hasPerformanceProfile) PowerProfiles.profile = PowerProfile.Performance;
+        else PowerProfiles.profile = PowerProfile.PowerSaver;
+    }
+
+    // ---- CPU dan RAM, hanya dibaca selama dashboard terbuka
+    property real cpu: 0
+    property real ram: 0
+    property var last: null
+    FileView {
+        id: stat
+        path: "/proc/stat"
+        onLoaded: {
+            const n = text().split("\n")[0].trim().split(/\s+/).slice(1, 9).map(Number);
+            const now = { idle: n[3] + n[4], total: n.reduce((a, b) => a + b, 0) };
+            if (root.last && now.total > root.last.total)
+                root.cpu = 1 - (now.idle - root.last.idle) / (now.total - root.last.total);
+            root.last = now;
+        }
+    }
+    FileView {
+        id: mem
+        path: "/proc/meminfo"
+        onLoaded: {
+            const v = k => Number(new RegExp(k + ":\\s+(\\d+)").exec(text())?.[1] ?? 0);
+            root.ram = 1 - v("MemAvailable") / Math.max(1, v("MemTotal"));
+            root.ramText = `${((v("MemTotal") - v("MemAvailable")) / 1048576).toFixed(1)} / ${(v("MemTotal") / 1048576).toFixed(1)} GB`;
+        }
+    }
+    property real disk: 0
+    property string diskText: ""
+    property string ramText: ""
+    property int temp: 0
+    property string cpuName: ""
+    property string uptime: ""
+    Process {
+        id: slow
+        command: ["sh", "-c", "df -B1 --output=used,size / | tail -1; for z in /sys/class/thermal/thermal_zone*; do [ \"$(cat $z/type)\" = x86_pkg_temp ] && cat $z/temp; done | head -1; echo; grep -m1 'model name' /proc/cpuinfo | cut -d: -f2; cut -d' ' -f1 /proc/uptime"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const l = text.split("\n").map(x => x.trim()).filter(x => x !== "");
+                const [used, size] = l[0].split(/\s+/).map(Number);
+                root.disk = used / Math.max(1, size);
+                root.diskText = `${Math.round(used / 1e9)} / ${Math.round(size / 1e9)} GB`;
+                if (/^\d+$/.test(l[1])) root.temp = Math.round(Number(l[1]) / 1000);
+                root.cpuName = (l.find(x => /[A-Za-z]/.test(x)) ?? "").replace(/\(R\)|\(TM\)|CPU|@.*$/g, "").replace(/\s+/g, " ").trim();
+                const up = Number(l[l.length - 1]);
+                const h = Math.floor(up / 3600), m = Math.floor(up % 3600 / 60);
+                root.uptime = h > 0 ? `${h} h ${m} min` : `${m} min`;
+            }
+        }
+    }
+    Timer {
+        interval: 5000; running: Shell.open === "dashboard"; repeat: true; triggeredOnStart: true
+        onTriggered: slow.running = true
+    }
+    Timer {
+        interval: 1000
+        running: Shell.open === "dashboard"
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: { stat.reload(); mem.reload(); }
+    }
+}

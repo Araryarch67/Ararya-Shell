@@ -1,0 +1,48 @@
+# Look of Dolphin and Qt apps, for the home folder given: qt-look.py HOME
+import re,sys
+from pathlib import Path
+h=Path(sys.argv[1])
+def put(path,vals):
+    """Set keys in an ini file line by line, so everything else stays as it is"""
+    lines=path.read_text(encoding='utf-8').splitlines() if path.exists() else []
+    for section,pairs in vals.items():
+        head=f'[{section}]'
+        if head not in lines: lines+=([''] if lines and lines[-1] else [])+[head]
+        for k,v in pairs.items():
+            a=lines.index(head)+1
+            b=next((i for i in range(a,len(lines)) if lines[i].startswith('[')),len(lines))
+            at=next((i for i in range(a,b) if lines[i].split('=',1)[0].strip()==k),None)
+            if at is not None: lines[at]=f'{k}={v}'
+            else:
+                while b>a and not lines[b-1].strip(): b-=1
+                lines.insert(b,f'{k}={v}')
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_text('\n'.join(lines)+'\n',encoding='utf-8')
+put(h/'.config/dolphinrc',{
+ 'General':{'RememberOpenedTabs':'false','BrowseThroughArchives':'true','ShowStatusBar':'FullWidth','ShowFullPathInTitlebar':'false','OpenExternallyCalledFolderInNewTab':'true','CloseSplitViewChoice':'RightView'},
+ 'IconsMode':{'IconSize':'64','PreviewSize':'112','MaximumTextLines':'2','TextWidthIndex':'1'},
+ 'CompactMode':{'IconSize':'32','PreviewSize':'48'},
+ 'DetailsMode':{'IconSize':'32','PreviewSize':'32','LeftPadding':'12','RightPadding':'12'},
+ 'PlacesPanel':{'IconSize':'22'},'KFileDialog Settings':{'Places Icons Auto-resize':'false','Places Icons Static Size':'22'},
+ 'PreviewSettings':{'Plugins':'appimagethumbnail,audiothumbnail,comicbookthumbnail,cursorthumbnail,directorythumbnail,djvuthumbnail,ebookthumbnail,exrthumbnail,ffmpegthumbs,fontthumbnail,imagethumbnail,jpegthumbnail,kraorathumbnail,opendocumentthumbnail,svgthumbnail,textthumbnail,windowsexethumbnail,windowsimagethumbnail'},
+ 'MainWindow':{'MenuBar':'Disabled','ToolBarsMovable':'Disabled'},
+ 'MainWindow][Toolbar mainToolBar':{'ToolButtonStyle':'IconOnly','IconSize':'20'}})
+put(h/'.config/kdeglobals',{'KDE':{'widgetStyle':'Ararya' if (h/'.local/lib/qt6/plugins/styles/ararya.so').exists() else 'Breeze'},'Icons':{'Theme':'Tela-circle-dark'},'General':{'TerminalApplication':'kitty','TerminalService':'kitty.desktop'}})
+for v in ('5','6'):
+    q=h/f'.config/qt{v}ct/qt{v}ct.conf'
+    if True:
+        style='Fusion' if v=='5' else 'Ararya' if (h/'.local/lib/qt6/plugins/styles/ararya.so').exists() else 'Breeze'
+        put(q,{'Appearance':{'color_scheme_path':str(h/f'.config/qt{v}ct/colors/matugen.conf'),'custom_palette':'true','icon_theme':'Tela-circle-dark','standard_dialogs':'default','style':style}})
+        f='Space Grotesk,11,-1,5,500,0,0,0,0,0,0,0,0,0,0,1'; m='Iosevka Nerd Font,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1'
+        if v=='5': f='Space Grotesk,11,-1,5,57,0,0,0,0,0'; m='Iosevka Nerd Font,11,-1,5,50,0,0,0,0,0'
+        put(q,{'Fonts':{'general':f'"{f}"','fixed':f'"{m}"'},'Interface':{'stylesheets':str(h/f'.config/qt6ct/qss/ararya.qss'),'menus_have_icons':'true','toolbutton_style':'4'}})
+# the sidebar keeps only the places people use
+b=h/'.local/share/user-places.xbel'
+if b.exists():
+    s=b.read_text()
+    def hide(m):
+        t=m[0]
+        if not re.search(r'href="(remote:|timeline:|recentlyused:|search:)',t): return t
+        if '<IsHidden>' in t: return re.sub(r'<IsHidden>\w+</IsHidden>','<IsHidden>true</IsHidden>',t)
+        return re.sub(r'(<metadata owner="http://www.kde.org">)',r'\1\n    <IsHidden>true</IsHidden>',t,count=1)
+    b.write_text(re.sub(r'<bookmark .*?</bookmark>',hide,s,flags=re.S))

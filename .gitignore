@@ -1,0 +1,5 @@
+__pycache__/
+*.moc
+*.so
+config/quickshell/settings.json
+config/quickshell/colors.json

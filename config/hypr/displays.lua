@@ -1,0 +1,66 @@
+-- Display modes for Ararya Shell (SUPER + P). Settings live in displays-data.lua, written by the shell.
+-- Loaded by hyprland.lua; safe to delete, Hyprland then falls back to its normal monitor rules.
+-- "external" only turns the laptop screen off while another monitor is really connected,
+-- and turns it back on as soon as that monitor goes away.
+local ok, data = pcall(require, "displays-data")
+if not ok or type(data) ~= "table" then data = {} end
+local saved, modes = data.monitors or {}, data.modes or {}
+
+local function internal(name)
+    if data.internal then return name == data.internal end
+    return name:match("^eDP") or name:match("^LVDS") or name:match("^DSI")
+end
+local function placeholder(name) return name == "" or name:match("^FALLBACK") end
+
+local function rule(name, desc, extra)
+    local s = saved[desc] or saved[name] or {}
+    local r = {
+        output = name, mode = s.mode or "preferred", position = s.position or (extra and extra.at) or "auto",
+        scale = s.scale or (extra and extra.zoom) or 1, transform = s.transform or 0,
+    }
+    for k, v in pairs(s) do if r[k] == nil then r[k] = v end end -- color, HDR, refresh rate, reserved space
+    for k, v in pairs(extra or {}) do if k ~= "at" and k ~= "zoom" then r[k] = v end end
+    hl.monitor(r)
+end
+
+local last
+local function apply(first)
+    local panel, others, dark = data.internal or "eDP-1", {}, false
+    for _, m in ipairs(hl.get_monitors({ all = true }) or hl.get_monitors() or {}) do
+        if internal(m.name) then panel = m.name; dark = m.enabled == false
+        elseif not placeholder(m.name) then others[#others + 1] = { name = m.name, desc = (m.description or "") ~= "" and m.description or m.name } end
+    end
+    table.sort(others, function(a, b) return a.name < b.name end)
+    -- every monitor remembers its own mode
+    local mode = others[1] and modes[others[1].desc] or "extend"
+    local key = mode
+    for _, o in ipairs(others) do key = key .. "|" .. o.name end
+    if not first and key == last then return end
+    last = key
+
+    -- rule for monitors that have no rule of their own yet
+    -- native resolution, one pixel per pixel: sharp and not zoomed in
+    hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
+
+    for _, o in ipairs(others) do
+        if mode == "internal" then hl.monitor({ output = o.name, disabled = true })
+        elseif mode == "mirror" then rule(o.name, o.desc, { mirror = panel })
+        else rule(o.name, o.desc) end
+    end
+    if mode == "external" and #others > 0 then hl.monitor({ output = panel, disabled = true })
+    else
+        rule(panel, panel, { disabled = false, at = "0x0", zoom = "auto" })
+        -- a screen that is already off only comes back with a reload
+        if dark and not first then hl.exec_cmd("hyprctl reload") end
+    end
+end
+
+apply(true)
+-- the event can arrive before the list is up to date, so look again a moment later
+local function check()
+    apply()
+    hl.timer(function() apply() end, { timeout = 150, type = "oneshot" })
+    hl.timer(function() apply() end, { timeout = 800, type = "oneshot" })
+end
+hl.on("monitor.added", check)
+hl.on("monitor.removed", check)

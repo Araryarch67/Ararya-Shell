@@ -1,0 +1,80 @@
+" Ararya: Vim without plugins, in the same colors as Neovim and the shell
+set nocompatible encoding=utf-8
+filetype plugin indent on
+syntax on
+
+" look
+set number relativenumber cursorline signcolumn=yes
+set scrolloff=6 sidescrolloff=8 nowrap linebreak
+set laststatus=2 noshowmode noruler showcmd shortmess+=Ic
+set fillchars=vert:│,eob:\ ,fold:\  listchars=tab:→\ ,trail:·,nbsp:␣ list
+set splitright splitbelow
+if has("termguicolors") && ($COLORTERM ==# "truecolor" || $COLORTERM ==# "24bit" || &term =~# "kitty")
+  let &t_8f = "\<Esc>[38;2;%lu;%lu;%lum"
+  let &t_8b = "\<Esc>[48;2;%lu;%lu;%lum"
+  set termguicolors
+endif
+" thin cursor while inserting, underline while replacing
+let &t_SI = "\<Esc>[6 q"
+let &t_SR = "\<Esc>[4 q"
+let &t_EI = "\<Esc>[2 q"
+let &t_ut = ""
+
+" editing
+set expandtab shiftwidth=2 softtabstop=2 tabstop=2 smartindent shiftround
+set ignorecase smartcase incsearch hlsearch
+set hidden autoread mouse=a backspace=indent,eol,start clipboard^=unnamedplus
+set wildmenu wildmode=longest:full,full wildoptions=pum pumheight=12 completeopt=menuone,noinsert
+set updatetime=250 timeoutlen=400 ttimeoutlen=10 belloff=all
+for s:dir in ["undo", "swap"] | call mkdir(expand("~/.vim/") .. s:dir, "p", 0700) | endfor
+set undofile undodir=~/.vim/undo// directory=~/.vim/swap//
+
+" the same keys as in Neovim
+let mapleader = " "
+nnoremap ; :
+inoremap jk <Esc>
+nnoremap <silent> <Esc><Esc> :nohlsearch<CR>
+nnoremap <C-h> <C-w>h
+nnoremap <C-j> <C-w>j
+nnoremap <C-k> <C-w>k
+nnoremap <C-l> <C-w>l
+nnoremap <silent> <C-s> :write<CR>
+inoremap <silent> <C-s> <Esc>:write<CR>
+nnoremap <silent> <Tab> :bnext<CR>
+nnoremap <silent> <S-Tab> :bprevious<CR>
+nnoremap <silent> <leader>x :bdelete<CR>
+nnoremap <silent> <C-n> :Lexplore<CR>
+vnoremap < <gv
+vnoremap > >gv
+let g:netrw_banner = 0
+let g:netrw_liststyle = 3
+let g:netrw_winsize = 22
+
+" colors, again whenever the theme changes
+let s:colors = expand("~/.vim/colors/ararya.vim")
+function! s:paint(...) abort
+  let l:t = getftime(s:colors)
+  if l:t > 0 && l:t != get(s:, "seen", -1)
+    let s:seen = l:t
+    silent! colorscheme ararya
+    redraw
+  endif
+endfunction
+call s:paint()
+if has("timers") | call timer_start(1500, function("s:paint"), #{repeat: -1}) | endif
+
+" status line: a pill with the mode, the file, then place and type
+let s:modes = {"n": ["NORMAL", "Normal"], "i": ["INSERT", "Insert"], "v": ["VISUAL", "Visual"], "V": ["V-LINE", "Visual"], "\<C-v>": ["V-BLOCK", "Visual"], "s": ["SELECT", "Visual"], "R": ["REPLACE", "Replace"], "c": ["COMMAND", "Command"], "t": ["TERMINAL", "Insert"]}
+function! ArLine() abort
+  if g:statusline_winid != win_getid() | return "%#ArDim#  %f %m" | endif
+  let [l:word, l:tone] = get(s:modes, mode(), s:modes["n"])
+  let l:cap = "%#Ar" .. l:tone .. "Cap#"
+  return " " .. l:cap .. "\ue0b6%#Ar" .. l:tone .. "#" .. l:word .. l:cap .. "\ue0b4"
+    \ .. "%#ArText#  %{expand('%:t') ==# '' ? 'Empty' : expand('%:t')} %#ArMod#%{&modified ? '●' : ''}%{&readonly ? ' read only' : ''}"
+    \ .. "%#ArDim#%=%{&filetype}   %l:%c   %P " .. l:cap .. "\ue0b6%#Ar" .. l:tone .. "#%L lines" .. l:cap .. "\ue0b4 "
+endfunction
+set statusline=%!ArLine()
+autocmd ModeChanged * redrawstatus
+
+" back to the last place in a file
+autocmd BufReadPost * if line("'\"") > 1 && line("'\"") <= line("$") && &filetype !~# "commit" | execute "normal! g`\"" | endif

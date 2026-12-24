@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Partitions for Ararya Disks.
+  disks.py list          disks, partitions and free space (JSON, needs no rights)
+  disks.py apply PLAN    carry out a plan (JSON); run as root through pkexec
+Nothing is written before the whole plan was checked against the disk as it is now: the disk and every
+partition must still be the ones the user saw, partitions in use can not be erased, and nothing may overlap.
+The old partition table is saved in /var/backups/ararya-disks first."""
+import json, os, re, shutil, signal, subprocess, sys, tempfile, time
+from pathlib import Path
+
+SECTOR, MIB = 512, 2048                 # sizes and places are in sectors of 512 bytes
+LINUX, BASIC = "0FC63DAF-8483-4772-8E79-3D69D8477DE4", "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
+ESP = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
+GROWS = {"btrfs", "ext2", "ext3", "ext4", "xfs"}
+OURS = ("/run/media/", "/media/", "/mnt/")          # places people mount things themselves
+MAKE = {   # name: program, arguments, type for GPT
+    "btrfs": ("mkfs.btrfs", ["-f", "-L"], LINUX), "ext4": ("mkfs.ext4", ["-F", "-q", "-L"], LINUX), "xfs": ("mkfs.xfs", ["-f", "-L"], LINUX),
+    "fat32": ("mkfs.fat", ["-F", "32", "-n"], BASIC), "exfat": ("mkfs.exfat", ["-L"], BASIC), "ntfs": ("mkfs.ntfs", ["-Q", "-L"], BASIC)}
+
+
+class Stop(Exception): pass
+
+
+def run(*cmd, stdin=None):
+    r = subprocess.run(cmd, input=stdin, capture_output=True, text=True, env={"PATH": "/usr/bin:/usr/sbin:/bin:/sbin", "LC_ALL": "C"})
+    if r.returncode:
+        said = [l.strip() for l in (r.stderr or r.stdout).splitlines() if l.strip() and "dmesg(1)" not in l]
+        raise Stop(f"{cmd[0]}: {said[-1] if said else 'failed'}")
+    return r.stdout
+
+
+def every(node):
+    yield node
+    for c in node.get("children") or []: yield from every(c)
+
+
+def read(path):
+    try: return Path(path).read_text()
+    except OSError: return ""
+
+
+def booted():
+    """PARTUUID the firmware started this computer from"""
+    try: text = run("efibootmgr")
+    except (Stop, OSError): return ""
+    now = re.search(r"^BootCurrent: (\w+)", text, re.M)
+    line = now and re.search(rf"^Boot{now[1]}\*?.*?GPT,([0-9a-fA-F-]{{36}})", text, re.M)
+    return line[1].lower() if line else ""
+
+
+def snapshot():
+    cols = "NAME,PATH,TYPE,SIZE,START,FSTYPE,LABEL,PARTLABEL,PARTTYPE,PARTUUID,PTUUID,PTTYPE,MOUNTPOINTS,FSUSED,MODEL,SERIAL,TRAN,RM,RO,UUID,PARTN,LOG-SEC"
+    data = json.loads(run("lsblk", "-J", "-b", "-o", cols))["blockdevices"]
+    table = [l.split()[0] for l in read("/etc/fstab").splitlines() if l.strip() and not l.lstrip().startswith("#")]
+    start = booted()
+    multi = {p.name for d in Path("/sys/fs/btrfs").glob("*/devices") for p in d.iterdir()} if Path("/sys/fs/btrfs").exists() else set()
+    disks = []
+    for d in data:
+        if d["type"] != "disk" or not d["size"] or d["name"].startswith(("zram", "ram", "nbd", "fd")): continue
+        total = d["size"] // SECTOR
+        parts = []
+        for p in d.get("children") or []:
+            if p["type"] != "part": continue
+            mounts = [m for x in every(p) for m in x["mountpoints"] if m]
+            names = {p["path"], f"UUID={p['uuid']}", f"PARTUUID={p['partuuid']}", f"LABEL={p['label']}", f"PARTLABEL={p['partlabel']}"}
+            lock = ("Used as swap right now" if "[SWAP]" in mounts else
+                    "Your system runs from here" if "/" in mounts else
+                    "In use by your system" if any(not m.startswith(OURS) for m in mounts) else
+                    "Holds an open encrypted or LVM volume" if p.get("children") else
+                    "Part of a RAID, LVM or ZFS set" if p["fstype"] in ("LVM2_member", "linux_raid_member", "zfs_member") else
+                    "Part of a mounted btrfs volume" if p["name"] in multi and not mounts else
+                    "This computer starts from here" if start and (p["partuuid"] or "").lower() == start else
+                    "Listed in /etc/fstab" if any(t.replace('"', "") in names for t in table) else "")
+            parts.append({"n": p["partn"], "path": p["path"], "start": p["start"], "size": p["size"] // SECTOR, "fs": p["fstype"] or "", "label": p["label"] or p["partlabel"] or "",
+                "uuid": p["uuid"] or "", "partuuid": p["partuuid"] or "", "esp": (p["parttype"] or "").lower() == ESP, "used": int(p["fsused"]) if p["fsused"] else None,
+                "mounts": mounts, "lock": lock, "grows": p["fstype"] in GROWS})
+        parts.sort(key=lambda p: p["start"])
+        fixed = ("Read only" if d["ro"] else "Uses the whole disk without partitions" if not parts and (d["fstype"] or any(m for m in d["mountpoints"])) else
+                 "Has no partition table" if not d["pttype"] else "Uses an old MBR table, so partitions can only be formatted" if d["pttype"] != "gpt" else
+                 "Has 4K sectors, which are not supported yet" if d["log-sec"] != SECTOR else "")
+        disks.append({"path": d["path"], "name": (d["model"] or d["name"]).strip(), "serial": d["serial"] or "", "ptuuid": d["ptuuid"] or "", "table": d["pttype"] or "", "size": total,
+            "first": MIB, "last": (total - 34) // MIB * MIB if d["pttype"] == "gpt" else total, "bus": d["tran"] or "", "removable": bool(d["rm"]) or d["tran"] == "usb",
+            "fixed": fixed, "format": d["pttype"] in ("gpt", "dos") and not d["ro"], "parts": parts})
+    return {"disks": disks, "make": [k for k, v in MAKE.items() if shutil.which(v[0], path="/usr/bin:/usr/sbin")]}
+
+
+def check(plan):
+    """Compare the plan with the disk as it is and walk through it without writing; returns the disk"""
+    disk = next((d for d in snapshot()["disks"] if d["path"] == plan["disk"]["path"]), None)
+    if not disk: raise Stop("The disk is gone")
+    for k in ("serial", "ptuuid", "size", "table"):
+        if disk[k] != plan["disk"][k]: raise Stop("This is not the disk that was shown. Nothing was changed")
+    keys = ("n", "start", "size", "fs", "uuid", "partuuid")
+    if [[p[k] for k in keys] for p in disk["parts"]] != [[p[k] for k in keys] for p in plan["disk"]["parts"]]: raise Stop("The disk changed in the meantime. Nothing was changed")
+    if not plan["ops"]: raise Stop("The plan is empty")
+    now = {p["n"]: dict(p) for p in disk["parts"]}
+
+    def free(start, size, but=None):
+        end = start + size
+        if start < disk["first"] or end > disk["last"] or start % MIB or size < 8 * MIB: raise Stop("A partition would not fit")
+        if any(p["start"] < end and start < p["start"] + p["size"] for n, p in now.items() if n != but): raise Stop("Partitions would overlap")
+    for i, op in enumerate(plan["ops"]):
+        do = op["do"]
+        if do not in ("delete", "format", "create", "grow"): raise Stop("Unknown step")
+        if disk["fixed"] and not (do == "format" and disk["format"]): raise Stop(disk["fixed"])
+        if do != "create" and op["n"] not in now: raise Stop("A partition in the plan does not exist")
+        if do in ("delete", "format") and now[op["n"]]["lock"]: raise Stop(f"Partition {op['n']} can not be erased: {now[op['n']]['lock'].lower()}")
+        if do in ("format", "create"):
+            if op["fs"] not in MAKE or not shutil.which(MAKE[op["fs"]][0], path="/usr/bin:/usr/sbin"): raise Stop(f"Cannot make {op['fs']} here")
+            if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9 _-]{0,10}|", op["label"]): raise Stop("Names can have up to 11 letters, digits, spaces, - and _")
+        if do == "delete": del now[op["n"]]
+        elif do == "format": now[op["n"]].update(fs=op["fs"], grows=op["fs"] in GROWS)
+        elif do == "create":
+            free(op["start"], op["size"])
+            now[f"new{i}"] = {"start": op["start"], "size": op["size"]}
+        elif do == "grow":
+            p = now[op["n"]]
+            if not p["grows"]: raise Stop(f"{p['fs'] or 'This partition'} can not grow")
+            if op["size"] <= p["size"]: raise Stop("Growing would make it smaller")
+            if (p["start"] + op["size"]) % MIB: raise Stop("A partition would not fit")
+            # an old partition may start off the grid; only its new end matters
+            if p["start"] + op["size"] > disk["last"] or any(q["start"] < p["start"] + op["size"] and p["start"] < q["start"] + q["size"] for n, q in now.items() if n != op["n"]): raise Stop("Partitions would overlap")
+            p["size"] = op["size"]
+    return disk
+
+
+def node(dev, n):
+    base = Path("/sys/class/block") / Path(dev).name
+    for _ in range(50):
+        for p in base.iterdir():
+            if read(p / "partition").strip() == str(n) and Path("/dev", p.name).exists(): return f"/dev/{p.name}"
+        time.sleep(0.1)
+    raise Stop(f"Partition {n} did not appear")
+
+
+def tell(dev, n):
+    """Make the kernel see partition n as the table has it now. udev may do the same at any moment, so look at the result"""
+    want = next(((p["start"], p["size"]) for p in json.loads(run("sfdisk", "-J", dev))["partitiontable"].get("partitions", []) if re.search(r"\d+$", p["node"])[0] == str(n)), None)
+    base = Path("/sys/class/block") / Path(dev).name
+
+    def now():
+        for p in base.iterdir():
+            if read(p / "partition").strip() == str(n): return int(read(p / "start") or 0), int(read(p / "size") or 0)
+    for _ in range(40):
+        settle()
+        have = now()
+        if have == want: return
+        subprocess.run(["partx", "--delete" if not want else "--update" if have else "--add", "--nr", str(n), dev], capture_output=True)
+        time.sleep(0.1)
+    raise Stop(f"The system does not see the change to partition {n} yet. Restart the computer before going on")
+
+
+def settle(): subprocess.run(["udevadm", "settle", "--timeout=10"], capture_output=True)
+
+
+def mounted(path): return subprocess.run(["findmnt", "-rno", "TARGET", "--source", path], capture_output=True, text=True).stdout.splitlines()
+
+
+def let_go(path):
+    for target in mounted(path): run("umount", re.sub(r"\\x([0-9a-f]{2})", lambda m: chr(int(m[1], 16)), target))
+
+
+class At:
+    """The partition mounted somewhere private, for tools that need that"""
+    def __init__(self, path): self.path = path
+    def __enter__(self):
+        self.dir = tempfile.mkdtemp(prefix="ararya-disks-")
+        try: run("mount", self.path, self.dir)
+        except Stop: os.rmdir(self.dir); raise
+        return self.dir
+    def __exit__(self, *_):
+        subprocess.run(["umount", self.dir], capture_output=True)
+        try: os.rmdir(self.dir)
+        except OSError: pass
+
+
+def make(path, fs, label):
+    prog, args, _ = MAKE[fs]
+    settle(); let_go(path)
+    run("wipefs", "-a", path)
+    if fs == "fat32": label = label.upper()
+    run(prog, *(args + [label] if label else args[:-1]), path)
+    if fs in ("btrfs", "ext4", "xfs") and "PKEXEC_UID" in os.environ:       # the user should be able to write to it
+        with At(path) as at: os.chown(at, int(os.environ["PKEXEC_UID"]), int(run("id", "-g", os.environ["PKEXEC_UID"])))
+    settle()
+
+
+def fill(path, fs):
+    """Let the filesystem use the whole partition"""
+    places = mounted(path)
+    if fs.startswith("ext"):
+        if not places: subprocess.run(["e2fsck", "-f", "-p", path], capture_output=True)
+        run("resize2fs", path)
+        return
+    def go(at):
+        if fs == "xfs": run("xfs_growfs", at); return
+        m = re.search(rf"devid\s+(\d+)\s.*path {re.escape(path)}$", run("btrfs", "filesystem", "show", at), re.M)
+        run("btrfs", "filesystem", "resize", f"{m[1] if m else 1}:max", at)
+    if places: go(places[0].replace("\\x20", " "))
+    else:
+        with At(path) as at: go(at)
+
+
+def carry_out(plan, disk):
+    dev = disk["path"]
+    keep = Path("/var/backups/ararya-disks")
+    keep.mkdir(parents=True, exist_ok=True, mode=0o700)
+    (keep / f"{Path(dev).name}-{time.strftime('%Y%m%d-%H%M%S')}.sfdisk").write_text(run("sfdisk", "-d", dev))
+    kind = {p["n"]: p["fs"] for p in disk["parts"]}
+    esp = {p["n"] for p in disk["parts"] if p["esp"]}
+    quiet = ["--no-reread", "--no-tell-kernel", "--force"]
+    for i, op in enumerate(plan["ops"]):
+        say(step=i, state="run")
+        do, n = op["do"], op.get("n")
+        if do == "delete":
+            let_go(node(dev, n))
+            run("sfdisk", *quiet, "--delete", dev, str(n))
+            tell(dev, n)
+        elif do == "format":
+            path = node(dev, n)
+            make(path, op["fs"], op["label"])
+            if disk["table"] == "gpt" and n not in esp: run("sfdisk", *quiet, "--part-type", dev, str(n), MAKE[op["fs"]][2])
+            kind[n] = op["fs"]
+        elif do == "create":
+            def numbers(): return {p["node"] for p in json.loads(run("sfdisk", "-J", dev))["partitiontable"].get("partitions", [])}
+            old = numbers()
+            run("sfdisk", *quiet, "--wipe-partitions", "never", "--append", dev, stdin=f"start={op['start']}, size={op['size']}, type={MAKE[op['fs']][2]}\n")
+            n = int(re.search(r"\d+$", (numbers() - old).pop())[0])
+            tell(dev, n)
+            make(node(dev, n), op["fs"], op["label"])
+        elif do == "grow":
+            path = node(dev, n)
+            start = next(p["start"] for p in disk["parts"] if p["n"] == n)
+            run("sfdisk", *quiet, "-N", str(n), dev, stdin=f"start={start}, size={op['size']}\n")
+            tell(dev, n)
+            fill(path, kind[n])
+        settle()
+        say(step=i, state="ok")
+
+
+def say(**what):
+    try: print(json.dumps(what), flush=True)
+    except OSError: pass                # the window may be gone; finish anyway
+
+
+def main():
+    if sys.argv[1:] == ["list"]: print(json.dumps(snapshot())); return 0
+    if len(sys.argv) != 3 or sys.argv[1] != "apply": print(__doc__, file=sys.stderr); return 2
+    if os.geteuid() != 0: say(error="Needs administrator rights"); return 1
+    for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT, signal.SIGPIPE): signal.signal(s, signal.SIG_IGN)
+    try:
+        plan = json.loads(sys.argv[2])
+        carry_out(plan, check(plan))
+    except (Stop, KeyError, TypeError, ValueError, OSError) as e:
+        say(error=str(e) if isinstance(e, Stop) else f"{type(e).__name__}: {e}")
+        return 1
+    say(done=True)
+    return 0
+
+
+sys.exit(main())

@@ -1,0 +1,25 @@
+-- Lets Ararya Shell Settings change shortcuts without editing hyprland.lua.
+-- shortcuts-data.lua maps the original keys to new ones; false turns a shortcut off.
+local ok, custom = pcall(require, "shortcuts-data")
+if not ok or type(custom) ~= "table" then custom = {} end
+
+local order = { SUPER = 1, CTRL = 2, ALT = 3, SHIFT = 4 }
+local function canon(keys)
+    local mods, key = {}, ""
+    for part in tostring(keys):gmatch("[^+]+") do
+        local word = part:match("^%s*(.-)%s*$"):upper()
+        if order[word] then mods[#mods + 1] = word elseif word ~= "" then key = word end
+    end
+    table.sort(mods, function(a, b) return order[a] < order[b] end)
+    mods[#mods + 1] = key
+    return table.concat(mods, " + ")
+end
+
+local bind = hl.bind
+hl.bind = function(keys, action, opts)
+    local new = custom[canon(keys)]
+    if new == nil then return bind(keys, action, opts) end
+    local b = bind(new or keys, action, opts)
+    if new == false then b:set_enabled(false) end
+    return b
+end

@@ -1,0 +1,81 @@
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import qs.config
+import qs.services
+
+// Draws the wallpaper. A shader blends the old one into the new one, and is off the rest of the time.
+PanelWindow {
+    id: win
+    anchors { top: true; bottom: true; left: true; right: true }
+    exclusionMode: ExclusionMode.Ignore
+    color: "#14161e"
+    WlrLayershell.namespace: "quickshell-background"
+    WlrLayershell.layer: WlrLayer.Background
+
+    property Wall shown: a           // what is on screen, or leaving it
+    readonly property Wall other: shown === a ? b : a
+    readonly property string current: Wallpapers.current
+    onCurrentChanged: load()
+    Component.onCompleted: { a.path = current; }
+
+    // a new choice during a transition waits for its end
+    function load() {
+        if (run.running || current === "") return;
+        if (shown.path === "" || shown.status === Image.Error) shown.path = current;
+        else other.path = shown.path === current ? "" : current;
+        begin();
+    }
+    function begin() {
+        if (run.running || other.path === "" || other.status !== Image.Ready) return;
+        blend.t = 0;
+        run.restart();
+    }
+
+    component Wall: Image {
+        property string path: ""
+        // part of the image that fills the screen
+        readonly property vector2d crop: {
+            const image = implicitWidth / Math.max(1, implicitHeight), screen = win.width / Math.max(1, win.height);
+            return image > screen ? Qt.vector2d(screen / image, 1) : Qt.vector2d(1, image / screen);
+        }
+        anchors.fill: parent
+        source: Wallpapers.url(path)
+        sourceSize: Qt.size(win.width * win.devicePixelRatio, win.height * win.devicePixelRatio)
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        cache: false
+        visible: win.shown === this && !run.running
+        onStatusChanged: if (status === Image.Ready && win.other === this) win.begin()
+    }
+    Wall { id: a }
+    Wall { id: b }
+    ShaderEffect {
+        id: blend
+        property real t: 0
+        property real style: ["reveal", "wave", "dissolve", "fade"].indexOf(Config.s.wallEffect)
+        property real aspect: width / Math.max(1, height)
+        property vector2d cropA: win.shown.crop
+        property vector2d cropB: win.other.crop
+        property vector2d origin: Qt.vector2d(0.5, 1)      // where the launcher is
+        property var before: win.shown
+        property var after: win.other
+        anchors.fill: parent
+        visible: run.running
+        fragmentShader: "transition.frag.qsb"
+    }
+    NumberAnimation {
+        id: run
+        target: blend; property: "t"
+        from: 0; to: 1
+        duration: (blend.style === 3 ? 800 : 1400) * Math.max(0.3, Config.s.speed)
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: [0.4, 0, 0.3, 1, 1, 1]
+        onFinished: {
+            const old = win.shown;
+            win.shown = win.other;
+            old.path = "";
+            win.load();
+        }
+    }
+}

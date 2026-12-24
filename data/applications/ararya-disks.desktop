@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ararya Disks
+Comment=See and change partitions
+Exec=qs ipc call disks toggle
+Icon=drive-harddisk
+Categories=System;
+Keywords=partition;disk;format;usb;storage;
