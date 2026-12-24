@@ -5,6 +5,7 @@ import qs.config
 import qs.components
 import qs.services
 import qs.modules.apps
+import qs.modules.disks
 import qs.modules.settings
 
 // Ararya Dev: servers that are running, and recent projects
@@ -17,10 +18,34 @@ AppWindow {
     property bool all: false
     property bool ready: false
     readonly property var mine: servers.filter(s => s.project !== "")
-    pages: [{ name: "Servers", icon: "dns", badge: mine.length, body: ports }, { name: "Projects", icon: "folder_code", body: work }]
-    mood: mine.length ? "work" : "idle"
-    says: page === 1 ? "Pick a project and I turn on the light at the workbench." : mine.length ? `${mine.length === 1 ? "One server is" : mine.length + " servers are"} humming on the workbench.` : "The workbench is clear. Start a dev server and it shows up here."
+    pages: [{ name: "Servers", icon: "dns", badge: mine.length, body: ports }, { name: "Projects", icon: "folder_code", body: work }, { name: "Clean up", icon: "cleaning_services", body: clean }]
+    mood: page === 2 ? (sweep.running ? "work" : freed > 0 ? "happy" : "idle") : mine.length ? "work" : "idle"
+    says: page === 2 ? (sweep.running ? "Sweeping. Mind the dust!" : look.running && !junk.length ? "Looking behind the machines" : freed > 0 ? `Swept away ${human(freed)}. Look at all that room!` : junk.length ? `There is ${human(junk.reduce((n, j) => n + j.size, 0))} of packages and builds back here. All of it can be made again.` : "Not a speck of dust.")
+        : page === 1 ? "Pick a project and I turn on the light at the workbench." : mine.length ? `${mine.length === 1 ? "One server is" : mine.length + " servers are"} humming on the workbench.` : "The workbench is clear. Start a dev server and it shows up here."
     function ago(t) { const s = Date.now() / 1000 - t; return s < 3600 ? Math.max(1, Math.floor(s / 60)) + " min ago" : s < 86400 ? Math.floor(s / 3600) + " h ago" : Math.floor(s / 86400) + " d ago"; }
+    // folders that can be made again (scripts/clean.py)
+    property var junk: []
+    property var picked: ({})
+    property real freed: 0
+    property string trouble: ""
+    readonly property var chosen: junk.filter(j => picked[j.path] && !j.used)
+    function human(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.round(b / 1e6) + " MB"; }
+    function pick(list, on) { const p = Object.assign({}, picked); for (const j of list) if (!j.used) p[j.path] = on; picked = p; }
+    onPageChanged: if (page === 2 && !sweep.running) { freed = 0; trouble = ""; look.running = true; }
+    Process {
+        id: look
+        command: ["python3", "-I", Quickshell.shellPath("scripts/clean.py"), "list"]
+        stdout: StdioCollector { onStreamFinished: { try { win.junk = JSON.parse(text); } catch (e) {} } }
+    }
+    Process {
+        id: sweep
+        stdout: StdioCollector { id: swept }
+        onExited: {
+            let m = { freed: 0, error: "Stopped unexpectedly" };
+            try { m = JSON.parse(swept.text); } catch (e) {}
+            win.freed = m.freed; win.trouble = m.error; win.picked = {}; look.running = true;
+        }
+    }
     function term(dir, cmd) { Quickshell.execDetached({ command: DefaultApps.terminal(cmd), workingDirectory: dir }); }
     Process {
         id: full
@@ -107,6 +132,68 @@ AppWindow {
                     }
                 }
             }
+        }
+    }
+    Component {
+        id: clean
+        Item {
+            id: yard
+            property string kind: "all"
+            readonly property var seen: win.junk.filter(j => kind === "all" || (kind === "cache") === j.cache)
+            readonly property var old: seen.filter(j => !j.cache && !j.used && Date.now() / 1000 - j.time > 30 * 86400)
+            Chips { id: what; options: [{ name: "Everything", value: "all" }, { name: "Projects", value: "project" }, { name: "Shared downloads", value: "cache" }]; value: yard.kind; onPicked: v => yard.kind = v }
+            Btn {
+                anchors { right: parent.right; verticalCenter: what.verticalCenter }
+                visible: yard.old.length > 0; icon: "event_busy"; word: "Pick unused for a month"; onClicked: win.pick(yard.old, true)
+            }
+            ListView {
+                id: heap
+                anchors { top: what.bottom; topMargin: 14; bottom: foot.top; bottomMargin: 12; left: parent.left; right: parent.right }
+                clip: true; spacing: 8; boundsBehavior: Flickable.StopAtBounds
+                model: ScriptModel { values: yard.seen; objectProp: "path" }
+                displaced: Transition { Anim { property: "y" } }
+                remove: Transition { Anim { property: "opacity"; to: 0; type: Anim.Effects } Anim { property: "x"; to: 80; type: Anim.Effects } }
+                delegate: Rectangle {
+                    id: bit
+                    required property var modelData
+                    required property int index
+                    readonly property bool on: !!win.picked[modelData.path] && !modelData.used
+                    width: heap.width; height: 66; radius: 20; color: on ? Theme.selected : Theme.card; opacity: modelData.used ? 0.55 : 1
+                    Behavior on color { CAnim {} }
+                    Enter { of: bit; order: bit.index; dy: 30; fade: false }
+                    Rectangle {
+                        x: 20; anchors.verticalCenter: parent.verticalCenter; width: 22; height: 22; radius: 7
+                        color: bit.on ? Theme.accent : "transparent"; border { width: bit.on ? 0 : 2; color: Theme.dim }
+                        Icon { anchors.centerIn: parent; text: bit.modelData.used ? "lock" : "check"; size: bit.modelData.used ? 13 : 16; color: bit.modelData.used ? Theme.dim : Theme.accentText; scale: bit.on || bit.modelData.used ? 1 : 0; Behavior on scale { Anim { type: Anim.FastSpatial } } }
+                    }
+                    Column {
+                        x: 60; width: parent.width - 170; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                        Label { width: parent.width; elide: Text.ElideRight; text: `${bit.modelData.name}  \u00b7  ${bit.modelData.what}`; font.pixelSize: Theme.px(14); color: bit.on ? Theme.selectedText : Theme.text }
+                        Label { width: parent.width; elide: Text.ElideMiddle; color: bit.on ? Theme.selectedText : Theme.dim; font.pixelSize: Theme.px(12)
+                            text: bit.modelData.used ? `In use by ${bit.modelData.used}` : [bit.modelData.short, bit.modelData.time ? win.ago(bit.modelData.time) : "", bit.modelData.back].filter(x => x).join("  \u00b7  ") }
+                    }
+                    Label { anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter } text: win.human(bit.modelData.size); bold: true; font.pixelSize: Theme.px(15); color: bit.on ? Theme.selectedText : Theme.accent }
+                    StateLayer { enabled: !bit.modelData.used && !sweep.running; onClicked: win.pick([bit.modelData], !bit.on) }
+                }
+            }
+            Item {
+                id: foot
+                anchors { bottom: parent.bottom; left: parent.left; right: parent.right } height: 50
+                Label {
+                    anchors { left: parent.left; leftMargin: 6; right: broom.left; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                    wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight; font.pixelSize: Theme.px(12); color: win.trouble ? Theme.critical : Theme.dim
+                    text: win.trouble || "Deleted for good, not to the Trash. You need the internet to get packages back"
+                }
+                HoldButton {
+                    id: broom
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    enabled: win.chosen.length > 0 && !sweep.running; opacity: enabled ? 1 : 0.5
+                    icon: "cleaning_services"
+                    word: sweep.running ? "Deleting" : win.chosen.length ? `Hold to delete ${win.human(win.chosen.reduce((n, j) => n + j.size, 0))}` : "Pick something"
+                    onHeld: { fill = 0; win.freed = 0; win.trouble = ""; sweep.command = ["python3", "-I", Quickshell.shellPath("scripts/clean.py"), "remove", ...win.chosen.map(j => j.path)]; sweep.running = true; }
+                }
+            }
+            Rara { anchors { centerIn: heap } visible: win.junk.length === 0; size: 100; mood: look.running ? "work" : "sleep" }
         }
     }
 }
