@@ -4,6 +4,7 @@ import qs.config
 import qs.components
 import qs.services
 import qs.modules.apps
+import qs.modules.disks
 import qs.modules.settings
 
 // Ararya Backup: your files on another disk, and a way to get them back
@@ -104,7 +105,7 @@ AppWindow {
             SetToggle { title: "Every day by itself"; note: "When the disk is connected. It never starts below 30% battery"; key: "backupAuto" }
             SetRow { title: "Left out"; note: "Caches, node_modules and other builds, the Trash, games and virtual machines" }
             SetRow { title: "Kept"; note: "One a day for a week, one a week for five weeks, one a month for a year" }
-            SetRow { title: "Use another disk"; note: "The backups on this one stay, and open again with their password"; Btn { icon: "link_off"; word: "Disconnect"; onClicked: { win.page = 0; Backup.go("leave"); } } }
+            SetRow { title: "Use another disk"; note: "The backups on this one stay. You need their password to open them again"; HoldButton { visible: !Backup.busy; implicitHeight: 38; icon: "link_off"; word: "Hold to disconnect"; onHeld: { fill = 0; win.page = 0; Backup.go("leave"); } } }
         }
     }
 
@@ -139,7 +140,7 @@ AppWindow {
                 id: trail
                 visible: br.it !== null; y: 46; height: 36; spacing: 8
                 IconButton { implicitWidth: 36; implicitHeight: 36; icon: "arrow_upward"; size: 19; enabled: !Backup.busy && br.dir !== br.it?.home; opacity: enabled ? 1 : 0.4; onClicked: br.open(br.dir.slice(0, br.dir.lastIndexOf("/"))) }
-                Label { height: 36; width: br.width - 60; elide: Text.ElideLeft; verticalAlignment: Text.AlignVCenter; text: "~" + br.dir.slice((br.it?.home ?? "").length); color: Theme.variant }
+                Label { height: 36; width: br.width - 60; elide: Text.ElideLeft; verticalAlignment: Text.AlignVCenter; text: "Home" + br.dir.slice((br.it?.home ?? "").length).replace(/\//g, "  /  "); color: Theme.variant }
             }
             ListView {
                 id: list
