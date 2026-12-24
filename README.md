@@ -1,7 +1,15 @@
 # Ararya Shell
 
-A minimal, animated desktop shell for [Hyprland](https://hypr.land), built with [Quickshell](https://quickshell.org).
-Every color follows your wallpaper or one of 15 fixed themes, in the shell and in your apps.
+**An arcade after closing time.** An animated desktop shell for [Hyprland](https://hypr.land), built with [Quickshell](https://quickshell.org).
+
+![Welcome](docs/welcome.jpg)
+
+> The last visitor has left. The machines are still on, and the lights hum a little.
+> Rara, a small ghost, looks after the place at night. From tonight on it is yours.
+
+That is the story behind the desktop, and you meet it everywhere. Pac-Man eats his way to your next workspace. Rara shows you around on
+the first evening, saves the game before every update, watches the power room when something eats your processor, and sleeps on the lock
+screen until you are back. Colors are the lights of the arcade: they follow your wallpaper or one of 15 fixed themes, in the shell and in your apps.
 
 ![Desktop](docs/desktop.jpg)
 
@@ -10,13 +18,21 @@ Every color follows your wallpaper or one of 15 fixed themes, in the shell and i
 | ![Overview](docs/overview.jpg) | ![Dashboard](docs/dashboard.jpg) |
 | **Themes** | **Ararya Disks** |
 | ![Themes](docs/themes.jpg) | ![Disks](docs/disks.jpg) |
+| **Ararya Emulator** | |
+| ![Emulator](docs/emulator.jpg) | |
 
 ## What is in it
 
-- **Shell**: bar with Pac-Man workspaces, launcher, dashboard, notifications, sound with equalizer, network, Bluetooth, session menu, area screenshots, audio visualizer.
+- **Shell**: bar with Pac-Man workspaces, launcher, dashboard, notifications, sound with equalizer, network, Bluetooth, session menu, audio visualizer, night light.
+- **Clipboard history**: text, links, colors and images, with search and pins. Copies marked as secret by a password manager are not kept.
+- **Screen tools**: screenshots, drawing and hiding things on them, copying text out of a picture, a color picker and a screen recorder.
 - **Ararya Shell Settings**: fonts, colors, displays, shortcuts, default apps, lock screen themes, packages for games, and Hyprland's own options, without editing files.
 - **Themes**: wallpaper colors through matugen, or Catppuccin (Mocha, Macchiato, Frappé, Latte), Everblush, Everforest, Gruvbox, Tokyo Night, Nord, Rosé Pine, Dracula, Kanagawa and One Dark. They also apply to Hyprland, kitty, Vim, GTK and Qt apps.
 - **Ararya Disks**: see, create, format, merge and grow partitions. Changes are collected in a plan and only run after you confirm.
+- **Ararya Updates and Restore**: waiting updates, Arch news, and on btrfs a snapshot before every update that you can go back to.
+- **Ararya Monitor**: which apps use the processor, memory and graphics card, and a way to stop them.
+- **Ararya Dev**: dev servers and their ports, and recent projects to open in Neovim.
+- **Ararya Emulator**: Windows or Linux in QEMU, from an ISO file you bring. It can hand a second graphics card to the machine.
 - **Password dialog** (polkit) and a **lock screen** in the same style. More than 40 lock screen themes from [qylock](https://github.com/Darkkal44/qylock) can be downloaded in Settings.
 - **Qt style** that gives Dolphin and other Qt apps Material 3 shapes.
 
@@ -30,7 +46,7 @@ cd Ararya-Shell
 ./install.sh
 ```
 
-pacman shows what it will install and asks first. Files that are replaced, including your Hyprland config, are kept in
+Use `./install.sh --emulator` to get QEMU for Ararya Emulator as well. pacman shows what it will install and asks first. Files that are replaced, including your Hyprland config, are kept in
 `~/.local/share/ararya/backup-<time>`. Log out and choose Hyprland afterwards. To update, run `git pull` and `./install.sh` again;
 your settings are kept.
 
@@ -44,17 +60,27 @@ your settings are kept.
 | `Alt + Tab` | Next window on this workspace |
 | `Super + W` | Wallpapers |
 | `Super + P` | Displays |
-| `Super + Shift + S` | Screenshot of an area |
+| `Super + F` | Float a window, or put it back |
+| `Super + V` | Clipboard history |
+| `Super + Shift + S` / `D` | Screenshot of an area, or draw on it |
+| `Super + Shift + T` / `C` | Copy text from the screen, pick a color |
+| `Super + Shift + R` | Record the screen, and stop |
+| `Super + N` | Night light |
+| `Super + U` / `G` / `C` | Updates, Emulator, Dev |
+| `Ctrl + Shift + Esc` | Monitor |
 | `Super + L` | Lock |
 | `Super + K` | All shortcuts |
 
-Search for "Ararya" in the launcher to find Settings and Disks.
+Search for "Ararya" in the launcher to find the apps, or for "Welcome" to take the tour again.
 
 ## Good to know
 
 - Open GTK 3 and most Qt apps change color right away. Dolphin has to be opened again.
 - Ararya Disks can not shrink partitions, and disks with an old MBR table can only be formatted. It refuses to erase partitions in use, and
   saves the old partition table in `/var/backups/ararya-disks`. Still, back up what matters first.
+- Ararya Restore needs btrfs with the system in its own subvolume. Your home folder is never changed, so it is not a backup of your files.
+- Setting a graphics card aside for Ararya Emulator counts from the next restart and needs a computer with two cards and IOMMU. It was
+  tested with an emulated card; laptops differ. Add `ararya_nogpu` to the kernel line at start-up to skip it once.
 - If a lock screen theme misbehaves, press `F12` for the built-in one.
 
 ## Where things are
@@ -66,6 +92,7 @@ Search for "Ararya" in the launcher to find Settings and Disks.
 | `config/matugen` | Color templates, used by wallpaper colors and fixed themes |
 | `config/ararya-lock` | Lock screen |
 | `qtstyle` | The Qt style |
+| `packaging` | Files for an AUR package |
 
 ## Credits and license
 

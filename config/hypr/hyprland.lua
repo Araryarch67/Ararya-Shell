@@ -295,7 +295,7 @@ local closeWindowBind = hl.bind(mainMod .. " + Q", hl.dsp.window.close(), { desc
 -- closeWindowBind:set_enabled(false)
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"), { description = "System: Exit Hyprland" })
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager), { description = "Apps: File manager" })
-hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }), { description = "Windows: Toggle floating" })
+hl.bind(mainMod .. " + F", hl.dsp.window.float({ action = "toggle" }), { description = "Windows: Toggle floating" })
 -- Super alone; "release" keeps it quiet when Super is part of another shortcut
 hl.bind(mainMod .. " + Super_L", hl.dsp.exec_cmd(menu), { release = true, description = "Apps: Launcher" })
 hl.bind(mainMod .. " + SHIFT + P", hl.dsp.window.pseudo(), { description = "Windows: Toggle pseudo" })
@@ -450,6 +450,16 @@ hl.bind(mainMod .. " + K", hl.dsp.exec_cmd("qs ipc call cheatsheet toggle"), { d
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("loginctl lock-session"), { description = "System: Lock screen" })
 hl.bind("Print", hl.dsp.exec_cmd("grim ~/Pictures/Screenshots/$(date +%Y%m%d-%H%M%S).png"), { description = "System: Screenshot full screen" })
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot-area.sh"), { description = "System: Screenshot area" })
+hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("qs ipc call screenshot record"), { description = "System: Record the screen, or stop" })
+hl.bind(mainMod .. " + SHIFT + D", hl.dsp.exec_cmd("qs ipc call screenshot draw"), { description = "System: Screenshot and draw on it" })
+hl.bind(mainMod .. " + SHIFT + T", hl.dsp.exec_cmd("qs ipc call screenshot text"), { description = "System: Copy text from the screen" })
+hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("qs ipc call screenshot color"), { description = "System: Pick a color" })
+hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("qs ipc call clipboard toggle"), { description = "Apps: Clipboard history" })
+hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("qs ipc call night toggle"), { description = "System: Night light" })
+hl.bind(mainMod .. " + U", hl.dsp.exec_cmd("qs ipc call updates toggle"), { description = "Apps: Ararya Updates" })
+hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd("qs ipc call monitor toggle"), { description = "Apps: Ararya Monitor" })
+hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("qs ipc call dev toggle"), { description = "Apps: Ararya Dev" })
+hl.bind(mainMod .. " + G", hl.dsp.exec_cmd("qs ipc call emulator toggle"), { description = "Apps: Ararya Emulator" })
 hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot-area.sh salin"), { description = "System: Screenshot area to clipboard" })
 
 -- These animate themselves

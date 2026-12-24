@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ararya Restore
+Comment=Go back to an earlier snapshot
+Exec=qs ipc call updates restore
+Icon=document-open-recent
+Categories=System;
+Keywords=snapshot;backup;rollback;btrfs;

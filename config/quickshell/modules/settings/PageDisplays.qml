@@ -113,4 +113,12 @@ Column {
             Label { visible: mon.m.disabled; leftPadding: 18; topPadding: 8; bottomPadding: 10; text: "Not used in this mode."; color: Theme.dim }
         }
     }
+    Group {
+        title: "Night light"
+        SetRow { title: "Night light"; note: Night.missing ? "The package hyprsunset is missing" : "Warmer colors, easier on the eyes"; Toggle { on: Night.on; onToggled: Night.toggle() } }
+        SetSlider { title: "Warmth"; key: "nightTemp"; from: 2500; to: 6000; step: 100; show: v => v + " K" }
+        SetToggle { title: "Every night"; note: "Turns on and off by itself"; key: "nightAuto" }
+        SetSlider { visible: Config.s.nightAuto; title: "From"; key: "nightFrom"; from: 15; to: 23.5; step: 0.5; show: v => Night.time(v) }
+        SetSlider { visible: Config.s.nightAuto; title: "Until"; key: "nightTo"; from: 3; to: 11; step: 0.5; show: v => Night.time(v) }
+    }
 }

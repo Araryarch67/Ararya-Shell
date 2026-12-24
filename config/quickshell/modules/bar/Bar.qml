@@ -54,6 +54,8 @@ Item {
         anchors { bottom: parent.bottom; bottomMargin: 16; horizontalCenter: parent.horizontalCenter }
         spacing: 12
 
+        Extras {}
+
         Tray { window: root.window }
 
         // jam

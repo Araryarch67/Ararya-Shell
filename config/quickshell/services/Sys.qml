@@ -62,7 +62,7 @@ Singleton {
     Timer { id: nmWait; interval: 400; onTriggered: nm.running = true }
     Process {
         running: true
-        command: ["nmcli", "monitor"]
+        command: ["setpriv", "--pdeathsig", "TERM", "nmcli", "monitor"]
         stdout: SplitParser { onRead: nmWait.restart() }
     }
 

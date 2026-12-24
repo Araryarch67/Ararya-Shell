@@ -1,0 +1,183 @@
+import QtQuick
+import Quickshell
+import qs.config
+import qs.components
+import qs.services
+import qs.modules.apps
+import qs.modules.disks
+import qs.modules.settings
+
+// Ararya Updates: new versions, snapshots to go back to, and Arch news
+AppWindow {
+    id: win
+    title: "Ararya Updates"
+    page: Shell.updatesPage
+    onPageChanged: Shell.updatesPage = page
+    onQuit: Shell.updates = false
+    Component.onCompleted: { Restore.refresh(); if (Date.now() / 1000 - Updates.data.checked > 600) Updates.check(); }
+    pages: [
+        { name: "Updates", icon: "deployed_code_update", badge: Updates.count, body: updates },
+        { name: "Restore", icon: "history", body: restore, title: "Ararya Restore" },
+        { name: "News", icon: "newspaper", badge: Updates.fresh.length, body: news, title: "Arch news" }
+    ]
+    mood: Updates.busy || Restore.busy ? "work" : Restore.error || Updates.data.error ? "worry" : page === 1 && Restore.data.pending ? "happy" : page === 0 && Updates.data.checked && !Updates.count ? "sleep" : "idle"
+    says: page === 1 ? (Restore.data.why ? "I can not save this one. It needs a different kind of disk." : Restore.data.pending ? "Continue? Press restart and we are back at that save point." : Restore.busy ? "Hold on, saving the game" : Restore.data.on ? "I save the game before every update. If one goes wrong, we continue from there." : "Want me to save the game before every update?")
+        : page === 2 ? (Updates.fresh.length ? "Something on the notice board is new since your last update." : "Nothing new on the notice board.")
+        : Updates.busy ? "Checking the machines" : Updates.data.restart ? "New parts are in. A restart switches them on." : Updates.count ? `${Updates.count} ${Updates.count === 1 ? "machine wants" : "machines want"} new parts.` : "Every machine is up to date. Quiet night."
+    function day(t) { return Qt.formatDateTime(new Date(t * 1000), "d MMM yyyy, HH:mm"); }
+
+    component Banner: Rectangle {
+        id: ban
+        property string icon
+        property string words
+        property color tone: Theme.accent
+        default property alias extra: side.data
+        width: parent.width; height: visible ? Math.max(56, text.implicitHeight + 28) : 0; radius: 20
+        color: Qt.alpha(tone, 0.13)
+        Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; text: ban.icon; size: 22; color: ban.tone }
+        Label { id: text; anchors { left: parent.left; leftMargin: 54; right: side.left; rightMargin: 14; verticalCenter: parent.verticalCenter } wrapMode: Text.WordWrap; text: ban.words }
+        Row { id: side; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } spacing: 8 }
+    }
+
+    Component {
+        id: updates
+        Item {
+            Column {
+                id: top
+                width: parent.width; spacing: 10
+                Rectangle {
+                    width: parent.width; height: 92; radius: 26; color: Theme.card
+                    Column {
+                        x: 24; anchors.verticalCenter: parent.verticalCenter; spacing: 3
+                        Label { text: Updates.data.error || (Updates.count ? `${Updates.count} ${Updates.count === 1 ? "update" : "updates"}` : Updates.data.checked ? "Up to date" : "Looking for updates"); bold: true; font.pixelSize: Theme.px(22) }
+                        Label { color: Theme.dim; font.pixelSize: Theme.px(12); text: [Updates.count && Updates.data.download ? Updates.size(Updates.data.download) + " to download" : "", Updates.data.last ? "Last update " + win.day(Updates.data.last) : ""].filter(x => x).join("  \u00b7  ") }
+                    }
+                    Row {
+                        anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } spacing: 8
+                        IconButton { id: again; anchors.verticalCenter: parent.verticalCenter; implicitWidth: 42; implicitHeight: 42; color: Theme.surface; icon: "refresh"; size: 20; enabled: !Updates.busy; onClicked: Updates.check()
+                            RotationAnimation on rotation { running: Updates.busy; from: 0; to: 360; duration: 900; loops: Animation.Infinite; onRunningChanged: if (!running) Qt.callLater(() => again.rotation = 0) } }
+                        Btn { visible: Updates.count > 0; implicitHeight: 42; radius: 21; main: true; icon: "download"; word: "Update"; onClicked: Updates.install() }
+                    }
+                }
+                Banner { visible: Updates.data.restart; icon: "restart_alt"; words: "A new kernel is installed. Restart when it suits you" }
+                Banner { visible: Updates.count > 0 && Updates.fresh.length > 0; tone: Theme.critical; icon: "priority_high"; words: "Read the news first: " + (Updates.fresh[0]?.title ?? ""); Btn { word: "Read"; onClicked: win.page = 2 } }
+                Banner { visible: Updates.count > 0 && !Restore.data.on && !Restore.data.why; icon: "history"; words: "Turn on snapshots, so you can go back if an update breaks something"; Btn { word: "Turn on"; onClicked: { win.page = 1; Restore.run("on"); } } }
+            }
+            ListView {
+                id: list
+                anchors { top: top.bottom; topMargin: 14; bottom: parent.bottom; left: parent.left; right: parent.right }
+                clip: true; spacing: 2; boundsBehavior: Flickable.StopAtBounds
+                model: Updates.data.updates
+                delegate: Item {
+                    id: row
+                    required property var modelData
+                    required property int index
+                    width: list.width; height: 46
+                    Enter { of: row; order: row.index; dy: 24; zoom: 0.98 }
+                    Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; size: 18; color: Theme.variant; text: /^linux(-|$)/.test(row.modelData.name) ? "memory" : /hypr|quickshell|qt6/.test(row.modelData.name) ? "desktop_windows" : "deployed_code" }
+                    Label { id: n; x: 52; width: 270; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.name; font.pixelSize: Theme.px(14) }
+                    Row {
+                        x: 330; width: parent.width - 420; anchors.verticalCenter: parent.verticalCenter; spacing: 7
+                        Label { text: row.modelData.old; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                        Icon { anchors.verticalCenter: parent.verticalCenter; text: "arrow_forward"; size: 13; color: Theme.dim }
+                        Label { text: row.modelData.new; color: Theme.accent; font.pixelSize: Theme.px(12) }
+                    }
+                    Label { anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } text: row.modelData.size ? Updates.size(row.modelData.size) : ""; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                }
+            }
+            Rara { anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: 60 } visible: Updates.count === 0 && !Updates.data.error; size: 110; mood: Updates.busy ? "work" : "sleep" }
+        }
+    }
+
+    Component {
+        id: restore
+        Item {
+            id: rs
+            property string chosen: ""
+            readonly property var pick: Restore.data.items.find(i => i.id === chosen) ?? null
+            Column {
+                id: rtop
+                width: parent.width; spacing: 10
+                Banner { visible: Restore.data.why !== ""; tone: Theme.critical; icon: "block"; words: Restore.data.why }
+                Banner { visible: Restore.error !== ""; tone: Theme.critical; icon: "error"; words: Restore.error }
+                Banner { visible: Restore.data.pending; icon: "restart_alt"; words: "Ready. The next start uses the snapshot you chose"; Btn { main: true; icon: "restart_alt"; word: "Restart now"; onClicked: Quickshell.execDetached(["systemctl", "reboot"]) } }
+                Banner { visible: Restore.data.went > 0 && !Restore.data.pending && Date.now() / 1000 - Restore.data.went < 86400; icon: "check_circle"; words: "Welcome back. The system is as it was on " + win.day(Restore.data.to) }
+                Rectangle {
+                    visible: Restore.data.why === ""
+                    width: parent.width; height: 74; radius: 24; color: Theme.card
+                    Column {
+                        x: 22; anchors.verticalCenter: parent.verticalCenter; spacing: 3
+                        Label { text: "Snapshot before every update"; font.pixelSize: Theme.px(14) }
+                        Label { text: "The last eight are kept. Files in your home folder are never touched"; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                    }
+                    Row {
+                        anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter } spacing: 14
+                        Btn { anchors.verticalCenter: parent.verticalCenter; icon: "add_a_photo"; word: "Take one now"; opacity: Restore.busy ? 0.5 : 1; onClicked: Restore.run("make") }
+                        Toggle { anchors.verticalCenter: parent.verticalCenter; enabled: !Restore.busy; on: Restore.data.on; onToggled: Restore.run(Restore.data.on ? "off" : "on") }
+                    }
+                }
+            }
+            ListView {
+                id: saves
+                anchors { top: rtop.bottom; topMargin: 14; bottom: parent.bottom; left: parent.left; right: parent.right }
+                clip: true; spacing: 6; boundsBehavior: Flickable.StopAtBounds
+                model: ScriptModel { values: Restore.data.items; objectProp: "id" }
+                displaced: Transition { Anim { property: "y" } }
+                delegate: Rectangle {
+                    id: save
+                    required property var modelData
+                    required property int index
+                    readonly property bool on: rs.chosen === modelData.id
+                    width: saves.width; height: on ? 128 : 60; radius: 20; clip: true
+                    color: on ? Theme.card : "transparent"
+                    Behavior on height { Anim {} }
+                    Behavior on color { CAnim {} }
+                    Enter { of: save; order: save.index; dy: 28; zoom: 0.97 }
+                    Rectangle { x: 12; y: 11; width: 38; height: 38; radius: 13; color: Theme.surface; Icon { anchors.centerIn: parent; size: 19; color: save.on ? Theme.accent : Theme.variant; text: ({ auto: "deployed_code_update", before: "undo", manual: "photo_camera" })[save.modelData.kind] ?? "history" } }
+                    Column {
+                        x: 64; y: 11; spacing: 2
+                        Label { text: save.modelData.note; font.pixelSize: Theme.px(14) }
+                        Label { text: win.day(save.modelData.time) + "  \u00b7  Linux " + save.modelData.kernel; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                    }
+                    StateLayer { height: 60; anchors.fill: undefined; width: parent.width; onClicked: rs.chosen = save.on ? "" : save.modelData.id }
+                    Row {
+                        x: 64; y: 70; spacing: 8
+                        HoldButton { icon: "history"; word: "Hold to go back to this"; visible: !Restore.busy && !Restore.data.pending; onHeld: { fill = 0; Restore.run("restore", save.modelData.id); } }
+                        Btn { implicitHeight: 46; radius: 23; visible: !Restore.busy; icon: "delete"; word: "Delete"; onClicked: { Restore.run("delete", save.modelData.id); rs.chosen = ""; } }
+                        Label { visible: Restore.busy; height: 46; verticalAlignment: Text.AlignVCenter; text: "Working on it"; color: Theme.dim }
+                    }
+                }
+            }
+            Column {
+                anchors { centerIn: parent; verticalCenterOffset: 40 } spacing: 22
+                visible: Restore.data.items.length === 0 && Restore.data.why === ""
+                Rara { anchors.horizontalCenter: parent.horizontalCenter; size: 96; mood: Restore.busy ? "work" : "idle" }
+                Label { anchors.horizontalCenter: parent.horizontalCenter; text: "No save points yet"; color: Theme.dim }
+            }
+        }
+    }
+
+    Component {
+        id: news
+        ListView {
+            id: board
+            clip: true; spacing: 10; boundsBehavior: Flickable.StopAtBounds
+            model: Updates.data.news
+            delegate: Rectangle {
+                id: paper
+                required property var modelData
+                required property int index
+                width: board.width; height: words.implicitHeight + 36; radius: 22; color: Theme.card
+                Enter { of: paper; order: paper.index; dy: 34 }
+                Column {
+                    id: words
+                    x: 22; y: 18; width: parent.width - 44; spacing: 6
+                    Label { width: parent.width; wrapMode: Text.WordWrap; text: paper.modelData.title; bold: true; font.pixelSize: Theme.px(15) }
+                    Label { text: Qt.formatDateTime(new Date(paper.modelData.time * 1000), "d MMMM yyyy") + (paper.modelData.fresh ? "  \u00b7  New since your last update" : ""); color: paper.modelData.fresh ? Theme.accent : Theme.dim; font.pixelSize: Theme.px(12) }
+                    Label { width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight; text: paper.modelData.text; color: Theme.variant; lineHeight: 1.15 }
+                }
+                StateLayer { onClicked: Qt.openUrlExternally(paper.modelData.link) }
+            }
+        }
+    }
+}

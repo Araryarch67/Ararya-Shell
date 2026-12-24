@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ararya Monitor
+Comment=What keeps the computer busy
+Exec=qs ipc call monitor toggle
+Icon=utilities-system-monitor
+Categories=System;
+Keywords=task;process;cpu;memory;gpu;kill;

@@ -1,9 +1,9 @@
 #!/bin/sh
-# save.sh GAMBAR lebar:tinggi:x:y save|copy
-# Potong gambar beku, salin ke clipboard, dan simpan kalau diminta.
+# save.sh PICTURE width:height:x:y save|copy    an empty area means the picture is finished already
+# Cuts the still picture, copies it, and keeps it when asked to.
 dir="$HOME/Pictures/Screenshots"
 if [ "$3" = copy ]; then file="$1.png"; else mkdir -p "$dir"; file="$dir/$(date +%Y%m%d-%H%M%S).png"; fi
-if ffmpeg -v error -n -i "$1" -vf "crop=$2" -frames:v 1 "$file" && wl-copy --type image/png < "$file"; then
+if { if [ -n "$2" ]; then ffmpeg -v error -n -i "$1" -vf "crop=$2" -frames:v 1 "$file"; else cp "$1" "$file"; fi; } && wl-copy --type image/png < "$file"; then
     rm -f "$1"
     if [ "$3" = copy ]; then
         notify-send -h "string:image-path:$file" "Screenshot copied" "Ready to paste"

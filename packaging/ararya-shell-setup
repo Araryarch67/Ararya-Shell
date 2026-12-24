@@ -1,0 +1,3 @@
+#!/bin/sh
+# Puts Ararya Shell in your home folder. Run it again after an update of the package.
+exec bash /usr/share/ararya-shell/install.sh --no-packages

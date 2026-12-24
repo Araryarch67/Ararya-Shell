@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ararya Emulator
+Comment=Windows or Linux in a machine of its own
+Exec=qs ipc call emulator toggle
+Icon=virt-manager
+Categories=System;
+Keywords=virtual;machine;qemu;windows;vm;gpu;

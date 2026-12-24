@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ararya Updates
+Comment=New versions, Arch news and snapshots
+Exec=qs ipc call updates toggle
+Icon=system-software-update
+Categories=System;
+Keywords=update;pacman;news;

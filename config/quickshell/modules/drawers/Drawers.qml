@@ -6,6 +6,7 @@ import qs.components
 import qs.services
 import qs.modules.bar
 import qs.modules.launcher
+import qs.modules.clipboard
 import qs.modules.dashboard
 import qs.modules.session
 import qs.modules.osd
@@ -60,6 +61,11 @@ PanelWindow {
         edge: "bottom"
         open: win.open === "launcher"
         content: Launcher {}
+    }
+    Drawer {
+        edge: "bottom"
+        open: win.open === "clipboard"
+        content: Clipboard {}
     }
     Drawer {
         edge: "bottom"

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ararya Dev
+Comment=Servers and recent projects
+Exec=qs ipc call dev toggle
+Icon=applications-development
+Categories=System;
+Keywords=port;server;project;code;

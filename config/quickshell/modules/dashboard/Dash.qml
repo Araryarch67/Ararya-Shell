@@ -12,7 +12,9 @@ Item {
     readonly property int gap: 12
     readonly property int rowOne: 112
     implicitWidth: 275 + gap + 340 + gap + 200
-    implicitHeight: rowOne + gap + calendar.implicitHeight
+    readonly property int cards: rowOne + gap + calendar.implicitHeight
+    implicitHeight: cards + gap + 66
+    Quick { y: root.cards + root.gap; width: root.implicitWidth; height: 66 }
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
     Card {
@@ -121,12 +123,13 @@ Item {
             Res { value: Sys.ram; glyph: "memory_alt"; tone: Theme.variant }
             Res { value: Sys.disk; glyph: "hard_drive"; tone: Theme.dim }
         }
+        StateLayer { onClicked: { Shell.close(); Shell.later(() => Shell.monitoring = true); } }
     }
 
     Card {
         order: 2
         x: root.implicitWidth - 200
-        width: 200; height: root.implicitHeight
+        width: 200; height: root.cards
         radius: 48
         Cover {
             id: cover

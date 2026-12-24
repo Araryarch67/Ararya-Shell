@@ -76,7 +76,7 @@ Item {
         x: (root.width - width) / 2
         y: bar.height + 16
         width: root.viewW
-        height: 460
+        height: 560
         clip: true
         Row {
             spacing: 32

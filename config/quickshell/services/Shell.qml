@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import qs.config
 
 // Panel mana yang terbuka, dan di monitor mana
 Singleton {
@@ -15,6 +16,17 @@ Singleton {
     signal cheatsheet()
     property bool settings: false      // jendela setelan
     property bool disks: false         // Ararya Disks window
+    property bool updates: false       // Ararya Updates and Restore
+    property int updatesPage: 0
+    property bool monitoring: false    // Ararya Monitor
+    property bool dev: false           // Ararya Dev
+    property bool emulator: false      // Ararya Emulator
+    property bool welcome: Config.s.welcome   // the tour for a new owner
+    signal shot(string mode)           // screenshot tools: area, draw, text, color, record
+    // something to do once a panel has moved out of sight
+    property var wait: null
+    function later(f) { wait = f; pause.restart(); }
+    Timer { id: pause; interval: 420 * Config.s.speed + 60; onTriggered: { const f = root.wait; root.wait = null; if (f) f(); } }
     property int settingsPage: 0
     property string hyprSection: ""    // category on the Hyprland page
     property bool placing: false       // moving the visualizer by hand

@@ -8,16 +8,24 @@ import qs.services
 import qs.modules.auth
 import qs.modules.background
 import qs.modules.cheatsheet
+import qs.modules.dev
 import qs.modules.disks
 import qs.modules.drawers
+import qs.modules.emulator
+import qs.modules.monitor
 import qs.modules.overview
 import qs.modules.screenshot
 import qs.modules.settings
+import qs.modules.updates
 import qs.modules.visualizer
+import qs.modules.welcome
 
 ShellRoot {
     readonly property var eq: Eq     // dinyalakan bersama shell
     readonly property var displays: Displays
+    readonly property var clips: Clips
+    readonly property var night: Night
+    readonly property var updates: Updates
     Variants {
         model: Quickshell.screens
         Scope {
@@ -36,6 +44,11 @@ ShellRoot {
     Screenshot {}
     LazyLoader { active: Shell.settings; Settings {} }
     LazyLoader { active: Shell.disks; DiskWindow {} }
+    LazyLoader { active: Shell.updates; UpdateWindow {} }
+    LazyLoader { active: Shell.monitoring; MonitorWindow {} }
+    LazyLoader { active: Shell.dev; DevWindow {} }
+    LazyLoader { active: Shell.emulator; EmuWindow {} }
+    LazyLoader { active: Shell.welcome; Welcome {} }
     LazyLoader { active: Shell.placing; Placer {} }
 
     IpcHandler {
@@ -56,6 +69,15 @@ ShellRoot {
         function toggle(): void { Shell.toggle("dashboard"); }
     }
     IpcHandler {
+        target: "clipboard"
+        function toggle(): void { Shell.toggle("clipboard"); }
+    }
+    IpcHandler {
+        target: "night"
+        function toggle(): void { Night.toggle(); }
+        function get(): bool { return Night.on; }
+    }
+    IpcHandler {
         target: "session"
         function toggle(): void { Shell.toggle("session"); }
     }
@@ -72,6 +94,28 @@ ShellRoot {
     IpcHandler {
         target: "disks"
         function toggle(): void { Shell.disks = !Shell.disks; }
+    }
+    IpcHandler {
+        target: "updates"
+        function toggle(): void { Shell.updatesPage = 0; Shell.updates = !Shell.updates; }
+        function restore(): void { Shell.updatesPage = 1; Shell.updates = true; }
+        function count(): int { return Updates.count; }
+    }
+    IpcHandler {
+        target: "monitor"
+        function toggle(): void { Shell.monitoring = !Shell.monitoring; }
+    }
+    IpcHandler {
+        target: "dev"
+        function toggle(): void { Shell.dev = !Shell.dev; }
+    }
+    IpcHandler {
+        target: "emulator"
+        function toggle(): void { Shell.emulator = !Shell.emulator; }
+    }
+    IpcHandler {
+        target: "welcome"
+        function toggle(): void { Shell.welcome = !Shell.welcome; }
     }
     IpcHandler {
         target: "displays"

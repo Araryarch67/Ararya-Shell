@@ -196,6 +196,15 @@ Item {
         }
     }
 
+    // Rara keeps watch
+    Rara {
+        id: rara
+        anchors { left: parent.left; leftMargin: 84 * s; bottom: parent.bottom; bottomMargin: 80 * s }
+        z: 1000; size: 58 * s; opacity: 0.92
+        mood: errText.text !== "" ? "worry" : root.busy ? "work" : root.interactionMode ? "idle" : "sleep"
+        look: root.interactionMode ? Qt.point(Math.min(1, 0.3 + passInput.length * 0.06), -0.3) : Qt.point(0, 0)
+    }
+
     // System
     Row {
         id: sysCommands

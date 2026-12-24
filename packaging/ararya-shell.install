@@ -1,0 +1,5 @@
+post_install() {
+    echo ":: Run ararya-shell-setup as your normal user to put the shell in your home folder."
+    echo ":: Files it replaces are kept in ~/.local/share/ararya/backup-<time>."
+}
+post_upgrade() { echo ":: Run ararya-shell-setup again to use the new version. Your settings are kept."; }

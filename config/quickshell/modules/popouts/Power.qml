@@ -59,4 +59,5 @@ Column {
         onMoved: v => Sys.setLight(v)
         onScrolled: s => Sys.setLight(Sys.light / 100 + s * 0.05)
     }
+    Row2 { width: root.width; icon: "bedtime"; title: "Night light"; selected: Night.on; end: Night.on ? "check" : ""; onClicked: Night.toggle() }
 }

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs Ararya Shell on Arch Linux for the user who runs it.
 #   ./install.sh                 packages, files, first colors
+#   ./install.sh --emulator      the same, with QEMU for Ararya Emulator
 #   ./install.sh --no-packages   only files and colors
 # Files it replaces are moved to ~/.local/share/ararya/backup-<time> first.
 set -euo pipefail
@@ -14,14 +15,17 @@ packages=(
     qt6-multimedia qt6-multimedia-ffmpeg qt6-5compat qt6-svg qt6-wayland qt5-wayland qt5ct qt6ct breeze
     kitty dolphin ark ffmpegthumbs kio-extras fastfetch vim firefox
     pipewire wireplumber pipewire-pulse pavucontrol networkmanager network-manager-applet bluez blueman upower power-profiles-daemon brightnessctl
-    grim slurp wl-clipboard libnotify xdg-utils udisks2 dosfstools efibootmgr python gcc pkgconf qt6-base
+    grim slurp wl-clipboard wf-recorder hyprsunset tesseract tesseract-data-eng pacman-contrib pciutils libnotify xdg-utils udisks2 dosfstools efibootmgr python gcc pkgconf qt6-base
     adw-gtk-theme tela-circle-icon-theme-standard ttf-material-symbols-variable ttf-iosevka-nerd ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji
 )
+# for Ararya Emulator; about 150 MB, so it is a choice
+machines=(qemu-system-x86 qemu-ui-gtk qemu-ui-opengl qemu-audio-pipewire qemu-hw-display-virtio-vga qemu-hw-display-virtio-vga-gl qemu-hw-display-virtio-gpu qemu-hw-display-virtio-gpu-gl qemu-hw-usb-host edk2-ovmf swtpm)
 
 [ "$EUID" -ne 0 ] || { echo "Run this as your normal user, not as root."; exit 1; }
 if [ "${1:-}" != "--no-packages" ]; then
     command -v pacman >/dev/null || { echo "This installer needs Arch Linux or a distribution based on it."; exit 1; }
     say "Installing what is missing. pacman shows the list and asks first."
+    if [ "${1:-}" = "--emulator" ]; then packages+=("${machines[@]}"); fi
     sudo pacman -S --needed "${packages[@]}"
 fi
 
@@ -66,11 +70,11 @@ fi
 
 say "Setting the first colors"
 settings="$conf/quickshell/settings.json"
-[ -e "$settings" ] || printf '{ "palette": "everblush" }\n' > "$settings"
+[ -e "$settings" ] || printf '{ "palette": "everblush", "welcome": true }\n' > "$settings"
 theme=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("palette", "wallpaper"))' "$settings")
 if [ "$theme" != wallpaper ] || [ ! -e "$conf/quickshell/colors.json" ]; then
     [ "$theme" != wallpaper ] || theme=everblush
     python3 "$conf/quickshell/scripts/palette.py" apply "$theme"
 fi
 [ ! -d "$backup" ] || say "Your old files are in $backup"
-say "Done. Log out and choose Hyprland. SUPER opens the launcher, SUPER + K lists the shortcuts."
+say "Done. Log out and choose Hyprland. Rara is waiting to show you around."

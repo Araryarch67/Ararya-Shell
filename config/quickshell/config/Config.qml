@@ -12,6 +12,7 @@ Singleton {
         workspaces: 5, pacman: true, showTitle: true, showTray: true, clockIcon: true,
         peek: true, osd: true, toasts: true, eqOn: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], scheme: "scheme-tonal-spot", wallEffect: "reveal", palette: "wallpaper",
         termFont: "Iosevka Nerd Font", termSize: 12, termOpacity: 1,
+        clip: true, recSound: "system", updCheck: true, nightAuto: false, nightFrom: 18.5, nightTo: 6, nightTemp: 4000,
         viz: true, vizStyle: "bars", vizBars: 48, vizMirror: true, vizW: 0.46, vizH: 0.16, vizX: 0.52, vizY: 0.94
     })
     function reset() { for (const k in defaults) adapter[k] = defaults[k]; }
@@ -49,6 +50,14 @@ Singleton {
             property string termFont: "Iosevka Nerd Font"
             property real termSize: 12
             property real termOpacity: 1
+            property bool clip: true              // keep a clipboard history
+            property string recSound: "system"    // system, mic, none
+            property bool updCheck: true
+            property bool nightAuto: false        // warm colors between two hours
+            property real nightFrom: 18.5
+            property real nightTo: 6
+            property int nightTemp: 4000
+            property bool welcome: false          // set by the installer: greet once
             property bool viz: true              // desktop visualizer
             property string vizStyle: "bars"
             property int vizBars: 48

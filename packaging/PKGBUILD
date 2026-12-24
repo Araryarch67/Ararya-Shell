@@ -1,0 +1,54 @@
+# Maintainer: Araryarch67 <323543383+Araryarch67@users.noreply.github.com>
+pkgname=ararya-shell-git
+pkgver=r1.0
+pkgrel=1
+pkgdesc="An arcade after closing time: animated desktop shell for Hyprland, built with Quickshell"
+arch=(any)
+url="https://github.com/Araryarch67/Ararya-Shell"
+license=(GPL-3.0-only)
+depends=(
+    hyprland hyprlock hypridle hyprpolkitagent quickshell matugen
+    xdg-desktop-portal-hyprland xdg-desktop-portal-gtk qt6-multimedia qt6-multimedia-ffmpeg qt6-5compat qt6-svg
+    qt6-wayland qt5-wayland qt5ct qt6ct breeze kitty
+    dolphin ark ffmpegthumbs kio-extras fastfetch vim
+    firefox pipewire wireplumber pipewire-pulse pavucontrol networkmanager
+    network-manager-applet bluez blueman upower power-profiles-daemon brightnessctl
+    grim slurp wl-clipboard wf-recorder hyprsunset tesseract
+    tesseract-data-eng pacman-contrib pciutils libnotify xdg-utils udisks2
+    dosfstools efibootmgr python gcc pkgconf qt6-base
+    adw-gtk-theme tela-circle-icon-theme-standard ttf-material-symbols-variable ttf-iosevka-nerd ttf-jetbrains-mono-nerd noto-fonts
+    noto-fonts-emoji
+)
+makedepends=(git)
+optdepends=(
+    'qemu-system-x86: Ararya Emulator'
+    'qemu-ui-gtk: Ararya Emulator'
+    'qemu-ui-opengl: Ararya Emulator'
+    'qemu-audio-pipewire: Ararya Emulator'
+    'qemu-hw-display-virtio-vga: Ararya Emulator'
+    'qemu-hw-display-virtio-vga-gl: Ararya Emulator'
+    'qemu-hw-display-virtio-gpu: Ararya Emulator'
+    'qemu-hw-display-virtio-gpu-gl: Ararya Emulator'
+    'qemu-hw-usb-host: Ararya Emulator'
+    'edk2-ovmf: Ararya Emulator: UEFI firmware'
+    'swtpm: Ararya Emulator: TPM 2.0 for Windows 11'
+)
+provides=(ararya-shell)
+conflicts=(ararya-shell)
+install=ararya-shell.install
+source=("git+$url.git")
+sha256sums=(SKIP)
+
+pkgver() {
+    cd Ararya-Shell
+    printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+package() {
+    cd Ararya-Shell
+    install -d "$pkgdir/usr/share/ararya-shell"
+    cp -r config data qtstyle tools install.sh "$pkgdir/usr/share/ararya-shell/"
+    install -Dm755 packaging/ararya-shell-setup "$pkgdir/usr/bin/ararya-shell-setup"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

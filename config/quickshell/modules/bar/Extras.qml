@@ -1,0 +1,48 @@
+import QtQuick
+import qs.config
+import qs.components
+import qs.services
+
+// Things that only show up when there is something to tell: a recording, a machine, updates
+Column {
+    id: root
+    spacing: 8
+    component Spot: Item {
+        id: spot
+        property bool on: false
+        property real p: on ? 1 : 0
+        property real full: 32
+        default property alias inner: hold.data
+        width: Theme.barInner; height: full * p; visible: p > 0.01
+        Behavior on p { Anim {} }
+        Item { id: hold; anchors.centerIn: parent; width: parent.width; height: spot.full; scale: 0.6 + 0.4 * spot.p; opacity: spot.p }
+    }
+    Spot {
+        on: Recorder.on; full: 78
+        Rectangle {
+            anchors.fill: parent; radius: width / 2; color: Theme.critical
+            Rectangle {
+                id: lamp
+                anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 10 }
+                width: 12; height: 12; radius: stop.containsMouse ? 3 : 6; color: Theme.base
+                Behavior on radius { Anim { type: Anim.FastSpatial } }
+                SequentialAnimation on opacity { running: Recorder.on; loops: Animation.Infinite; NumberAnimation { to: 0.35; duration: 700; easing.type: Easing.InOutSine } NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine } }
+            }
+            Label { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 11 } horizontalAlignment: Text.AlignHCenter; text: Recorder.clock.replace(":", "\n"); lineHeight: 0.92; bold: true; color: Theme.base; font.pixelSize: Theme.px(12) }
+            StateLayer { id: stop; tint: Theme.base; onClicked: Recorder.stop() }
+        }
+    }
+    Spot {
+        on: Emu.running.length > 0
+        IconButton { anchors.centerIn: parent; icon: "stadia_controller"; size: 19; tone: Theme.accent; onClicked: Shell.emulator = !Shell.emulator }
+    }
+    Spot {
+        on: Updates.count > 0
+        IconButton {
+            anchors.centerIn: parent; icon: "deployed_code_update"; size: 19; tone: Shell.updates ? Theme.accent : Theme.variant
+            onClicked: { Shell.updatesPage = 0; Shell.updates = !Shell.updates; }
+            Rectangle { x: parent.width - width + 3; y: -2; width: Math.max(15, many.implicitWidth + 7); height: 15; radius: 7.5; color: Theme.accent
+                Label { id: many; anchors.centerIn: parent; text: Math.min(99, Updates.count); bold: true; color: Theme.accentText; font.pixelSize: Theme.px(9) } }
+        }
+    }
+}
