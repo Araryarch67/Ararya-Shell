@@ -41,9 +41,10 @@ Item {
         Bolt {
             visible: root.charging && Math.min(root.width, root.height) > 24
             // di tengah isian, atau di bagian kosong kalau isiannya sedikit
-            readonly property real edge: root.gap + (body.width - root.gap * 2) * root.part
-            x: (root.level >= 40 ? (root.gap + edge) / 2 : (edge + body.width - root.gap) / 2) - width / 2
-            anchors.verticalCenter: parent.verticalCenter
+            readonly property real inner: (root.upright ? body.height : body.width) - root.gap * 2
+            readonly property real middle: root.gap + inner * (root.level >= 40 ? root.part / 2 : (1 + root.part) / 2)
+            x: (root.upright ? body.width / 2 : middle) - width / 2
+            y: (root.upright ? body.height - middle : body.height / 2) - height / 2
             height: Math.min(root.width, root.height) * 0.5
             color: root.level >= 40 ? Theme.base : Theme.text
         }

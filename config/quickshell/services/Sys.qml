@@ -77,8 +77,6 @@ Singleton {
     readonly property int battery: Math.round((dev?.percentage ?? 0) * 100)
     readonly property bool plugged: !UPower.onBattery
     readonly property bool low: hasBattery && !plugged && battery <= 20
-    readonly property string batteryIcon: plugged ? "battery_charging_full"
-        : (battery >= 95 ? "battery_full" : (battery < 6 ? "battery_alert" : `battery_${Math.min(6, Math.floor(battery / 14.3))}_bar`))
     readonly property string profile: PowerProfiles.profile === PowerProfile.PowerSaver ? "power saver"
         : (PowerProfiles.profile === PowerProfile.Performance ? "performance" : "balanced")
     function nextProfile() {

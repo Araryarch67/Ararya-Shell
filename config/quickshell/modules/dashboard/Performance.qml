@@ -21,8 +21,8 @@ Item {
         page: 2
         Row {
             x: 20; y: 18; spacing: 10
-            Icon { text: hero.glyph; size: 22; color: hero.tone }
-            Label { text: hero.name; bold: true; font { pixelSize: Theme.px(16) } }
+            Icon { anchors.verticalCenter: parent.verticalCenter; text: hero.glyph; size: 22; color: hero.tone }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: hero.name; bold: true; font { pixelSize: Theme.px(16) } }
         }
         Label { x: 20; y: 50; width: 230; elide: Text.ElideRight; text: hero.note; color: Theme.dim; font.pixelSize: Theme.px(12) }
         Label { x: 20; y: 104; visible: hero.extra !== ""; text: hero.extra; color: hero.tone; bold: true; font { pixelSize: Theme.px(20) } }
@@ -42,8 +42,8 @@ Item {
         y: 162; width: 812; height: 150
         Row {
             x: 20; y: 18; spacing: 10
-            Icon { text: "hard_drive"; size: 22; color: Theme.accent }
-            Label { text: "Storage"; bold: true; font { pixelSize: Theme.px(16) } }
+            Icon { anchors.verticalCenter: parent.verticalCenter; text: "hard_drive"; size: 22; color: Theme.accent }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: "Storage"; bold: true; font { pixelSize: Theme.px(16) } }
         }
         Label { anchors { right: parent.right; rightMargin: 22 } y: 20; text: Sys.diskText; color: Theme.variant }
         Rectangle {
@@ -69,7 +69,7 @@ Item {
         Column {
             anchors.centerIn: parent
             spacing: 6
-            Icon { anchors.horizontalCenter: parent.horizontalCenter; text: Sys.batteryIcon; size: 34; color: Theme.selectedText }
+            Battery { anchors.horizontalCenter: parent.horizontalCenter; upright: true; width: 32; height: 54; tone: Theme.selectedText }
             Label { anchors.horizontalCenter: parent.horizontalCenter; text: Sys.battery + "%"; color: Theme.selectedText; bold: true; font { pixelSize: Theme.px(26) } }
             Label { anchors.horizontalCenter: parent.horizontalCenter; text: Sys.plugged ? "Plugged in" : "On battery"; color: Theme.selectedText; font.pixelSize: Theme.px(12) }
         }
