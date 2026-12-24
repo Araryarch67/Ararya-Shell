@@ -38,4 +38,6 @@ b leave >/dev/null; echo "wrong horse" | b setup T-1 | grep -q "does not open" &
 echo "correct horse" | b setup T-1 | grep -q '"old": true' && [ "$(b state | val 'len(d["items"])')" = 1 ] && ok "opens old backups again" || no "reopen"
 
 echo "== phone"
-QT_QPA_PLATFORM=offscreen timeout 40 dbus-run-session -- python3 -I "$S/phone.py" list | tee "$T/phone"; grep -q '"list": \[\]' "$T/phone" && ok "KDE Connect answers" || no "phone"
+# into a file: KDE Connect outlives the question and would keep a pipe open
+QT_QPA_PLATFORM=offscreen timeout 40 dbus-run-session -- sh -c 'python3 -I "$1" list; python3 -I "$1" off' sh "$S/phone.py" > "$T/phone" 2>/dev/null </dev/null || true
+cat "$T/phone"; grep -q '"list": \[\]' "$T/phone" && ok "KDE Connect answers" || no "phone"

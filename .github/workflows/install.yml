@@ -10,11 +10,11 @@ concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
 jobs:
   arch:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
     container: { image: "archlinux:base-devel" }
     steps:
       - run: pacman -Syu --noconfirm --needed git sudo sway grim dbus
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
       - name: Build and install the package
         run: |
@@ -26,10 +26,12 @@ jobs:
       - name: Set it up for a new user
         run: sudo -iu rara dbus-run-session ararya-shell-setup
       - name: Scripts
+        timeout-minutes: 5
         run: cp -r tests /tmp/tests && chmod -R a+rX /tmp/tests && sudo -iu rara bash /tmp/tests/scripts.sh
       - name: Start the shell
         if: ${{ !cancelled() }}
+        timeout-minutes: 6
         run: sudo -iu rara bash /tmp/tests/shell.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with: { name: pictures, path: /tmp/shots, if-no-files-found: ignore }

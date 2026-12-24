@@ -19,6 +19,16 @@ def get(path, iface, name, other=None):
 def awake(): return bus("call", "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "s", BUS)[0]
 
 
+def ready():
+    """The first call starts KDE Connect, and it answers a moment before it is really there."""
+    end = time.monotonic() + 8
+    while True:
+        try: return call("", ".daemon", "announcedName")[0]
+        except RuntimeError:
+            if time.monotonic() > end: raise
+            time.sleep(0.3)
+
+
 def listing():
     out = []
     for i in call("", ".daemon", "devices")[0]:
@@ -58,8 +68,8 @@ def run(what, i, files):
 a = sys.argv[1:]
 try:
     if not Path("/usr/share/dbus-1/services/org.kde.kdeconnect.service").exists(): r = {"missing": True}
-    elif a == ["list"]: r = {"list": listing(), "name": call("", ".daemon", "announcedName")[0]}
-    elif a == ["refresh"]: call("", ".daemon", "forceOnNetworkChange"); r = {"done": True}
+    elif a == ["list"]: name = ready(); r = {"list": listing(), "name": name}
+    elif a == ["refresh"]: ready(); call("", ".daemon", "forceOnNetworkChange"); r = {"done": True}
     elif a == ["off"]:
         if awake(): os.kill(bus("call", "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID", "s", BUS)[0], signal.SIGTERM)
         r = {"done": True}
