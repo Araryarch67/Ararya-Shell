@@ -57,6 +57,7 @@ Singleton {
             property real termSize: 12
             property real termOpacity: 1
             property bool clip: true              // keep a clipboard history
+            property list<string> emoji: []       // the last ones you used
             property string recSound: "system"    // system, mic, none
             property bool updCheck: true
             property string version: ""           // the last version you have seen

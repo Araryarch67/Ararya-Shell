@@ -24,6 +24,7 @@ screen until you are back. Colors are the lights of the arcade: they follow your
 ## What is in it
 
 - **Shell**: bar with Pac-Man workspaces, launcher, dashboard, notifications, sound with equalizer, network, Bluetooth, session menu, audio visualizer, night light.
+- **Screen sharing**: when an app wants to see your screen, you pick from live pictures of screens, windows and workspaces, or draw an area.
 - **Notification center** (`Super+A`): what you missed, by app, with buttons and replies that still work, and a do not disturb that ends by itself.
 - **Clipboard history**: text, links, colors and images, with search and pins. Copies marked as secret by a password manager are not kept.
 - **Screen tools**: screenshots, drawing and hiding things on them, copying text out of a picture, a color picker and a screen recorder.
@@ -69,6 +70,7 @@ files in `~/.config/quickshell` are moved to the backup folder. The history is i
 | `Super + P` | Displays |
 | `Super + F` | Float a window, or put it back |
 | `Super + A` | Notification center |
+| `Super + .` | Emoji |
 | `Super + V` | Clipboard history |
 | `Super + Shift + S` / `D` | Screenshot of an area, or draw on it |
 | `Super + Shift + T` / `C` | Copy text from the screen, pick a color |
@@ -83,6 +85,9 @@ Every window also works without a mouse: `Tab` goes through the controls, the ar
 `Left` and `Right` move a slider, `Ctrl + Tab` changes the page and `Esc` closes. Buttons that must be held are held with `Enter`.
 
 If animations bother you, turn on **Reduce motion** in Settings, under Appearance. Things then fade instead of moving.
+
+The launcher also finds files, works out sums (`15% of 240`), and converts units and money (`5 mi to km`, `100 usd to idr`).
+Start with `>` for commands, `:` for emoji or `/` for only files. Exchange rates come from the European Central Bank, and are asked for only when you type an amount of money.
 
 Search for "Ararya" in the launcher to find the apps, or for "Welcome" to take the tour again.
 
@@ -111,4 +116,4 @@ Search for "Ararya" in the launcher to find the apps, or for "Welcome" to take t
 
 [GPL-3.0](LICENSE). The layout, animation curves and timings come from [caelestia-shell](https://github.com/caelestia-dots/shell) (GPL-3.0).
 The lock screen is based on a theme from [qylock](https://github.com/Darkkal44/qylock) by Darkkal44 (GPL-3.0). `dolphinui.rc` comes from
-[Dolphin](https://apps.kde.org/dolphin/). The Cinzel font is under the SIL Open Font License. The wallpaper in the screenshots comes with Hyprland.
+[Dolphin](https://apps.kde.org/dolphin/). Emoji names come from Unicode CLDR through [emojibase](https://emojibase.dev) (MIT). The Cinzel font is under the SIL Open Font License. The wallpaper in the screenshots comes with Hyprland.

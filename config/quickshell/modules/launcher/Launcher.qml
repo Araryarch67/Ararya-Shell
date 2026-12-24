@@ -6,29 +6,33 @@ import Quickshell.Widgets
 import qs.config
 import qs.components
 import qs.services
+import "calc.js" as Calc
 
-// Daftar di atas, kolom cari di bawah. Ketik ">" untuk perintah shell.
+// Daftar di atas, kolom cari di bawah. ">" lists commands, ":" emoji, "/" files; sums are worked out as you type.
 // Transisi daftar mengikuti AppList di caelestia-shell (GPL-3.0).
 FocusScope {
     id: root
     readonly property int row: 57
     readonly property int maxRows: 7
     readonly property bool commands: input.text.startsWith(">")
-    readonly property bool wallWanted: input.text.startsWith(">wallpaper ")
-    property bool walls: Shell.query.startsWith(">wallpaper ")
-    readonly property real listHeight: walls ? 204 : (list.count > 0 ? Math.min(list.count, maxRows) * row : 88)
+    readonly property bool deep: input.text.startsWith("/")          // only files
+    readonly property string wanted: input.text.startsWith(">wallpaper ") ? "walls" : input.text.startsWith(":") ? "emoji" : "list"
+    property string mode: Shell.query.startsWith(">wallpaper ") ? "walls" : Shell.query.startsWith(":") ? "emoji" : "list"
+    readonly property bool walls: mode === "walls"
+    readonly property bool faces: mode === "emoji"
+    readonly property real listHeight: walls ? 204 : faces ? emoji.implicitHeight : (list.count > 0 ? Math.min(list.count, maxRows) * row : 88)
     implicitWidth: walls ? Math.max(720, wallpapers.implicitWidth) : 600
     implicitHeight: listHeight + 16 + field.height
 
     // ganti isi: pudar, tukar, muncul lagi; ukuran panel ikut beranimasi
-    onWallWantedChanged: if (wallWanted !== walls) swap.restart()
+    onWantedChanged: if (wanted !== mode) swap.restart()
     SequentialAnimation {
         id: swap
         ParallelAnimation {
             Anim { target: stage; property: "opacity"; to: 0; type: Anim.Effects }
             Anim { target: stage; property: "scale"; to: 0.94; type: Anim.Effects }
         }
-        ScriptAction { script: root.walls = root.wallWanted }
+        ScriptAction { script: root.mode = root.wanted }
         ParallelAnimation {
             Anim { target: stage; property: "opacity"; to: 1; type: Anim.Effects }
             Anim { target: stage; property: "scale"; to: 1 }
@@ -69,6 +73,64 @@ FocusScope {
         { name: "Session", comment: "Log out, sleep, or power off", glyph: "power_settings_new", run: () => Shell.show("session") }
     ]
 
+    // Files in your home folder, by name. Hidden and ignored ones are left out.
+    readonly property string home: Quickshell.env("HOME")
+    readonly property string asked: {
+        const t = input.text.replace(/^\//, "").trim();
+        return commands || sum || wanted !== "list" || t.length < (deep ? 1 : 3) ? "" : t.toLowerCase();
+    }
+    property var files: []
+    property var known: ({})          // rows keep their identity while you type
+    onAskedChanged: { if (asked === "") files = []; else pace.restart(); }
+    Timer { id: pace; interval: 90; onTriggered: if (!find.running) find.look() }
+    Process {
+        id: find
+        property string about: ""
+        function look() {
+            about = root.asked;
+            if (about === "") return;
+            const words = about.split(/\s+/).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+            command = ["setpriv", "--pdeathsig", "TERM", "timeout", "4", "fd", "--ignore-case", "--one-file-system", "--type", "f", "--type", "d", "--max-results", "4000", "--color", "never", "--", words.join(".*"), root.home];
+            running = true;
+        }
+        stdout: StdioCollector {
+            id: found
+            onStreamFinished: {
+                if (find.about !== root.asked) return;
+                const q = find.about, seen = {};
+                root.files = text.split("\n").filter(p => p).map(p => {
+                    const n = p.replace(/\/$/, "").split("/").pop().toLowerCase(), depth = p.split("/").length;
+                    return { p, s: (n === q ? 100 : n.replace(/\.[^.]*$/, "") === q ? 95 : n.startsWith(q) ? 70 : n.split(/[\s\-_.]+/).some(w => w.startsWith(q)) ? 50 : 30) - depth * 3 - n.length / 20 };
+                }).sort((a, b) => b.s - a.s || a.p.localeCompare(b.p)).slice(0, 40).map(f => seen[f.p] = root.known[f.p] ?? root.entry(f.p));
+                root.known = seen;
+            }
+        }
+        onExited: if (about !== root.asked) Qt.callLater(find.look)
+    }
+    function entry(path) {
+        const folder = path.endsWith("/"), clean = path.replace(/\/$/, ""), cut = clean.lastIndexOf("/"), name = clean.slice(cut + 1), ext = name.split(".").pop().toLowerCase();
+        const kind = [["image", "png jpg jpeg webp gif svg avif bmp"], ["movie", "mp4 mkv webm mov avi"], ["music_note", "mp3 flac ogg wav opus m4a"], ["picture_as_pdf", "pdf"], ["folder_zip", "zip tar gz xz zst 7z rar iso"],
+            ["code", "js ts jsx tsx py rs go c h cpp java kt lua sh qml html css json toml yaml yml php rb dart vue svelte"], ["table", "csv xlsx xls ods"], ["article", "md txt doc docx odt rtf"]].find(k => k[1].split(" ").includes(ext));
+        return { name, comment: clean.slice(0, cut).replace(home, "~"), glyph: folder ? "folder" : kind && name.includes(".") ? kind[0] : "draft", path: clean };
+    }
+    function reveal(path) {
+        Shell.close();
+        const uri = "file://" + path.split("/").map(encodeURIComponent).join("/");
+        Quickshell.execDetached(["sh", "-c", 'gdbus call --session --dest org.freedesktop.FileManager1 --object-path /org/freedesktop/FileManager1 --method org.freedesktop.FileManager1.ShowItems "[\'$1\']" "" >/dev/null 2>&1 || xdg-open "$2"', "sh", uri.replace(/'/g, "%27"), path.slice(0, path.lastIndexOf("/")) || "/"]);
+    }
+
+    // sums, units and money
+    readonly property var sum: {
+        if (commands || deep || wanted !== "list") return null;
+        const a = Calc.answer(input.text, Rates.list);
+        if (a?.waits || a?.money) Qt.callLater(Rates.want);
+        if (a?.waits) return Rates.failed ? { name: "No exchange rates", comment: "Could not reach the European Central Bank", glyph: "currency_exchange", run: () => Rates.want() } : { name: "Getting exchange rates", comment: "From the European Central Bank", glyph: "currency_exchange", run: () => {} };
+        if (!a) return null;
+        return { name: a.shown, comment: a.note + (a.money ? `, European Central Bank, ${new Date(Rates.day + "T12:00").toLocaleDateString(Qt.locale("en_US"), "d MMMM")}` : "") + ". Enter copies it", glyph: a.money ? "currency_exchange" : "calculate", big: true,
+            run: () => { Shell.close(); Quickshell.execDetached(["wl-copy", "--", a.copy]); } };
+    }
+    readonly property var stages: Stages.list.map(s => ({ name: s.name, comment: "Stage: open these windows again", glyph: "view_quilt", run: () => { Shell.close(); Stages.run("open", s.name); } }))
+
     function score(e, q) {
         const n = e.name.toLowerCase();
         if (n === q) return 100;
@@ -81,6 +143,7 @@ FocusScope {
     function launch(e) {
         if (!e) return;
         if (e.run) { e.run(); return; }
+        if (e.path) { Shell.close(); Quickshell.execDetached(["xdg-open", e.path]); return; }
         Shell.close();
         if (e.runInTerminal)
             Quickshell.execDetached({ command: DefaultApps.terminal(e.command), workingDirectory: e.workingDirectory });
@@ -102,11 +165,18 @@ FocusScope {
         filter: root.walls ? input.text.slice(11).trim().toLowerCase() : ""
         onPicked: path => root.pick(path)
     }
+    EmojiGrid {
+        id: emoji
+        anchors.fill: parent
+        visible: root.faces
+        filter: root.faces ? input.text.slice(1).trim().toLowerCase() : ""
+    }
     ListView {
         id: list
+        property bool moved: false      // you chose a row, so late results leave it alone
         property bool fresh: true       // rows follow each other only when the launcher opens
         Timer { running: true; interval: 350; onTriggered: list.fresh = false }
-        visible: !root.walls
+        visible: root.mode === "list"
         anchors.fill: parent
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -123,7 +193,7 @@ FocusScope {
             Behavior on y { Anim {} }
         }
         model: ScriptModel {
-            onValuesChanged: Qt.callLater(() => { if (list) list.currentIndex = 0; })
+            onValuesChanged: Qt.callLater(() => { if (list && !list.moved) list.currentIndex = 0; })
             values: {
                 const q = input.text.trim().toLowerCase();
                 if (root.commands) {
@@ -133,8 +203,12 @@ FocusScope {
                 const all = [...DesktopEntries.applications.values];
                 const byName = (a, b) => a.name.localeCompare(b.name);
                 if (q === "") return all.sort(byName);
-                return all.map(e => ({ e, s: root.score(e, q) })).filter(x => x.s > 0)
+                if (root.deep) return root.files;
+                // apps first, then what the shell itself can do, then files
+                const more = [...root.actions, ...root.stages].map(e => ({ e, s: root.score(e, q) - 15 })).filter(x => x.s >= 45);
+                const best = all.map(e => ({ e, s: root.score(e, q) })).filter(x => x.s > 0).concat(more)
                     .sort((a, b) => b.s - a.s || byName(a.e, b.e)).map(x => x.e);
+                return [...(root.sum ? [root.sum] : []), ...best, ...root.files.slice(0, 8)];
             }
         }
         remove: Transition { Anim { property: "opacity"; to: 0; type: Anim.Effects } }
@@ -171,7 +245,7 @@ FocusScope {
             }
             Column {
                 anchors { left: ico.right; leftMargin: 12; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                Label { width: parent.width; elide: Text.ElideRight; text: item.modelData.name; font.pixelSize: Theme.px(14) }
+                Label { width: parent.width; elide: Text.ElideRight; text: item.modelData.name; font.pixelSize: Theme.px(item.modelData.big ? 19 : 14) }
                 Label {
                     width: parent.width; elide: Text.ElideRight
                     visible: text !== ""
@@ -184,15 +258,15 @@ FocusScope {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onPositionChanged: list.currentIndex = item.index
-                onClicked: root.launch(item.modelData)
+                onPositionChanged: { list.currentIndex = item.index; list.moved = true; }
+                onClicked: ev => item.modelData.path && ev.modifiers & Qt.ControlModifier ? root.reveal(item.modelData.path) : root.launch(item.modelData)
             }
         }
     }
     Row {
         anchors.centerIn: parent
         spacing: 12
-        readonly property bool empty: root.walls ? wallpapers.count === 0 : list.count === 0
+        readonly property bool empty: root.walls ? wallpapers.count === 0 : root.faces ? emoji.count === 0 : list.count === 0
         opacity: empty ? 1 : 0
         scale: empty ? 1 : 0.5
         Behavior on opacity { Anim { type: Anim.Effects } }
@@ -200,8 +274,8 @@ FocusScope {
         Icon { anchors.verticalCenter: parent.verticalCenter; text: "search"; size: 36; color: Theme.variant }
         Column {
             anchors.verticalCenter: parent.verticalCenter
-            Label { text: root.walls ? "No wallpapers" : "No results"; color: Theme.variant; font { pixelSize: Theme.px(16) } }
-            Label { text: root.walls ? "Add images to ~/Pictures/Wallpapers" : "Try another word"; color: Theme.dim }
+            Label { text: root.walls ? "No wallpapers" : root.deep && input.text.length < 2 ? "Search your files" : "No results"; color: Theme.variant; font { pixelSize: Theme.px(16) } }
+            Label { text: root.walls ? "Add images to ~/Pictures/Wallpapers" : root.deep && input.text.length < 2 ? "Type a part of the name" : "Try another word"; color: Theme.dim }
         }
     }
     }
@@ -214,7 +288,7 @@ FocusScope {
         Icon {
             id: glass
             anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
-            text: root.commands ? "terminal" : "search"
+            text: root.commands ? "terminal" : root.wanted === "emoji" ? "mood" : root.deep ? "folder_open" : root.sum ? "calculate" : "search"
             color: Theme.accent
             size: 20
         }
@@ -222,7 +296,7 @@ FocusScope {
             anchors { left: glass.right; leftMargin: 14; verticalCenter: glass.verticalCenter }
             opacity: input.text === "" ? 1 : 0
             Behavior on opacity { Anim { type: Anim.Effects } }
-            text: "Type > for commands"
+            text: "Apps, files, sums.  > commands   : emoji   / files"
             color: Theme.dim
             font.pixelSize: Theme.px(14)
         }
@@ -231,6 +305,7 @@ FocusScope {
             anchors { left: glass.right; leftMargin: 14; right: parent.right; rightMargin: 16; verticalCenter: glass.verticalCenter }
             focus: true
             clip: true
+            onTextChanged: list.moved = false
             Component.onCompleted: text = Shell.query
             color: Theme.text
             selectionColor: Theme.accent
@@ -246,8 +321,22 @@ FocusScope {
                     return;
                 }
                 const ctrl = ev.modifiers & Qt.ControlModifier;
-                if (ev.key === Qt.Key_Down || ev.key === Qt.Key_Tab || (ctrl && ev.key === Qt.Key_N)) list.incrementCurrentIndex();
-                else if (ev.key === Qt.Key_Up || ev.key === Qt.Key_Backtab || (ctrl && ev.key === Qt.Key_P)) list.decrementCurrentIndex();
+                if (root.faces) {
+                    if (ev.key === Qt.Key_Right || ev.key === Qt.Key_Tab) emoji.step(1);
+                    else if (ev.key === Qt.Key_Left || ev.key === Qt.Key_Backtab) emoji.step(-1);
+                    else if (ev.key === Qt.Key_Down) emoji.step(emoji.columns);
+                    else if (ev.key === Qt.Key_Up) emoji.step(-emoji.columns);
+                    else if (ev.key === Qt.Key_PageDown) emoji.step(emoji.columns * 5);
+                    else if (ev.key === Qt.Key_PageUp) emoji.step(-emoji.columns * 5);
+                    else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) emoji.take(!(ev.modifiers & Qt.ShiftModifier));
+                    else return;
+                    ev.accepted = true;
+                    return;
+                }
+                const row = list.currentItem?.modelData;
+                if (ctrl && row?.path && (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter)) { root.reveal(row.path); ev.accepted = true; return; }
+                if (ev.key === Qt.Key_Down || ev.key === Qt.Key_Tab || (ctrl && ev.key === Qt.Key_N)) { list.moved = true; list.incrementCurrentIndex(); }
+                else if (ev.key === Qt.Key_Up || ev.key === Qt.Key_Backtab || (ctrl && ev.key === Qt.Key_P)) { list.moved = true; list.decrementCurrentIndex(); }
                 else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) root.launch(list.currentItem?.modelData);
                 else return;
                 ev.accepted = true;

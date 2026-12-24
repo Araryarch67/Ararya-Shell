@@ -16,7 +16,7 @@ packages=(
     qt6-multimedia qt6-multimedia-ffmpeg qt6-5compat qt6-svg qt6-wayland qt5-wayland qt5ct qt6ct breeze
     kitty dolphin ark ffmpegthumbs kio-extras fastfetch vim firefox
     pipewire wireplumber pipewire-pulse pavucontrol networkmanager network-manager-applet bluez blueman upower power-profiles-daemon brightnessctl
-    grim slurp wl-clipboard wf-recorder hyprsunset tesseract tesseract-data-eng pacman-contrib pciutils libnotify xdg-utils udisks2 restic kdeconnect sshfs dosfstools efibootmgr python gcc pkgconf qt6-base
+    fd grim slurp wl-clipboard wf-recorder hyprsunset tesseract tesseract-data-eng pacman-contrib pciutils libnotify xdg-utils udisks2 restic kdeconnect sshfs dosfstools efibootmgr python gcc pkgconf qt6-base
     adw-gtk-theme tela-circle-icon-theme-standard ttf-material-symbols-variable ttf-iosevka-nerd ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji
 )
 # for Ararya Emulator; about 150 MB, so it is a choice
@@ -92,6 +92,10 @@ for file in "${!before[@]}"; do
 done
 mkdir -p "$(dirname "$known")"
 for file in "${!now[@]}"; do printf '%s %s\n' "${now[$file]}" "$file"; done > "$known.part"; mv "$known.part" "$known"
+
+# the portal for screen sharing reads its settings only when it starts; one that is sharing right now is left alone
+share="$conf/hypr/xdph.conf"
+if [ "${before[$share]:-}" != "${now[$share]:-}" ] && ! pw-dump 2>/dev/null | grep -q xdph-streaming; then systemctl --user try-restart xdg-desktop-portal-hyprland 2>/dev/null || true; fi
 
 say "Setting the colors"
 settings="$conf/quickshell/settings.json"

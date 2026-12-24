@@ -1,8 +1,11 @@
 # Changes
 
-## Next
+## 1.1.0
 
 ### New
+- **The launcher finds more than apps**: files in your home folder, sums (`15% of 240`), units (`5 mi to km`) and money (`100 usd to idr`), stages, and everything the shell itself can do. `/` looks only through files, and `Ctrl+Enter` shows a file in its folder.
+- **Emoji** on `Super+.`: search by name or feeling, and `Enter` types it into the window you came from. The ones you use come first.
+- **Screen sharing** has its own dialog now, with live pictures of your screens, windows and workspaces, or an area you draw. It can remember what an app may see.
 - **Keyboard**: every window and panel works without a mouse. `Tab`, the arrows, `Enter` and `Esc`, with a ring that shows where you are.
 - **Reduce motion** in Settings, under Appearance: things fade instead of moving, also windows and workspaces. GTK apps and websites are asked to do the same.
 

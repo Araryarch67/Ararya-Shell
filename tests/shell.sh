@@ -17,6 +17,10 @@ for t in settings disks updates monitor dev emulator arcade backup phone notifs 
     sleep 2.5; grim /tmp/shots/$t.png; kill -0 $p 2>/dev/null || { echo "FAIL died at $t" >> /tmp/shots/qs.log; break; }
     qs ipc call $t toggle; sleep .5
 done
+qs ipc call launcher emoji; sleep 2; grim /tmp/shots/emoji.png; qs ipc call launcher emoji
+mkdir -p /tmp/shots/ask; echo '{"windows":[{"id":1,"app":"kitty","title":"one","address":"1"}],"screens":[{"name":"HEADLESS-1","x":0,"y":0,"w":1600,"h":1000}],"spaces":[],"remember":false}' > /tmp/shots/ask/ask.json
+[ "$(qs ipc call share ask /tmp/shots/ask $$)" = ok ] || echo "FAIL share does not ask" >> /tmp/shots/qs.log
+sleep 2; grim /tmp/shots/share.png
 kill $p; swaymsg exit
 X
 printf 'output HEADLESS-1 resolution 1600x1000\nfor_window [title="Ararya.*"] floating enable\nexec bash /tmp/shots/in.sh\n' > /tmp/shots/sway

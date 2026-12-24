@@ -20,6 +20,7 @@ import qs.modules.overview
 import qs.modules.phone
 import qs.modules.screenshot
 import qs.modules.settings
+import qs.modules.share
 import qs.modules.updates
 import qs.modules.visualizer
 import qs.modules.welcome
@@ -53,6 +54,7 @@ ShellRoot {
     Overview {}
     Switcher {}
     Screenshot {}
+    Share {}
     LazyLoader { active: Shell.settings; Settings {} }
     LazyLoader { active: Shell.disks; DiskWindow {} }
     LazyLoader { active: Shell.updates; UpdateWindow {} }
@@ -69,6 +71,7 @@ ShellRoot {
         target: "launcher"
         function toggle(): void { Shell.launcher(""); }
         function openMenu(): void { Shell.launcher(""); }
+        function emoji(): void { Shell.launcher(":"); }
         function closeMenu(): void { if (Shell.open === "launcher") Shell.close(); }
     }
     IpcHandler {
