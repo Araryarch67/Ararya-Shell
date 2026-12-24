@@ -27,6 +27,14 @@ jobs:
           cd /tmp/pkg && sudo -u rara makepkg -si --noconfirm
       - name: Set it up for a new user
         run: sudo -iu rara dbus-run-session ararya-shell-setup
+      - name: Set it up again, after a change of your own
+        run: |
+          echo "-- mine" | sudo -u rara tee -a /home/rara/.config/hypr/hyprland.lua
+          echo "// mine" | sudo -u rara tee -a /home/rara/.config/quickshell/shell.qml
+          sudo -iu rara dbus-run-session ararya-shell-setup
+          tail -1 /home/rara/.config/hypr/hyprland.lua | grep -x -- "-- mine"
+          if grep -x "// mine" /home/rara/.config/quickshell/shell.qml; then exit 1; fi
+          grep -rqx "// mine" /home/rara/.local/share/ararya/
       - name: Scripts
         timeout-minutes: 5
         run: cp -r tests /tmp/tests && chmod -R a+rX /tmp/tests && sudo -iu rara bash /tmp/tests/scripts.sh

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Stops the shell on this screen and starts it again through run.sh.
+[ -n "${WAYLAND_DISPLAY:-}" ] || { echo "No desktop here"; exit 1; }
+mine() { for p in $(pgrep -u "$(id -u)" -x 'qs|quickshell'); do
+    tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qxF "WAYLAND_DISPLAY=$WAYLAND_DISPLAY" || continue
+    tr '\0' '\n' < "/proc/$p/cmdline" | sed 1d | grep -qE '^(ipc|-p|--path|-c|--config|log|list|kill)$' && continue      # another program built with Quickshell
+    echo "$p"; done; }
+old=$(mine)
+[ -z "$old" ] || kill $old
+for _ in $(seq 40); do [ -n "$(mine)" ] || break; sleep .1; done
+sleep .5
+hyprctl dispatch 'hl.dsp.exec_cmd("~/.config/quickshell/scripts/run.sh")' >/dev/null

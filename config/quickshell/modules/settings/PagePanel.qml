@@ -9,7 +9,7 @@ Column {
         title: "Panels"
         SetToggle { title: "Peek dashboard"; note: "Opens when you hover the top edge of the screen"; key: "peek" }
         SetToggle { title: "Volume and brightness sliders"; note: "Appear on the right when the value changes"; key: "osd" }
-        SetToggle { title: "Notifications"; note: "When off, only critical ones appear"; key: "toasts" }
+        SetToggle { title: "Pop up notifications"; note: "When off, they go straight to the notification center. Critical ones still pop up"; key: "toasts" }
     }
     Group {
         title: "Clipboard"

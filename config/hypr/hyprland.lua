@@ -456,6 +456,7 @@ hl.bind(mainMod .. " + SHIFT + T", hl.dsp.exec_cmd("qs ipc call screenshot text"
 hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("qs ipc call screenshot color"), { description = "System: Pick a color" })
 hl.bind(mainMod .. " + O", hl.dsp.exec_cmd("qs ipc call arcade toggle"), { description = "Apps: Arcade: focus, stages, score" })
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("qs ipc call clipboard toggle"), { description = "Apps: Clipboard history" })
+hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("qs ipc call notifs toggle"), { description = "Apps: Notification center" })
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("qs ipc call night toggle"), { description = "System: Night light" })
 hl.bind(mainMod .. " + U", hl.dsp.exec_cmd("qs ipc call updates toggle"), { description = "Apps: Ararya Updates" })
 hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd("qs ipc call monitor toggle"), { description = "Apps: Ararya Monitor" })

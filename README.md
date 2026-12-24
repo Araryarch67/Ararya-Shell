@@ -24,12 +24,13 @@ screen until you are back. Colors are the lights of the arcade: they follow your
 ## What is in it
 
 - **Shell**: bar with Pac-Man workspaces, launcher, dashboard, notifications, sound with equalizer, network, Bluetooth, session menu, audio visualizer, night light.
+- **Notification center** (`Super+A`): what you missed, by app, with buttons and replies that still work, and a do not disturb that ends by itself.
 - **Clipboard history**: text, links, colors and images, with search and pins. Copies marked as secret by a password manager are not kept.
 - **Screen tools**: screenshots, drawing and hiding things on them, copying text out of a picture, a color picker and a screen recorder.
 - **Ararya Shell Settings**: fonts, colors, displays, shortcuts, default apps, lock screen themes, packages for games, and Hyprland's own options, without editing files.
 - **Themes**: wallpaper colors through matugen, or Catppuccin (Mocha, Macchiato, Frappé, Latte), Everblush, Everforest, Gruvbox, Tokyo Night, Nord, Rosé Pine, Dracula, Kanagawa and One Dark. They also apply to Hyprland, kitty, Vim, GTK and Qt apps.
 - **Ararya Disks**: see, create, format, merge and grow partitions. Changes are collected in a plan and only run after you confirm.
-- **Ararya Updates and Restore**: waiting updates, Arch news, and on btrfs a snapshot before every update that you can go back to.
+- **Ararya Updates and Restore**: waiting updates, new versions of the shell itself, Arch news, and on btrfs a snapshot before every update that you can go back to.
 - **Ararya Monitor**: which apps use the processor, memory and graphics card, and a way to stop them.
 - **Ararya Dev**: dev servers and their ports, recent projects to open in Neovim, and a clean-up for `node_modules`, Rust and Flutter builds, and package caches.
 - **Ararya Arcade** (`Super+O`): focus rounds that keep notifications waiting outside, stages that put a set of apps back on their workspaces, and a high score with badges.
@@ -50,8 +51,11 @@ cd Ararya-Shell
 ```
 
 Use `./install.sh --emulator` to get QEMU for Ararya Emulator as well. pacman shows what it will install and asks first. Files that are replaced, including your Hyprland config, are kept in
-`~/.local/share/ararya/backup-<time>`. Log out and choose Hyprland afterwards. To update, run `git pull` and `./install.sh` again;
-your settings are kept.
+`~/.local/share/ararya/backup-<time>`. Log out and choose Hyprland afterwards.
+
+New versions show up in Ararya Updates, with what changed and a button to install them. Your settings are kept. If you changed a config file
+yourself, for example `hyprland.lua`, it stays as it is and the new version is put next to it as `hyprland.lua.new`. Changes to the shell's own
+files in `~/.config/quickshell` are moved to the backup folder. The history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Shortcuts
 
@@ -64,6 +68,7 @@ your settings are kept.
 | `Super + W` | Wallpapers |
 | `Super + P` | Displays |
 | `Super + F` | Float a window, or put it back |
+| `Super + A` | Notification center |
 | `Super + V` | Clipboard history |
 | `Super + Shift + S` / `D` | Screenshot of an area, or draw on it |
 | `Super + Shift + T` / `C` | Copy text from the screen, pick a color |

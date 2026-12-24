@@ -78,9 +78,15 @@ PanelWindow {
         content: Session {}
     }
     Drawer {
+        id: center
+        edge: "right"
+        open: win.open === "notifs"
+        content: Center { room: win.height - 120 }
+    }
+    Drawer {
         id: osdDrawer
         edge: "right"
-        open: osd.active && Config.s.osd && win.here && win.open !== "session"
+        open: osd.active && Config.s.osd && win.here && win.open !== "session" && win.open !== "notifs"
         content: Osd {}
     }
     Popout { wanted: Shell.popouts.includes(win.open) ? win.open : "" }
@@ -91,7 +97,7 @@ PanelWindow {
         id: toasts
         anchors.fill: parent
         active: Hyprland.focusedMonitor?.name === win.screen?.name
-        sourceComponent: Toasts { allowed: !dash.shown }
+        sourceComponent: Toasts { allowed: !dash.shown && !center.shown }
     }
 
     // ---- bingkai

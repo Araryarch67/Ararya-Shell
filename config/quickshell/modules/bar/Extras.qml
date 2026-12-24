@@ -49,12 +49,12 @@ Column {
         IconButton { anchors.centerIn: parent; icon: "stadia_controller"; size: 19; tone: Theme.accent; onClicked: Shell.emulator = !Shell.emulator }
     }
     Spot {
-        on: Updates.count > 0
+        on: Updates.count > 0 || Updates.next !== ""
         IconButton {
             anchors.centerIn: parent; icon: "deployed_code_update"; size: 19; tone: Shell.updates ? Theme.accent : Theme.variant
-            onClicked: { Shell.updatesPage = 0; Shell.updates = !Shell.updates; }
+            onClicked: { Shell.updatesPage = Updates.count ? 0 : 3; Shell.updates = !Shell.updates; }
             Rectangle { x: parent.width - width + 3; y: -2; width: Math.max(15, many.implicitWidth + 7); height: 15; radius: 7.5; color: Theme.accent
-                Label { id: many; anchors.centerIn: parent; text: Math.min(99, Updates.count); bold: true; color: Theme.accentText; font.pixelSize: Theme.px(9) } }
+                Label { id: many; anchors.centerIn: parent; text: Math.min(99, Updates.count + (Updates.next ? 1 : 0)); bold: true; color: Theme.accentText; font.pixelSize: Theme.px(9) } }
         }
     }
 }

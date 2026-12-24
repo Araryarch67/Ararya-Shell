@@ -1,0 +1,20 @@
+name: Release
+# A new number in config/quickshell/VERSION becomes a release once the fresh install works. Notes come from CHANGELOG.md.
+on:
+  workflow_run: { workflows: [Fresh install], types: [completed], branches: [main] }
+permissions: { contents: write }
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ github.event.workflow_run.head_sha }}" }
+      - env: { GH_TOKEN: "${{ github.token }}", SHA: "${{ github.event.workflow_run.head_sha }}" }
+        run: |
+          v=$(cat config/quickshell/VERSION)
+          [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $v"; exit 1; }
+          if gh release view "v$v" >/dev/null 2>&1; then echo "$v is already out"; exit 0; fi
+          awk -v h="## $v" '$0 == h { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "CHANGELOG.md says nothing about $v"; exit 1; }
+          gh release create "v$v" --target "$SHA" --title "Ararya Shell $v" --notes-file notes.md

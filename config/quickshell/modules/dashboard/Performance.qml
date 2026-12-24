@@ -6,6 +6,8 @@ import qs.services
 // Kartu besar CPU dan RAM, penyimpanan, dan tangki baterai
 Item {
     id: root
+    readonly property bool tank: Sys.hasBattery       // without a battery the other cards take its place
+    readonly property int half: tank ? 400 : 481
     implicitWidth: 400 * 2 + 12 * 2 + 150
     implicitHeight: 150 * 2 + 12
 
@@ -17,7 +19,7 @@ Item {
         property real value
         property string extra
         property color tone: Theme.accent
-        width: 400; height: 150
+        width: root.half; height: 150
         page: 2
         Row {
             x: 20; y: 18; spacing: 10
@@ -35,11 +37,11 @@ Item {
         }
     }
     Hero { glyph: "memory"; name: "CPU"; note: Sys.cpuName; value: Sys.cpu; extra: Sys.temp > 0 ? Sys.temp + "\u00b0C" : "" }
-    Hero { x: 412; order: 1; glyph: "memory_alt"; name: "Memory"; note: Sys.ramText; value: Sys.ram; tone: Theme.variant }
+    Hero { x: root.half + 12; order: 1; glyph: "memory_alt"; name: "Memory"; note: Sys.ramText; value: Sys.ram; tone: Theme.variant }
 
     Card {
         page: 2; order: 2
-        y: 162; width: 812; height: 150
+        y: 162; width: root.tank ? 812 : root.implicitWidth; height: 150
         Row {
             x: 20; y: 18; spacing: 10
             Icon { anchors.verticalCenter: parent.verticalCenter; text: "hard_drive"; size: 22; color: Theme.accent }
@@ -56,6 +58,7 @@ Item {
     }
     Card {
         page: 2; order: 3
+        visible: root.tank
         x: 824; width: 150; height: 312
         clip: true
         Rectangle {

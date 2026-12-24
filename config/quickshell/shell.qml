@@ -111,6 +111,7 @@ ShellRoot {
     IpcHandler {
         target: "updates"
         function toggle(): void { Shell.updatesPage = 0; Shell.updates = !Shell.updates; }
+        function shell(): void { Shell.updatesPage = 3; Shell.updates = true; }
         function restore(): void { Shell.updatesPage = 1; Shell.updates = true; }
         function count(): int { return Updates.count; }
     }
@@ -160,7 +161,10 @@ ShellRoot {
     }
     IpcHandler {
         target: "notifs"
+        function toggle(): void { Shell.toggle("notifs"); }
         function clear(): void { Notifs.clear(); }
+        function unread(): int { return Notifs.unread; }
+        function quiet(): void { Notifs.quiet(Notifs.dnd ? 0 : -1); }
         function count(): int { return Notifs.list.length; }
     }
 }

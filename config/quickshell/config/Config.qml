@@ -12,7 +12,7 @@ Singleton {
     readonly property var defaults: ({
         font: "Space Grotesk", fontScale: 1, radius: 25, frame: 10, speed: 1,
         workspaces: 5, pacman: true, showTitle: true, showTray: true, clockIcon: true,
-        peek: true, osd: true, toasts: true, eqOn: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], scheme: "scheme-tonal-spot", wallEffect: "reveal", palette: "wallpaper",
+        peek: true, osd: true, toasts: true, dnd: 0, eqOn: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], scheme: "scheme-tonal-spot", wallEffect: "reveal", palette: "wallpaper",
         termFont: "Iosevka Nerd Font", termSize: 12, termOpacity: 1,
         clip: true, recSound: "system", updCheck: true, saver: "battery", backupAuto: true, nightAuto: false, nightFrom: 18.5, nightTo: 6, nightTemp: 4000,
         viz: true, vizStyle: "bars", vizBars: 48, vizMirror: true, vizW: 0.46, vizH: 0.16, vizX: 0.52, vizY: 0.94
@@ -40,6 +40,7 @@ Singleton {
             property bool peek: true
             property bool osd: true
             property bool toasts: true
+            property real dnd: 0                 // do not disturb: 0 off, -1 on, or when it ends
             property bool eqOn: false
             property list<real> eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
             property var displayModes: ({})      // monitor: mode
@@ -55,6 +56,7 @@ Singleton {
             property bool clip: true              // keep a clipboard history
             property string recSound: "system"    // system, mic, none
             property bool updCheck: true
+            property string version: ""           // the last version you have seen
             property string saver: "battery"      // use less power: battery, low, always, never
             property bool backupAuto: true        // every day, when the disk is there
             property bool phone: false            // KDE Connect listens on the network

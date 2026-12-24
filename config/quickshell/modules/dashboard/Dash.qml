@@ -9,6 +9,7 @@ import qs.services
 // baterai, karena cuaca perlu mengirim lokasi ke layanan luar.
 Item {
     id: root
+    readonly property string mode: Sys.profile.charAt(0).toUpperCase() + Sys.profile.slice(1)
     readonly property int gap: 12
     readonly property int rowOne: 112
     implicitWidth: 275 + gap + 340 + gap + 200
@@ -24,19 +25,24 @@ Item {
         Row {
             anchors.centerIn: parent
             spacing: 20
-            Battery { anchors.verticalCenter: parent.verticalCenter; width: 72; height: 38 }
+            Battery { visible: Sys.hasBattery; anchors.verticalCenter: parent.verticalCenter; width: 72; height: 38 }
+            Rectangle {
+                visible: !Sys.hasBattery; anchors.verticalCenter: parent.verticalCenter
+                width: 60; height: 60; radius: 22; color: Theme.selected
+                Icon { anchors.centerIn: parent; size: 30; color: Theme.selectedText; text: ({ "power saver": "energy_savings_leaf", performance: "speed" })[Sys.profile] ?? "balance" }
+            }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 4
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: Sys.battery + "%"
+                    text: Sys.hasBattery ? Sys.battery + "%" : root.mode
                     color: Theme.accent
-                    bold: true; font { pixelSize: Theme.px(30) }
+                    bold: true; font { pixelSize: Theme.px(Sys.hasBattery ? 30 : 20) }
                 }
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: Sys.profile.charAt(0).toUpperCase() + Sys.profile.slice(1)
+                    text: Sys.hasBattery ? root.mode : "Power mode"
                     font.pixelSize: Theme.px(12)
                 }
             }

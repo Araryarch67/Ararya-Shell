@@ -18,10 +18,12 @@ AppWindow {
     pages: [
         { name: "Updates", icon: "deployed_code_update", badge: Updates.count, body: updates },
         { name: "Restore", icon: "history", body: restore, title: "Ararya Restore" },
-        { name: "News", icon: "newspaper", badge: Updates.fresh.length, body: news, title: "Arch news" }
+        { name: "News", icon: "newspaper", badge: Updates.fresh.length, body: news, title: "Arch news" },
+        { name: "This shell", icon: "auto_awesome", badge: Updates.next ? 1 : 0, body: own, title: "Ararya Shell" }
     ]
     mood: Updates.busy || Restore.busy ? "work" : Restore.error || Updates.data.error ? "worry" : page === 1 && Restore.data.pending ? "happy" : page === 0 && Updates.data.checked && !Updates.count ? "sleep" : "idle"
     says: page === 1 ? (Restore.data.why ? "I can not save this one. It needs a different kind of disk." : Restore.data.pending ? "Continue? Press restart and we are back at that save point." : Restore.busy ? "Hold on, saving the game" : Restore.data.on ? "I save the game before every update. If one goes wrong, we continue from there." : "Want me to save the game before every update?")
+        : page === 3 ? (Updates.next ? "A new version of the arcade! I will keep your settings, and what you changed yourself." : "This is the newest arcade there is.")
         : page === 2 ? (Updates.fresh.length ? "Something on the notice board is new since your last update." : "Nothing new on the notice board.")
         : Updates.busy ? "Checking the machines" : Updates.data.restart ? "New parts are in. A restart switches them on." : Updates.count ? `${Updates.count} ${Updates.count === 1 ? "machine wants" : "machines want"} new parts.` : "Every machine is up to date. Quiet night."
     function day(t) { return Qt.formatDateTime(new Date(t * 1000), "d MMM yyyy, HH:mm"); }
@@ -59,6 +61,7 @@ AppWindow {
                         Btn { visible: Updates.count > 0; implicitHeight: 42; radius: 21; main: true; icon: "download"; word: "Update"; onClicked: Updates.install() }
                     }
                 }
+                Banner { visible: Updates.next !== ""; icon: "auto_awesome"; words: `Ararya Shell ${Updates.next} is out`; Btn { word: "Look"; onClicked: win.page = 3 } }
                 Banner { visible: Updates.data.restart; icon: "restart_alt"; words: "A new kernel is installed. Restart when it suits you" }
                 Banner { visible: Updates.count > 0 && Updates.fresh.length > 0; tone: Theme.critical; icon: "priority_high"; words: "Read the news first: " + (Updates.fresh[0]?.title ?? ""); Btn { word: "Read"; onClicked: win.page = 2 } }
                 Banner { visible: Updates.count > 0 && !Restore.data.on && !Restore.data.why; icon: "history"; words: "Turn on snapshots, so you can go back if an update breaks something"; Btn { word: "Turn on"; onClicked: { win.page = 1; Restore.run("on"); } } }
@@ -153,6 +156,50 @@ AppWindow {
                 visible: Restore.data.items.length === 0 && Restore.data.why === ""
                 Rara { anchors.horizontalCenter: parent.horizontalCenter; size: 96; mood: Restore.busy ? "work" : "idle" }
                 Label { anchors.horizontalCenter: parent.horizontalCenter; text: "No save points yet"; color: Theme.dim }
+            }
+        }
+    }
+
+    Component {
+        id: own
+        Item {
+            Rectangle {
+                id: hero
+                width: parent.width; height: 92; radius: 26; color: Theme.card
+                Logo { x: 26; anchors.verticalCenter: parent.verticalCenter; size: 34 }
+                Column {
+                    x: 82; anchors.verticalCenter: parent.verticalCenter; spacing: 3
+                    Label { text: Updates.next ? `Version ${Updates.next} is out` : "Version " + Updates.version; bold: true; font.pixelSize: Theme.px(22) }
+                    Label { color: Theme.dim; font.pixelSize: Theme.px(12); text: Updates.next ? "You have " + Updates.version : Updates.data.shellError || (Updates.data.checked ? "This is the newest one" : "Looking for a newer one") }
+                }
+                Row {
+                    anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } spacing: 8
+                    Btn { implicitHeight: 42; radius: 21; icon: "open_in_new"; word: "GitHub"; onClicked: Qt.openUrlExternally("https://github.com/Araryarch67/Ararya-Shell/releases") }
+                    Btn { visible: Updates.next !== ""; implicitHeight: 42; radius: 21; main: true; icon: "download"; word: "Update"; onClicked: Updates.installShell() }
+                }
+            }
+            ListView {
+                id: notes
+                anchors { top: hero.bottom; topMargin: 14; bottom: parent.bottom; left: parent.left; right: parent.right }
+                clip: true; spacing: 10; boundsBehavior: Flickable.StopAtBounds
+                model: Updates.data.releases
+                delegate: Rectangle {
+                    id: rel
+                    required property var modelData
+                    required property int index
+                    width: notes.width; height: told.implicitHeight + 36; radius: 22; color: Theme.card
+                    Enter { of: rel; order: rel.index; dy: 34 }
+                    Column {
+                        id: told
+                        x: 22; y: 18; width: parent.width - 44; spacing: 8
+                        Row {
+                            spacing: 10
+                            Label { text: rel.modelData.version; bold: true; font.pixelSize: Theme.px(16) }
+                            Label { anchors.verticalCenter: parent.verticalCenter; text: Qt.formatDateTime(new Date(rel.modelData.time * 1000), "d MMMM yyyy") + (Updates.newer(rel.modelData.version, Updates.version) ? "  \u00b7  New" : rel.modelData.version === Updates.version ? "  \u00b7  You have this one" : ""); color: Updates.newer(rel.modelData.version, Updates.version) ? Theme.accent : Theme.dim; font.pixelSize: Theme.px(12) }
+                        }
+                        Label { width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.MarkdownText; text: rel.modelData.notes.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/<[^>]*>/g, ""); color: Theme.variant; linkColor: Theme.accent; lineHeight: 1.15; onLinkActivated: l => { if (/^https:/.test(l)) Qt.openUrlExternally(l); } }
+                    }
+                }
             }
         }
     }

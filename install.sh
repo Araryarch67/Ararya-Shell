@@ -3,7 +3,8 @@
 #   ./install.sh                 packages, files, first colors
 #   ./install.sh --emulator      the same, with QEMU for Ararya Emulator
 #   ./install.sh --no-packages   only files and colors
-# Files it replaces are moved to ~/.local/share/ararya/backup-<time> first.
+# Files it replaces are moved to ~/.local/share/ararya/backup-<time> first. It remembers what it installed: the next time,
+# a config file that you changed stays yours, and a new version of it is put next to it as <name>.new.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 conf=${XDG_CONFIG_HOME:-$HOME/.config} data=${XDG_DATA_HOME:-$HOME/.local/share}
@@ -24,19 +25,36 @@ machines=(qemu-system-x86 qemu-ui-gtk qemu-ui-opengl qemu-audio-pipewire qemu-hw
 [ "$EUID" -ne 0 ] || { echo "Run this as your normal user, not as root."; exit 1; }
 if [ "${1:-}" != "--no-packages" ]; then
     command -v pacman >/dev/null || { echo "This installer needs Arch Linux or a distribution based on it."; exit 1; }
-    say "Installing what is missing. pacman shows the list and asks first."
     if [ "${1:-}" = "--emulator" ]; then packages+=("${machines[@]}"); fi
-    sudo pacman -S --needed "${packages[@]}"
+    mapfile -t missing < <(pacman -T "${packages[@]}")
+    if [ ${#missing[@]} -gt 0 ]; then
+        say "Installing what is missing. pacman shows the list and asks first."
+        sudo pacman -S --needed "${missing[@]}"
+    fi
 fi
 
-# put FROM TO: copy a file, keeping what was there before
+# what we installed last time: checksum and file
+known="${XDG_STATE_HOME:-$HOME/.local/state}/ararya/installed"
+declare -A before now; kept=()
+if [ -e "$known" ]; then while read -r sum file; do before[$file]=$sum; done < "$known"; fi
+sum() { local s; s=$(sha256sum < "$1"); echo "${s%% *}"; }
+# put FROM TO: copy a file. What was there before goes to the backup, unless it is our own older version.
 put() {
-    if [ -e "$2" ] && ! cmp -s "$1" "$2"; then
+    local new cur="" old=${before[$2]:-}
+    new=$(sum "$1"); now[$2]=$new
+    if [ -e "$2" ]; then cur=$(sum "$2"); fi
+    if [ "$cur" = "$new" ]; then return 0; fi
+    if [ -n "$cur" ] && [ "$cur" != "$old" ]; then
+        # you changed it. The shell's own files must fit together, so there the new one wins
+        if [ -n "$old" ] && [[ $2 != "$conf/quickshell/"* ]]; then
+            if [ "$new" != "$old" ]; then cp "$1" "$2.new"; kept+=("$2"); fi
+            return 0
+        fi
         mkdir -p "$backup/$(dirname "${2#"$HOME"/}")"; cp -a "$2" "$backup/${2#"$HOME"/}"
     fi
     mkdir -p "$(dirname "$2")"; cp "$1" "$2"
 }
-tree() { (cd "$1" && find . -type f -print0) | while IFS= read -r -d '' f; do put "$1/$f" "$2/${f#./}"; done; }
+tree() { while IFS= read -r -d "" f; do put "$1/$f" "$2/${f#./}"; done < <(cd "$1" && find . -type f -print0); }
 
 if [ -d "$conf/quickshell" ] && [ ! -e "$conf/quickshell/modules/drawers/Drawers.qml" ]; then
     say "Moving your other Quickshell setup to $backup"
@@ -68,7 +86,14 @@ if [ ! -e "$font" ]; then
     else rm -f "$font.part"; echo "   Could not download it. The shell works without it; run this again later."; fi
 fi
 
-say "Setting the first colors"
+# parts of the shell that no longer exist, unless you changed them
+for file in "${!before[@]}"; do
+    if [ -z "${now[$file]:-}" ] && [[ $file == "$conf/quickshell/"* ]] && [ -f "$file" ] && [ "$(sum "$file")" = "${before[$file]}" ]; then rm "$file"; fi
+done
+mkdir -p "$(dirname "$known")"
+for file in "${!now[@]}"; do printf '%s %s\n' "${now[$file]}" "$file"; done > "$known.part"; mv "$known.part" "$known"
+
+say "Setting the colors"
 settings="$conf/quickshell/settings.json"
 [ -e "$settings" ] || printf '{ "palette": "everblush", "welcome": true }\n' > "$settings"
 theme=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("palette", "wallpaper"))' "$settings")
@@ -77,4 +102,9 @@ if [ "$theme" != wallpaper ] || [ ! -e "$conf/quickshell/colors.json" ]; then
     python3 "$conf/quickshell/scripts/palette.py" apply "$theme"
 fi
 [ ! -d "$backup" ] || say "Your old files are in $backup"
+if [ ${#kept[@]} -gt 0 ]; then
+    say "You changed these files, so they stay as they are. The new version is next to them, ending in .new:"
+    printf '   %s\n' "${kept[@]}"
+fi
+[ -z "${ARARYA_UPDATE:-}" ] || exit 0
 say "Done. Log out and choose Hyprland. Rara is waiting to show you around."

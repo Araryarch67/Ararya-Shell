@@ -89,6 +89,30 @@ Item {
                 id: icons
                 anchors.centerIn: parent
                 StatusButton {
+                    id: bell
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    icon: Notifs.dnd ? "notifications_off" : "notifications"
+                    tone: Shell.open === "notifs" ? Theme.accent : Notifs.dnd ? Theme.dim : Theme.variant
+                    onClicked: mouse => mouse.button === Qt.RightButton ? Notifs.quiet(Notifs.dnd ? 0 : -1) : Shell.toggle("notifs")
+                    transformOrigin: Item.Top
+                    SequentialAnimation {
+                        id: ring
+                        NumberAnimation { target: bell; property: "rotation"; to: 16; duration: 90 * Config.speed }
+                        NumberAnimation { target: bell; property: "rotation"; to: -13; duration: 130 * Config.speed }
+                        NumberAnimation { target: bell; property: "rotation"; to: 8; duration: 120 * Config.speed }
+                        NumberAnimation { target: bell; property: "rotation"; to: 0; duration: 160 * Config.speed; easing.type: Easing.OutCubic }
+                    }
+                    Connections { target: Notifs; property int had: 0; function onUnreadChanged() { if (Notifs.unread > had && !Notifs.dnd) ring.restart(); had = Notifs.unread; } }
+                    Rectangle {
+                        readonly property bool on: Notifs.unread > 0
+                        x: parent.width - width + 1; y: 0
+                        width: Math.max(15, news.implicitWidth + 7); height: 15; radius: 7.5; color: Theme.accent
+                        scale: on ? 1 : 0; visible: scale > 0.01
+                        Behavior on scale { Anim { type: Anim.FastSpatial } }
+                        Label { id: news; anchors.centerIn: parent; text: Math.min(99, Notifs.unread); bold: true; color: Theme.accentText; font.pixelSize: Theme.px(9) }
+                    }
+                }
+                StatusButton {
                     anchors.horizontalCenter: parent.horizontalCenter
                     icon: ""
                     VolumeIcon { anchors.centerIn: parent; level: Sys.volume / 100; muted: Sys.muted }
