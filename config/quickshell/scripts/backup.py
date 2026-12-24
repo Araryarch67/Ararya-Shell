@@ -157,7 +157,8 @@ def restore(snap, path):
     repo = repo_here()
     if not repo or not re.fullmatch(r"[0-9a-f]{8,64}", snap): return out(error="The backup disk is not connected")
     if not path.startswith("/") or ".." in path.split("/"): return out(error="No such file")
-    to = HOME / "Restored" / time.strftime("%Y-%m-%d %H.%M.%S"); to.mkdir(parents=True)
+    base = HOME / "Restored" / time.strftime("%Y-%m-%d %H.%M.%S")
+    to = next(p for n in range(1, 1000) if not (p := base if n == 1 else base.with_name(f"{base.name} ({n})")).exists()); to.mkdir(parents=True)
     parent, name = os.path.split(path.rstrip("/"))
     p = call(repo, "restore", f"{snap}:{parent or '/'}", "--no-lock", "--include", "/" + re.sub(r"([\\*?\[\]])", r"\\\1", name), "--target", str(to))
     got = to / name
