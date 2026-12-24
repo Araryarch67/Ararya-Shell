@@ -58,6 +58,7 @@ Column {
             color: Theme.card
             Label { x: 16; anchors.verticalCenter: parent.verticalCenter; visible: pass.text === ""; text: "Password"; color: Theme.dim }
             TextInput {
+                readonly property bool navStop: true
                 id: pass
                 anchors { left: parent.left; leftMargin: 16; right: go.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
                 clip: true

@@ -10,6 +10,11 @@ Item {
     readonly property real gain: Eq.gains[index]
     readonly property int reach: 104
     readonly property bool busy: area.pressed || area.containsMouse
+    readonly property bool navStop: true
+    readonly property bool navUpright: true
+    readonly property int navRadius: 12
+    function nudge(n) { Eq.put(index, gain + n); }
+    function press() { Eq.put(index, 0); }
     implicitWidth: 34
     implicitHeight: 154
 

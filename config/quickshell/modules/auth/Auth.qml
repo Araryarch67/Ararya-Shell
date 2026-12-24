@@ -85,6 +85,10 @@ Scope {
                 property real p: made && root.open ? 1 : 0
                 Behavior on p { Anim { type: root.open ? Anim.Spatial : Anim.Accel; duration: (root.open ? 620 : 240) * Config.speed } }
                 Component.onCompleted: made = true
+                Keys.onPressed: ev => nav.press(ev)
+                Keys.onReleased: ev => nav.release(ev)
+                Keys.onEscapePressed: win.stop()
+                Navigator { id: nav }
                 Rectangle { anchors.fill: parent; color: "black"; opacity: 0.55 * Math.min(1, stage.p) }
                 MouseArea { anchors.fill: parent; hoverEnabled: true }
 
@@ -108,7 +112,7 @@ Scope {
                         NumberAnimation { target: shake; property: "x"; to: 5; duration: no.t; easing.type: Easing.InOutQuad }
                         NumberAnimation { target: shake; property: "x"; to: 0; duration: no.t; easing.type: Easing.OutQuad }
                     }
-                    Connections { target: root; function onWrongChanged() { if (root.wrong) no.restart(); } }
+                    Connections { target: root; function onWrongChanged() { if (root.wrong && !Config.calm) no.restart(); } }
 
                     Column {
                         id: body
@@ -126,7 +130,7 @@ Scope {
                                 // round when done, starry while the password is checked
                                 depth: root.passed ? 0 : root.busy ? 0.13 : 0.07
                                 Behavior on depth { Anim {} }
-                                NumberAnimation on rotation { from: 0; to: 360; duration: root.busy ? 2600 : 16000; loops: Animation.Infinite; running: root.open }
+                                NumberAnimation on rotation { from: 0; to: 360; duration: root.busy ? 2600 : 16000; loops: Animation.Infinite; running: root.open && !Config.calm }
                             }
                             Icon {
                                 id: sign
@@ -160,6 +164,7 @@ Scope {
                             readonly property bool open: root.flow?.responseVisible ?? false
                             Label { x: 22; anchors.verticalCenter: parent.verticalCenter; opacity: input.text ? 0 : 1; Behavior on opacity { Anim { type: Anim.Effects } } color: root.wrong ? Theme.critical : Theme.dim; text: root.busy ? "Checking" : root.wrong ? "That was not right, try again" : (root.flow?.inputPrompt ?? "Password").replace(/:\s*$/, "") || "Password" }
                             TextInput {
+                                readonly property bool navStop: true
                                 id: input
                                 x: 22; width: parent.width - 80; anchors.verticalCenter: parent.verticalCenter
                                 focus: true; clip: true

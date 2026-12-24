@@ -8,6 +8,9 @@ Item {
     property bool off: false
     signal moved(real v)
     signal scrolled(int step)
+    readonly property bool navStop: true
+    readonly property int navRadius: 14
+    function nudge(n) { scrolled(n); }
     implicitHeight: 28
     readonly property real v: Math.max(0, Math.min(1, value))
     property real shown: v

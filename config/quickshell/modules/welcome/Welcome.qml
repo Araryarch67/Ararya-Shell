@@ -30,7 +30,8 @@ FloatingWindow {
 
     FocusScope {
         anchors.fill: parent; focus: true
-        Keys.onPressed: ev => { if (ev.key === Qt.Key_Right || ev.key === Qt.Key_Return) win.go(win.page + 1); else if (ev.key === Qt.Key_Left) win.go(win.page - 1); else if (ev.key === Qt.Key_Escape) win.leave(); else return; ev.accepted = true; }
+        Keys.onReleased: ev => nav.release(ev)
+        Keys.onPressed: ev => { if (nav.press(ev)) return; if (ev.key === Qt.Key_Right || ev.key === Qt.Key_Return) win.go(win.page + 1); else if (ev.key === Qt.Key_Left) win.go(win.page - 1); else if (ev.key === Qt.Key_Escape) win.leave(); else return; ev.accepted = true; }
 
         // the room: a night sky with slow stars, and Rara in it
         Rectangle {
@@ -45,7 +46,7 @@ FloatingWindow {
                     function rand(n) { const v = Math.sin((index + 1) * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); }
                     x: 8 + rand(2) * 314; y: 12 + rand(3) * 420
                     width: index % 5 === 0 ? 4 : 2; height: width; radius: 1; color: index % 7 === 0 ? Theme.accent : Theme.variant
-                    SequentialAnimation on opacity { loops: Animation.Infinite; NumberAnimation { from: 0.15; to: 0.8; duration: 1400 + star.seed * 2200; easing.type: Easing.InOutSine } NumberAnimation { to: 0.15; duration: 1400 + star.seed * 2200; easing.type: Easing.InOutSine } }
+                    SequentialAnimation on opacity { running: !Config.calm; loops: Animation.Infinite; NumberAnimation { from: 0.15; to: 0.8; duration: 1400 + star.seed * 2200; easing.type: Easing.InOutSine } NumberAnimation { to: 0.15; duration: 1400 + star.seed * 2200; easing.type: Easing.InOutSine } }
                 }
             }
             // a row of machines in the back, screens glowing
@@ -58,7 +59,7 @@ FloatingWindow {
                         required property int index
                         width: 66; height: 118 + (index % 2) * 14; radius: 10; bottomLeftRadius: 0; bottomRightRadius: 0; color: Theme.surface; anchors.bottom: parent.bottom
                         Rectangle { x: 9; y: 12; width: 48; height: 36; radius: 5; color: [Theme.accent, Theme.accent2, Theme.critical, Theme.accent][cab.index]; Behavior on color { CAnim {} }
-                            SequentialAnimation on opacity { loops: Animation.Infinite; NumberAnimation { from: 0.35; to: 0.75; duration: 900 + cab.index * 370 } NumberAnimation { to: 0.35; duration: 1100 + cab.index * 290 } } }
+                            SequentialAnimation on opacity { running: !Config.calm; loops: Animation.Infinite; NumberAnimation { from: 0.35; to: 0.75; duration: 900 + cab.index * 370 } NumberAnimation { to: 0.35; duration: 1100 + cab.index * 290 } } }
                         Rectangle { x: 14; y: 60; width: 8; height: 8; radius: 4; color: Theme.dim }
                         Rectangle { x: 38; y: 60; width: 6; height: 6; radius: 3; color: Theme.critical }
                         Rectangle { x: 47; y: 60; width: 6; height: 6; radius: 3; color: Theme.accent }
@@ -90,6 +91,7 @@ FloatingWindow {
             }
         }
         HoverHandler { id: hover }
+        Navigator { id: nav; eager: false }
 
         Label { id: head; x: 366; y: 34; text: win.now.name; bold: true; font.pixelSize: Theme.px(28); Enter { id: titleIn; of: head; dx: -24; dy: 0; zoom: 1 } }
         Loader {
@@ -124,7 +126,7 @@ FloatingWindow {
                 property real jaw: 0.2
                 property color tone: Theme.accent
                 onJawChanged: requestPaint(); onToneChanged: requestPaint()
-                SequentialAnimation on jaw { loops: Animation.Infinite; NumberAnimation { to: 0.02; duration: 150 } NumberAnimation { to: 0.24; duration: 150 } }
+                SequentialAnimation on jaw { running: !Config.calm; loops: Animation.Infinite; NumberAnimation { to: 0.02; duration: 150 } NumberAnimation { to: 0.24; duration: 150 } }
                 onPaint: { const c = getContext("2d"); c.reset(); c.fillStyle = tone; c.beginPath(); c.moveTo(12, 12); c.arc(12, 12, 11, Math.PI * jaw, Math.PI * (2 - jaw)); c.closePath(); c.fill(); }
             }
         }
@@ -211,7 +213,7 @@ FloatingWindow {
                     Behavior on anchors.margins { Anim { type: Anim.FastSpatial } } Behavior on radius { Anim { type: Anim.FastSpatial } }
                     Image { anchors.fill: parent; source: Wallpapers.url(pic.modelData); sourceSize: Qt.size(560, 315); fillMode: Image.PreserveAspectCrop; asynchronous: true } }
                 Rectangle { anchors { fill: frame; margins: -4 } visible: pic.on; radius: 31; color: "transparent"; border { width: 3; color: Theme.accent } }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Wallpapers.apply(pic.modelData) }
+                MouseArea { readonly property bool navStop: true; readonly property int navRadius: 22; function press() { clicked(null); } anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Wallpapers.apply(pic.modelData) }
             }
             Label { visible: wall.count === 0; anchors.centerIn: parent; horizontalAlignment: Text.AlignHCenter; text: "No pictures yet\nPut some in Pictures/Wallpapers"; color: Theme.dim }
         }

@@ -26,7 +26,9 @@ FloatingWindow {
         anchors.fill: parent
         focus: true
         Keys.onEscapePressed: win.quit()
+        Keys.onReleased: ev => nav.release(ev)
         Keys.onPressed: ev => {
+            if (nav.press(ev)) return;
             if (!(ev.modifiers & Qt.ControlModifier) || ev.key !== Qt.Key_Tab && ev.key !== Qt.Key_Backtab) return;
             win.page = (win.page + (ev.key === Qt.Key_Tab ? 1 : win.pages.length - 1)) % win.pages.length;
             ev.accepted = true;
@@ -66,7 +68,7 @@ FloatingWindow {
                         width: Math.max(22, n.implicitWidth + 12); height: 22; radius: 11; color: Theme.accent
                         Label { id: n; anchors.centerIn: parent; text: tab.p.badge ?? ""; bold: true; color: Theme.accentText; font.pixelSize: Theme.px(11) }
                     }
-                    StateLayer { onClicked: win.page = tab.index }
+                    StateLayer { navFirst: tab.on; onClicked: win.page = tab.index }
                 }
             }
         }
@@ -84,5 +86,6 @@ FloatingWindow {
             Enter { id: enter; of: body; when: false; zoom: 1 }
             Enter { id: name; of: titled; when: false; dx: -24; dy: 0; zoom: 1 }
         }
+        Navigator { id: nav }
     }
 }

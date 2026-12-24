@@ -14,6 +14,9 @@ FocusScope {
     implicitWidth: 400
     implicitHeight: top.height + 14 + (none ? 210 : Math.min(room - top.height - 14, body.height))
     focus: true
+    Keys.onPressed: ev => nav.press(ev)
+    Keys.onReleased: ev => nav.release(ev)
+    Navigator { id: nav }
     SystemClock { id: clock; precision: SystemClock.Minutes }
     function ago(time) {
         const s = (clock.date.getTime() + 60000 - time) / 1000, d = new Date(time), day = new Date(clock.date); day.setHours(0, 0, 0, 0);

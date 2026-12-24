@@ -31,6 +31,7 @@ ShellRoot {
     readonly property var night: Night
     readonly property var updates: Updates
     readonly property var saver: Saver
+    readonly property var motion: Motion
     readonly property var score: Score
     readonly property var rounds: Focus
     readonly property var backup: Backup

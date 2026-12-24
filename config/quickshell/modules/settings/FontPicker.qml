@@ -40,6 +40,7 @@ Column {
         Icon { id: glass; x: 14; anchors.verticalCenter: parent.verticalCenter; text: "search"; size: 17; color: Theme.dim }
         Label { x: 42; anchors.verticalCenter: parent.verticalCenter; visible: find.text === ""; text: "Search fonts"; color: Theme.dim }
         TextInput {
+            readonly property bool navStop: true
             id: find
             x: 42; width: parent.width - 58
             anchors.verticalCenter: parent.verticalCenter
@@ -66,7 +67,7 @@ Column {
                 onClicked: {
                     if (!offer.here) { Quickshell.execDetached(["kitty", "--title", "Install font", "bash", "-c", 'sudo pacman -S --needed "$1"; echo; read -r -p "Press Enter to close" _', "bash", offer.modelData.pack]); return; }
                     Config.s[root.key] = offer.modelData.family;
-                    Quickshell.execDetached(["sh", "-c", 'sleep 1; kill "$1"; sleep 1; hyprctl dispatch \'hl.dsp.exec_cmd("qs")\'', "sh", String(Quickshell.processId)]);
+                    Quickshell.execDetached(["sh", "-c", 'sleep 1; exec bash "$1"', "sh", Quickshell.shellPath("scripts/restart.sh")]);
                 }
             }
         }

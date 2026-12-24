@@ -8,9 +8,11 @@ Singleton {
     id: root
     property alias s: adapter
     property bool saving: false       // set by services/Saver.qml
-    readonly property real speed: adapter.speed * (saving ? 0.7 : 1)
+    readonly property bool calm: adapter.calm
+    readonly property real fade: adapter.speed * (saving ? 0.7 : 1)      // colors and opacity
+    readonly property real speed: calm ? 0 : fade                        // everything that moves
     readonly property var defaults: ({
-        font: "Space Grotesk", fontScale: 1, radius: 25, frame: 10, speed: 1,
+        font: "Space Grotesk", fontScale: 1, radius: 25, frame: 10, speed: 1, calm: false,
         workspaces: 5, pacman: true, showTitle: true, showTray: true, clockIcon: true,
         peek: true, osd: true, toasts: true, dnd: 0, eqOn: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], scheme: "scheme-tonal-spot", wallEffect: "reveal", palette: "wallpaper",
         termFont: "Iosevka Nerd Font", termSize: 12, termOpacity: 1,
@@ -32,6 +34,7 @@ Singleton {
             property int radius: 25
             property int frame: 10
             property real speed: 1
+            property bool calm: false            // reduce motion: fade instead of moving
             property int workspaces: 5
             property bool pacman: true
             property bool showTitle: true

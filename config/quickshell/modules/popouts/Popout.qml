@@ -12,11 +12,13 @@ Item {
     property string name: ""
     property real offsetScale: open ? 0 : 1
     readonly property bool shown: offsetScale < 0.999
+    readonly property real slide: Config.calm ? 0 : offsetScale
+    readonly property real veil: Config.calm ? 1 - Math.min(1, offsetScale) : 1
     readonly property int tail: 40
     readonly property real corner: Math.max(0, Math.min(Theme.radius * (1 + 1.4 * Math.max(0, 1 - spread)), panel.x + panel.width - Theme.barWidth))
     anchors.fill: parent
-    Behavior on offsetScale { Anim {} }
-    property real spread: open ? 1 : 0        // the height follows a little behind the slide
+    Behavior on offsetScale { Anim { type: Config.calm ? Anim.Effects : Anim.Spatial } }
+    property real spread: open || Config.calm ? 1 : 0        // the height follows a little behind the slide
     Behavior on spread { Anim { duration: (root.open ? 640 : 400) * Config.speed; easing.bezierCurve: root.open ? [0.3, 0.1, 0.1, 1.06, 0.6, 1.015, 0.75, 1, 0.9, 1, 1, 1] : [0.3, 0, 0.3, 1, 1, 1] } }
 
     onWantedChanged: {
@@ -43,10 +45,11 @@ Item {
         Behavior on mid { enabled: panel.animate; Anim {} }
         readonly property int lim: Theme.frame + Theme.radius
         visible: root.shown
+        opacity: root.veil
         color: Theme.base
         width: bodyW + root.tail
         height: bodyH * (0.4 + 0.6 * root.spread)
-        x: Theme.barWidth - root.tail - (bodyW + 4) * root.offsetScale
+        x: Theme.barWidth - root.tail - (bodyW + 4) * root.slide
         y: Math.max(lim, Math.min(root.height - lim - height, mid - height / 2))
         topRightRadius: Theme.radius
         bottomRightRadius: Theme.radius
@@ -59,14 +62,17 @@ Item {
             Loader {
                 id: loader
                 x: 16; y: 16 + (panel.height - panel.bodyH) / 2
-                layer.enabled: root.offsetScale > 0.01 || root.spread < 0.97
+                layer.enabled: root.slide > 0.01 || root.spread < 0.97
                 layer.effect: MultiEffect { blurEnabled: true; blurMax: 40; blur: Math.max(0, Math.min(1, 1.2 * (1 - root.spread))) }
                 focus: true
                 active: root.shown || root.open
                 source: root.name === "" ? "" : ({ audio: "Audio.qml", network: "Network.qml", bluetooth: "Blue.qml", battery: "Power.qml" })[root.name] ?? ""
                 onLoaded: { item.forceActiveFocus(); settle.restart(); Qt.callLater(() => cascade.run(loader.item)); }
                 Keys.onEscapePressed: Shell.close()
+                Keys.onPressed: ev => nav.press(ev)
+                Keys.onReleased: ev => nav.release(ev)
             }
+            Navigator { id: nav; within: loader }
         }
         Cascade { id: cascade; dx: -26; dy: 0 }
         Timer { id: settle; interval: 60; onTriggered: panel.animate = true }
@@ -75,6 +81,6 @@ Item {
             function onShownChanged() { if (!root.shown) panel.animate = false; }
         }
     }
-    Corner { size: root.shown ? root.corner : 0; rotation: 270; x: Theme.barWidth; y: panel.y - size }
-    Corner { size: root.shown ? root.corner : 0; rotation: 0; x: Theme.barWidth; y: panel.y + panel.height }
+    Corner { opacity: root.veil; size: root.shown ? root.corner : 0; rotation: 270; x: Theme.barWidth; y: panel.y - size }
+    Corner { opacity: root.veil; size: root.shown ? root.corner : 0; rotation: 0; x: Theme.barWidth; y: panel.y + panel.height }
 }

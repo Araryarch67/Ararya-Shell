@@ -15,7 +15,7 @@ Item {
     readonly property real u: size / 24
     property bool step: false                   // two pictures, like in the old machines
     property bool shut: false
-    readonly property bool moving: alive && visible && Window.visibility !== Window.Hidden
+    readonly property bool moving: alive && visible && !Config.calm && Window.visibility !== Window.Hidden
     Timer { running: root.moving && root.mood !== "sleep"; repeat: true; interval: root.mood === "work" || root.mood === "happy" ? 150 : 320; onTriggered: root.step = !root.step }
     Timer { running: root.moving && root.mood !== "sleep"; repeat: true; interval: 2600; onTriggered: { root.shut = true; open.start(); interval = 1800 + Math.random() * 3600; } }
     Timer { id: open; interval: 130; onTriggered: root.shut = false }

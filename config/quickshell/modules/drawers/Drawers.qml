@@ -47,7 +47,7 @@ PanelWindow {
         color: "black"
         opacity: win.open === "session" ? 0.4 : 0
         visible: opacity > 0
-        Behavior on opacity { Anim { type: Anim.Effects; duration: 350 * Config.speed } }
+        Behavior on opacity { Anim { type: Anim.Effects; duration: 350 * Config.fade } }
     }
     MouseArea { anchors.fill: parent; enabled: win.modal; onClicked: Shell.close() }
 

@@ -62,6 +62,7 @@ Column {
         Icon { x: 16; anchors.verticalCenter: parent.verticalCenter; text: "search"; size: 18; color: Theme.dim }
         Label { x: 46; anchors.verticalCenter: parent.verticalCenter; visible: find.text === ""; text: "Search shortcuts"; color: Theme.dim }
         TextInput {
+            readonly property bool navStop: true
             id: find
             x: 46; width: parent.width - 64
             anchors.verticalCenter: parent.verticalCenter

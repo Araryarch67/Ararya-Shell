@@ -26,7 +26,7 @@ Column {
                 anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 10 }
                 width: 12; height: 12; radius: stop.containsMouse ? 3 : 6; color: Theme.base
                 Behavior on radius { Anim { type: Anim.FastSpatial } }
-                SequentialAnimation on opacity { running: Recorder.on; loops: Animation.Infinite; NumberAnimation { to: 0.35; duration: 700; easing.type: Easing.InOutSine } NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine } }
+                SequentialAnimation on opacity { running: Recorder.on && !Config.calm; loops: Animation.Infinite; NumberAnimation { to: 0.35; duration: 700; easing.type: Easing.InOutSine } NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine } }
             }
             Label { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 11 } horizontalAlignment: Text.AlignHCenter; text: Recorder.clock.replace(":", "\n"); lineHeight: 0.92; bold: true; color: Theme.base; font.pixelSize: Theme.px(12) }
             StateLayer { id: stop; tint: Theme.base; onClicked: Recorder.stop() }

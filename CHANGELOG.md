@@ -1,5 +1,14 @@
 # Changes
 
+## Next
+
+### New
+- **Keyboard**: every window and panel works without a mouse. `Tab`, the arrows, `Enter` and `Esc`, with a ring that shows where you are.
+- **Reduce motion** in Settings, under Appearance: things fade instead of moving, also windows and workspaces. GTK apps and websites are asked to do the same.
+
+### Fixed
+- Restarting the shell after installing a font keeps the automatic restart after a crash.
+
 ## 1.0.0
 
 The first numbered version.

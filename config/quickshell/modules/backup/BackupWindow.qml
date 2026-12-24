@@ -155,7 +155,7 @@ AppWindow {
                     Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; text: file.modelData.dir ? "folder" : "draft"; filled: file.modelData.dir; size: 20; color: file.modelData.dir ? Theme.accent : Theme.variant }
                     Label { x: 48; width: parent.width - 320; elide: Text.ElideMiddle; anchors.verticalCenter: parent.verticalCenter; text: file.modelData.name; font.pixelSize: Theme.px(14) }
                     Label { anchors { right: parent.right; rightMargin: 136; verticalCenter: parent.verticalCenter } text: file.modelData.dir ? "" : Backup.size(file.modelData.size); color: Theme.dim; font.pixelSize: Theme.px(12) }
-                    MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; cursorShape: file.modelData.dir ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: if (file.modelData.dir && !Backup.busy) br.open(file.modelData.path) }
+                    MouseArea { id: over; readonly property bool navStop: file.modelData.dir; readonly property int navRadius: 16; function press() { clicked(null); } anchors.fill: parent; hoverEnabled: true; cursorShape: file.modelData.dir ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: if (file.modelData.dir && !Backup.busy) br.open(file.modelData.path) }
                     Btn { anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter } implicitHeight: 32; icon: "settings_backup_restore"; word: "Get back"; opacity: Backup.busy ? 0.4 : 1; onClicked: Backup.go("restore", [br.snap, file.modelData.path]) }
                 }
             }

@@ -18,15 +18,17 @@ Item {
     readonly property int tail: 60        // bagian yang tersembunyi di balik tepi, menutup celah saat memantul
     property real offsetScale: open ? 0 : 1
     readonly property bool shown: offsetScale < 0.999
+    readonly property real slide: Config.calm ? 0 : offsetScale      // with less motion it fades in place
+    readonly property real veil: Config.calm ? 1 - Math.min(1, offsetScale) : 1
     readonly property real depth: side ? width - Theme.frame - panel.x
         : (edge === "top" ? panel.y + panel.height - Theme.frame : height - Theme.frame - panel.y)
-    property real spread: open ? 1 : 0        // follows a little behind the slide
+    property real spread: open || Config.calm ? 1 : 0        // follows a little behind the slide
     readonly property real neck: 0.42 + 0.58 * spread
     readonly property real corner: Math.max(0, Math.min(Theme.radius * (1 + 1.4 * Math.max(0, 1 - spread)), depth))
     Behavior on spread { Anim { duration: (root.open ? 680 : 420) * Config.speed; easing.bezierCurve: root.open ? [0.3, 0.1, 0.1, 1.06, 0.6, 1.015, 0.75, 1, 0.9, 1, 1, 1] : [0.3, 0, 0.3, 1, 1, 1] } }
 
     anchors.fill: parent
-    Behavior on offsetScale { Anim {} }
+    Behavior on offsetScale { Anim { type: Config.calm ? Anim.Effects : Anim.Spatial } }
 
     Rectangle {
         id: panel
@@ -34,6 +36,7 @@ Item {
         readonly property real h: (loader.item?.implicitHeight ?? 0) + Theme.padding + (root.side ? Theme.padding : root.outer)
         property bool animate: false
         visible: root.shown
+        opacity: root.veil
         color: Theme.base
         Behavior on color { CAnim {} }
 
@@ -44,11 +47,11 @@ Item {
         Behavior on bodyW { enabled: panel.animate; Anim {} }
         Behavior on bodyH { enabled: panel.animate; Anim {} }
 
-        x: root.side ? root.width - Theme.frame - bodyW + (bodyW + Theme.frame) * root.offsetScale
+        x: root.side ? root.width - Theme.frame - bodyW + (bodyW + Theme.frame) * root.slide
             : Theme.barWidth + (root.width - Theme.barWidth - Theme.frame - width) / 2
         y: root.side ? (root.height - height) / 2
-            : (root.edge === "top" ? Theme.frame - root.tail - (bodyH + Theme.frame) * root.offsetScale
-                : root.height - Theme.frame - bodyH + (bodyH + Theme.frame) * root.offsetScale)
+            : (root.edge === "top" ? Theme.frame - root.tail - (bodyH + Theme.frame) * root.slide
+                : root.height - Theme.frame - bodyH + (bodyH + Theme.frame) * root.slide)
 
         topLeftRadius: root.edge === "top" ? 0 : Theme.radius
         topRightRadius: root.edge === "bottom" ? Theme.radius : 0
@@ -69,10 +72,10 @@ Item {
                 focus: true
                 x: Theme.padding + (root.side ? 0 : (panel.width - panel.w) / 2)
                 y: root.edge === "bottom" ? Theme.padding + panel.bodyH - panel.h : (root.edge === "top" ? root.outer : Theme.padding + (panel.height - panel.h) / 2)
-                layer.enabled: root.offsetScale > 0.01 || root.spread < 0.97
+                layer.enabled: root.slide > 0.01 || root.spread < 0.97
                 layer.effect: MultiEffect { blurEnabled: true; blurMax: 40; blur: Math.max(0, Math.min(1, 1.2 * (1 - root.spread))) }
                 opacity: 1 - root.offsetScale
-                scale: 1 - 0.08 * Math.max(0, root.offsetScale)
+                scale: 1 - 0.08 * Math.max(0, root.slide)
                 transformOrigin: root.side ? Item.Right : (root.edge === "top" ? Item.Top : Item.Bottom)
                 active: root.open || root.shown
                 sourceComponent: root.content
@@ -90,12 +93,14 @@ Item {
 
     // sudut cekung di kedua sisi pertemuan dengan bingkai
     Corner {
+        opacity: root.veil
         size: root.shown ? root.corner : 0
         rotation: root.edge === "top" ? 90 : 180
         x: root.side ? root.width - Theme.frame - size : panel.x - size
         y: root.side ? panel.y - size : (root.edge === "top" ? Theme.frame : root.height - Theme.frame - size)
     }
     Corner {
+        opacity: root.veil
         size: root.shown ? root.corner : 0
         rotation: root.edge === "top" ? 0 : (root.edge === "bottom" ? 270 : 90)
         x: root.side ? root.width - Theme.frame - size : panel.x + panel.width

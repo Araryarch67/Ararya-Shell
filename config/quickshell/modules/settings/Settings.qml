@@ -36,10 +36,12 @@ FloatingWindow {
     Item {
         anchors.fill: parent
         focus: true
+        Keys.onReleased: ev => nav.release(ev)
         Keys.onPressed: ev => {
+            if (nav.press(ev)) return;
             if (ev.key === Qt.Key_Escape) Shell.settings = false;
-            else if (ev.key === Qt.Key_Down) Shell.settingsPage = Math.min(win.pages.length - 1, win.page + 1);
-            else if (ev.key === Qt.Key_Up) Shell.settingsPage = Math.max(0, win.page - 1);
+            else if (ev.key === Qt.Key_Tab && ev.modifiers & Qt.ControlModifier) Shell.settingsPage = (win.page + 1) % win.pages.length;
+            else if (ev.key === Qt.Key_Backtab && ev.modifiers & Qt.ControlModifier) Shell.settingsPage = (win.page + win.pages.length - 1) % win.pages.length;
             else return;
             ev.accepted = true;
         }
@@ -51,7 +53,7 @@ FloatingWindow {
             Label { text: "Ararya Shell"; bold: true; font.pixelSize: Theme.px(17); height: 24; verticalAlignment: Text.AlignVCenter }
         }
         Item {
-            id: nav
+            id: side
             x: 14; y: 72; width: 196
             Rectangle {
                 id: pill
@@ -74,11 +76,11 @@ FloatingWindow {
                     required property int index
                     readonly property bool on: win.page === index
                     Enter { of: tab; order: tab.index; dx: -30; dy: 0; zoom: 1 }
-                    y: index * 43; width: nav.width; height: 40; radius: 20
+                    y: index * 43; width: side.width; height: 40; radius: 20
                     color: "transparent"
                     Icon { x: 16; anchors.verticalCenter: parent.verticalCenter; text: tab.modelData.icon; size: 19; filled: tab.on; color: tab.on ? Theme.selectedText : Theme.variant }
                     Label { x: 48; anchors.verticalCenter: parent.verticalCenter; text: tab.modelData.name; bold: tab.on; font.pixelSize: Theme.px(14); color: tab.on ? Theme.selectedText : Theme.variant }
-                    StateLayer { onClicked: Shell.settingsPage = tab.index }
+                    StateLayer { navFirst: tab.on; onClicked: Shell.settingsPage = tab.index }
                 }
             }
         }
@@ -98,12 +100,13 @@ FloatingWindow {
                 source: win.pages[win.page].file
                 layer.enabled: enter.running && enter.p < 0.9 && height < 2600
                 layer.effect: MultiEffect { blurEnabled: true; blurMax: 32; blur: Math.max(0, 0.9 - enter.p) }
-                onLoaded: { view.contentY = 0; enter.dy = win.page >= pill.last ? 46 : -46; pill.last = win.page; enter.go(); name.go(); rows.run(page.item); }
+                onLoaded: { nav.still(); view.contentY = 0; enter.dy = win.page >= pill.last ? 46 : -46; pill.last = win.page; enter.go(); name.go(); rows.run(page.item); }
                 Enter { id: enter; of: page; when: false; zoom: 1 }
                 Enter { id: name; of: heading; when: false; dx: -24; dy: 0; zoom: 1 }
                 Cascade { id: rows; dy: 30 }
                 Connections { target: Shell; function onHyprSectionChanged() { view.contentY = 0; } }
             }
         }
+        Navigator { id: nav }
     }
 }

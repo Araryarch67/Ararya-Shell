@@ -79,6 +79,11 @@ files in `~/.config/quickshell` are moved to the backup folder. The history is i
 | `Super + L` | Lock |
 | `Super + K` | All shortcuts |
 
+Every window also works without a mouse: `Tab` goes through the controls, the arrows go to the nearest one, `Enter` or `Space` presses it,
+`Left` and `Right` move a slider, `Ctrl + Tab` changes the page and `Esc` closes. Buttons that must be held are held with `Enter`.
+
+If animations bother you, turn on **Reduce motion** in Settings, under Appearance. Things then fade instead of moving.
+
 Search for "Ararya" in the launcher to find the apps, or for "Welcome" to take the tour again.
 
 ## Good to know

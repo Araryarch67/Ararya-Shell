@@ -39,6 +39,6 @@ SequentialAnimation {
     PauseAnimation { duration: Math.max(0, Math.min(12, root.order)) * 38 * Config.speed }
     ParallelAnimation {
         Anim { target: root; property: "p"; to: 1; duration: 520 * Config.speed }
-        Anim { target: root.fade ? root.of : null; property: "opacity"; to: 1; type: Anim.Effects; duration: 260 * Config.speed }
+        Anim { target: root.fade ? root.of : null; property: "opacity"; to: 1; type: Anim.Effects; duration: 260 * Config.fade }
     }
 }

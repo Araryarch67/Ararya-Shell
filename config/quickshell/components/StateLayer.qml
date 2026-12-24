@@ -8,6 +8,11 @@ MouseArea {
     property color tint: Theme.text
     property real radius: parent?.radius ?? 0
     property bool ripples: true
+    // for the keyboard, see Navigator.qml
+    property bool navStop: true
+    property bool navFirst: false
+    property var remove: null
+    function press() { if (ripples) { ripple.at = Qt.point(width / 2, height / 2); ripple.active = false; ripple.active = true; } clicked(null); }
     anchors.fill: parent
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
@@ -42,7 +47,7 @@ MouseArea {
                 running: true
                 Anim { target: wave; property: "grow"; to: 1; type: Anim.Decel; duration: 420 * Config.speed }
                 PauseAnimation { duration: root.pressed ? 60 : 0 }
-                Anim { target: wave; property: "opacity"; to: 0; type: Anim.Effects; duration: 260 * Config.speed }
+                Anim { target: wave; property: "opacity"; to: 0; type: Anim.Effects; duration: 260 * Config.fade }
                 ScriptAction { script: Qt.callLater(() => ripple.active = false) }
             }
         }

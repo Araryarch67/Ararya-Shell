@@ -11,6 +11,8 @@ Rectangle {
     property alias text: input.text
     property alias echoMode: input.echoMode
     signal accepted(string text)
+    readonly property bool navStop: true
+    function take() { input.forceActiveFocus(Qt.TabFocusReason); }
     implicitWidth: 200; implicitHeight: 34
     radius: 17
     color: Theme.surface

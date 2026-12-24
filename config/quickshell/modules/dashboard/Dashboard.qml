@@ -24,7 +24,10 @@ Item {
     Behavior on viewW { enabled: root.ready; Anim {} }
 
     focus: true
+    Keys.onReleased: ev => nav.release(ev)
+    Navigator { id: nav; eager: false }
     Keys.onPressed: ev => {
+        if (nav.on || ev.key === Qt.Key_Down) { if (!nav.on) { nav.move(0, 1); ev.accepted = true; return; } if (nav.press(ev)) return; }
         if (ev.key === Qt.Key_Right || ev.key === Qt.Key_Tab) Shell.tab = Math.min(tabs.length - 1, Shell.tab + 1);
         else if (ev.key === Qt.Key_Left || ev.key === Qt.Key_Backtab) Shell.tab = Math.max(0, Shell.tab - 1);
         else return;
@@ -55,6 +58,7 @@ Item {
                     Label { anchors.horizontalCenter: parent.horizontalCenter; text: tab.modelData.name; color: tab.current ? Theme.accent : Theme.variant }
                 }
                 StateLayer {
+                    navFirst: tab.current
                     tint: tab.current ? Theme.accent : Theme.text
                     onClicked: Shell.tab = tab.index
                     onWheel: wheel => Shell.tab = Math.max(0, Math.min(root.tabs.length - 1, Shell.tab + (wheel.angleDelta.y < 0 ? 1 : -1)))

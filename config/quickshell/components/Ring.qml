@@ -20,7 +20,7 @@ Shape {
     readonly property real r: (Math.min(width, height) - stroke) / 2 - (wavy ? 2 : 0)
     readonly property real gap: r > 0 ? (stroke + 4) / r * 180 / Math.PI : 0
     preferredRendererType: Shape.CurveRenderer
-    NumberAnimation on phase { running: root.moving; from: 0; to: Math.PI * 2; duration: 2000; loops: Animation.Infinite }
+    NumberAnimation on phase { running: root.moving && !Config.calm; from: 0; to: Math.PI * 2; duration: 2000; loops: Animation.Infinite }
 
     ShapePath {
         strokeColor: root.track; strokeWidth: root.stroke; fillColor: "transparent"; capStyle: ShapePath.RoundCap

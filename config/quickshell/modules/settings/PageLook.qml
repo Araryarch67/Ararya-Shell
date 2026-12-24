@@ -15,6 +15,7 @@ Column {
     }
     Group {
         title: "Animation"
+        SetToggle { title: "Reduce motion"; note: "Things fade instead of moving, also windows and workspaces. Websites and GTK apps are asked to do the same"; key: "calm" }
         SetChoice {
             title: "Speed"; key: "speed"
             options: [{ name: "Off", value: 0 }, { name: "Fast", value: 0.6 }, { name: "Normal", value: 1 }, { name: "Relaxed", value: 1.5 }]

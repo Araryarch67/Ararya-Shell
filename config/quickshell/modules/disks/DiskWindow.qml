@@ -50,6 +50,8 @@ FloatingWindow {
     Item {
         anchors.fill: parent
         focus: true
+        Keys.onPressed: ev => nav.press(ev)
+        Keys.onReleased: ev => nav.release(ev)
         Keys.onEscapePressed: { if (win.review && !Disks.running) { win.review = false; if (Disks.finished || Disks.error) Disks.clear(); } else if (win.form) win.form = ""; else if (!win.review) Shell.disks = false; }
 
         // disks
@@ -77,7 +79,7 @@ FloatingWindow {
                         Label { width: parent.width; elide: Text.ElideRight; text: one.modelData.name; bold: one.on; color: one.on ? Theme.selectedText : Theme.text }
                         Label { text: Disks.human(one.modelData.size); color: one.on ? Theme.selectedText : Theme.dim; font.pixelSize: Theme.px(12) }
                     }
-                    StateLayer { onClicked: { win.chosen = ""; Disks.pick(one.modelData.path); } }
+                    StateLayer { navFirst: one.on; onClicked: { win.chosen = ""; Disks.pick(one.modelData.path); } }
                 }
             }
         }
@@ -259,5 +261,6 @@ FloatingWindow {
                 }
             }
         }
+        Navigator { id: nav; within: win.review ? sheet : parent }
     }
 }

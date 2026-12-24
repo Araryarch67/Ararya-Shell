@@ -53,7 +53,7 @@ PanelWindow {
     ShaderEffect {
         id: blend
         property real t: 0
-        property real style: ["reveal", "wave", "dissolve", "fade"].indexOf(Config.s.wallEffect)
+        property real style: Config.calm ? 3 : ["reveal", "wave", "dissolve", "fade"].indexOf(Config.s.wallEffect)
         property real aspect: width / Math.max(1, height)
         property vector2d cropA: win.shown.crop
         property vector2d cropB: win.other.crop
@@ -68,7 +68,7 @@ PanelWindow {
         id: run
         target: blend; property: "t"
         from: 0; to: 1
-        duration: (blend.style === 3 ? 800 : 1400) * Math.max(0.3, Config.speed)
+        duration: (blend.style === 3 ? 800 : 1400) * Math.max(0.3, Config.fade)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: [0.4, 0, 0.3, 1, 1, 1]
         onFinished: {

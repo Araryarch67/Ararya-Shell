@@ -27,8 +27,9 @@ Item {
         StateLayer {
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
             cursorShape: root.t?.live && root.t.main || body.truncated || root.full ? Qt.PointingHandCursor : Qt.ArrowCursor
+            remove: () => Notifs.forget(root.t)
             onClicked: mouse => {
-                if (mouse.button === Qt.MiddleButton) Notifs.forget(root.t);
+                if (mouse?.button === Qt.MiddleButton) Notifs.forget(root.t);
                 else if (root.t.live && root.t.main) { root.t.run(root.t.main); Shell.close(); }
                 else root.full = !root.full && body.truncated;
             }
@@ -71,6 +72,7 @@ Item {
                 border { width: 1.5; color: Theme.accent }
                 Label { x: 16; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 60; elide: Text.ElideRight; visible: line.text === ""; text: root.t?.hint ?? ""; color: Theme.dim }
                 TextInput {
+                    readonly property bool navStop: true
                     id: line
                     x: 16; width: parent.width - 60; anchors.verticalCenter: parent.verticalCenter
                     clip: true; selectByMouse: true

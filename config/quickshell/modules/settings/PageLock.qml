@@ -92,7 +92,7 @@ Column {
                     Rectangle { anchors.fill: shot; radius: shot.radius; color: "transparent"; border { width: pic.on ? 3 : 0; color: Theme.accent } }
                     Label { y: shot.height + 6; x: 4; width: parent.width - 70; elide: Text.ElideRight; text: pic.modelData.name; bold: pic.on; color: pic.on ? Theme.accent : Theme.text; font.pixelSize: Theme.px(12) }
                     Label { y: shot.height + 6; anchors { right: parent.right; rightMargin: 4 } text: pic.busy ? "Getting it" : pic.modelData.have ? "" : (pic.modelData.size / 1e6 < 1 ? "<1 MB" : Math.round(pic.modelData.size / 1e6) + " MB"); color: Theme.dim; font.pixelSize: Theme.px(12) }
-                    MouseArea { id: touch; anchors.fill: shot; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (!pic.on) root.run("use", pic.modelData.id) }
+                    MouseArea { id: touch; readonly property bool navStop: true; readonly property int navRadius: shot.radius; function press() { clicked(null); } anchors.fill: shot; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (!pic.on) root.run("use", pic.modelData.id) }
                 }
             }
         }

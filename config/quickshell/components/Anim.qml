@@ -6,7 +6,7 @@ import qs.config
 NumberAnimation {
     enum Type { Spatial, FastSpatial, Effects, Accel, Decel }
     property int type: Anim.Spatial
-    duration: [500, 350, 200, 200, 200][type] * Config.speed
+    duration: [500, 350, 200, 200, 200][type] * (type === Anim.Effects ? Config.fade : Config.speed)
     easing.type: Easing.BezierSpline
     easing.bezierCurve: [
         [0.38, 1.21, 0.22, 1, 1, 1],

@@ -30,6 +30,8 @@ Item {
                 }
             }
             MouseArea {
+                readonly property bool navStop: true
+                function nudge(n) { Media.player.position = Math.max(0, Math.min(Media.player.length, Media.player.position + n * 5)); }
                 anchors.fill: parent
                 enabled: Media.player?.canSeek ?? false
                 cursorShape: Qt.PointingHandCursor
