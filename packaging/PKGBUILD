@@ -1,6 +1,6 @@
 # Maintainer: Araryarch67 <323543383+Araryarch67@users.noreply.github.com>
 pkgname=ararya-shell-git
-pkgver=1.1.0
+pkgver=1.2.0
 pkgrel=1
 pkgdesc="An arcade after closing time: animated desktop shell for Hyprland, built with Quickshell"
 arch=(any)
@@ -10,6 +10,8 @@ depends=(
     hyprland hyprlock hypridle hyprpolkitagent quickshell matugen
     xdg-desktop-portal-hyprland xdg-desktop-portal-gtk qt6-multimedia qt6-multimedia-ffmpeg qt6-5compat qt6-svg
     qt6-wayland qt5-wayland qt5ct qt6ct breeze kitty
+    neovim ripgrep lazygit nodejs npm tree-sitter-cli jq unzip python-gobject alsa-utils
+    xdg-user-dirs qt6-imageformats rtkit wireless-regdb adwaita-cursors xorg-xrandr mesa-utils
     dolphin ark ffmpegthumbs kio-extras fastfetch
     pipewire wireplumber pipewire-pulse pavucontrol networkmanager
     network-manager-applet bluez blueman upower power-profiles-daemon brightnessctl
@@ -23,6 +25,9 @@ depends=(
 makedepends=(git)
 optdepends=(
     'firefox: default browser for Super+B'
+    'vlc: default video player'
+    'cage: installer window from a console'
+    'ddcutil: brightness of external monitors'
     'vim: themed editor setup'
     'qemu-system-x86: Ararya Emulator'
     'qemu-ui-gtk: Ararya Emulator'

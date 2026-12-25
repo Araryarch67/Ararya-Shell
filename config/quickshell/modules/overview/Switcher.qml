@@ -97,7 +97,7 @@ Scope {
                             required property var modelData
                             required property int index
                             readonly property bool on: index === root.at
-                            readonly property var entry: DesktopEntries.heuristicLookup(modelData.lastIpcObject?.class ?? "")
+                            readonly property var entry: DefaultApps.entry(modelData.lastIpcObject?.class ?? "")
                             Enter { of: item; order: item.index; dy: 40; zoom: 0.8; tilt: -30; fade: false }
                             x: panel.spot(index); y: panel.gap
                             width: (panel.shape[index] ?? 1) * panel.thumb; height: panel.thumb

@@ -285,11 +285,11 @@ Scope {
                                             id: badge
                                             anchors.verticalCenter: parent.verticalCenter
                                             implicitSize: 18
-                                            source: Quickshell.iconPath(DesktopEntries.heuristicLookup(box.info.class ?? "")?.icon ?? "", "application-x-executable")
+                                            source: Quickshell.iconPath(DefaultApps.entry(box.info.class ?? "")?.icon ?? "", "application-x-executable")
                                         }
                                         Label {
                                             anchors.verticalCenter: parent.verticalCenter
-                                            text: DesktopEntries.heuristicLookup(box.info.class ?? "")?.name || box.info.class || box.client.title
+                                            text: DefaultApps.entry(box.info.class ?? "")?.name || box.info.class || box.client.title
                                             font.pixelSize: Theme.px(12)
                                         }
                                     }

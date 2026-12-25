@@ -1,5 +1,41 @@
 # Changes
 
+## 1.2.0
+
+### New
+- **Installer with a window**: choose apps, colors and wallpapers, and watch it happen. `./install.sh --text` is still there.
+- **Check-up** in Settings: 35 checks for what people on Hyprland and Arch run into most, from screen sharing and sleep to NVIDIA and sound. Most come with a button that repairs them.
+- **Ararya Hub** on `Super+H`: all Ararya apps and tools in one place, with search.
+- **Ararya Fonts** on `Super+T`: see, install and remove fonts, and choose them for the desktop and the terminal.
+- **Displays**: arrange screens by dragging them, with a picture of what is on them.
+- **Wi-Fi and internet**: campus and office networks (PEAP, TTLS, TLS, eduroam), hotspot, VPN and DNS.
+- **Drivers**: checks the graphics drivers, picks the card for apps, and sets up CUDA and Intel NPUs.
+- **Wallpapers** to download from Wallpaper-Bank.
+- **Firefox** in the style of the shell, without ads and widgets, with DNS from Cloudflare.
+- **Neovim** set up for web development.
+- **Dolphin** as one clean surface with its own icons, and **VLC** with a modern control bar that fits small windows.
+- `Super+Shift+Esc` sends all keys to the app, for virtual machines and remote desktops.
+- A 12-hour clock, under Bar in Settings.
+
+### Better
+- Uses about a third less memory while idle, and the tray programs for Wi-Fi and Bluetooth no longer run all the time.
+- The keyboard layout comes from your system. On AZERTY and similar keyboards the number shortcuts work without Shift.
+- Closing the laptop with a screen connected uses only that screen. On a desktop computer `Super+P` can no longer switch off the only screen.
+- The power button and `Super+M` open the session menu instead of ending everything at once.
+- A film or a game that fills the screen keeps it awake. Picture-in-picture floats in a corner on every workspace, and small dialogs float in the middle.
+- Any key wakes a dark screen, and the screen is turned on before the computer sleeps, which some NVIDIA laptops need.
+- Search in the list of shortcuts on `Super+K`.
+- Brightness keys work with any graphics card, and with external monitors when `ddcutil` is installed.
+- Windows of the shell fit on small screens.
+
+### Fixed
+- Settings that got cut off by a full disk or a power cut are put back from the last good copy.
+- `Print` saves even when the Screenshots folder does not exist, and folders with names in other languages are found.
+- `Super+L` locks even when hypridle is not running, and hypridle starts on the first login.
+- Restarting the shell no longer leaves a helper program behind.
+- App icons in the overview could stay empty right after logging in.
+- Panels close when their screen is unplugged. Many smaller things.
+
 ## 1.1.0
 
 ### New

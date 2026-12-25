@@ -33,7 +33,7 @@ Scope {
             const m = Hyprland.monitors.values.find(m => m.name === s.name);
             return { key: "screen:" + s.name, name: s.name.startsWith("eDP") ? "This laptop" : m?.lastIpcObject?.model || s.name, sub: `${s.name}, ${s.w} × ${s.h}`, ws: m?.activeWorkspace ?? null };
         }) : tab === "windows" ? ask.windows.map(w => {
-            const app = DesktopEntries.heuristicLookup(w.app), top = Hyprland.toplevels.values.find(t => t.address === w.address) ?? null;
+            const app = DefaultApps.entry(w.app), top = Hyprland.toplevels.values.find(t => t.address === w.address) ?? null;
             return { key: "window:" + w.id, name: w.title || app?.name || w.app, sub: app?.name || w.app, top, icon: Quickshell.iconPath(app?.icon ?? "", "application-x-executable") };
         }) : tab === "spaces" ? ask.spaces.map(s => {
             const ws = Hyprland.workspaces.values.find(w => w.name === s.name) ?? null, n = ws?.toplevels.values.length ?? 0;

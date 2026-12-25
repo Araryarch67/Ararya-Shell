@@ -11,6 +11,9 @@ Singleton {
     readonly property string script: Quickshell.shellPath("scripts/default-apps.py")
     readonly property string shell: roles.find(r => r.role === "terminal")?.exec || "kitty"
 
+    // the app of a window. Asked again once the list of apps is read, right after the start it is still empty
+    readonly property int known: DesktopEntries.applications.values.length
+    function entry(id) { return known >= 0 && id ? DesktopEntries.heuristicLookup(id) : null; }
     // a command to run inside the default terminal
     function terminal(command) {
         const t = shell.split(" ");
