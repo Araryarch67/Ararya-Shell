@@ -258,6 +258,12 @@ hl.config({
         force_zero_scaling = true,
     },
 
+    -- A full screen HDR video must not switch the screen to HDR by itself: it goes black for a moment
+    -- and many laptop screens turn dim. HDR stays a choice in Settings, Displays.
+    render = {
+        cm_auto_hdr = 0,
+    },
+
     misc = {
         allow_session_lock_restore = true, -- lets hyprlock take over if the lock screen crashes
         force_default_wallpaper = 0,
@@ -324,6 +330,7 @@ local closeWindowBind = hl.bind(mainMod .. " + Q", hl.dsp.window.close(), { desc
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("qs ipc call session toggle || hyprctl dispatch 'hl.dsp.exit()'"), { description = "System: Log out, restart or shut down" })
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager), { description = "Apps: File manager" })
 hl.bind(mainMod .. " + F", hl.dsp.window.float({ action = "toggle" }), { description = "Windows: Toggle floating" })
+hl.bind(mainMod .. " + A", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }), { description = "Windows: Toggle full screen" })
 -- Super alone; "release" keeps it quiet when Super is part of another shortcut
 hl.bind(mainMod .. " + Super_L", hl.dsp.exec_cmd(menu), { release = true, description = "Apps: Launcher" })
 hl.bind(mainMod .. " + SHIFT + P", hl.dsp.window.pseudo(), { description = "Windows: Toggle pseudo" })
@@ -537,7 +544,7 @@ hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("qs ipc call screenshot color
 hl.bind(mainMod .. " + O", hl.dsp.exec_cmd("qs ipc call arcade toggle"), { description = "Apps: Arcade: focus, stages, score" })
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("qs ipc call clipboard toggle"), { description = "Apps: Clipboard history" })
 hl.bind(mainMod .. " + period", hl.dsp.exec_cmd("qs ipc call launcher emoji"), { description = "Apps: Emoji" })
-hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("qs ipc call notifs toggle"), { description = "Apps: Notification center" })
+hl.bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd("qs ipc call notifs toggle"), { description = "Apps: Notification center" })
 hl.bind(mainMod .. " + Z", hl.dsp.exec_cmd("qs ipc call quick toggle"), { description = "System: Quick settings" })
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("qs ipc call night toggle"), { description = "System: Night light" })
 hl.bind(mainMod .. " + U", hl.dsp.exec_cmd("qs ipc call updates toggle"), { description = "Apps: Ararya Updates" })

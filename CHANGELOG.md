@@ -6,6 +6,10 @@
 - **Several accounts in Ararya Assistant**: add as many as you like for Google Gemini, Claude Code, Codex, OpenCode and Gemini CLI. You sign in to each one yourself, and you switch between them yourself. Each has its own folder that only you can read, and the accounts you use in a terminal stay as they are.
 - **Limits**: how much of your session and week is used, and when it starts again, for Claude Code and Codex. The others do not tell. When a limit is reached, the assistant offers another account.
 - **Earlier conversations** are in a list on the left, and go on where they stopped. Under every answer you see how many tokens it took.
+- **Full screen** on `Super+A`: the window fills the screen, and the same keys put it back. The notification center moved to `Super+Shift+A`.
+
+### Fixed
+- The screen no longer flickers and turns dim when an HDR video goes full screen. HDR is only on when you turn it on in Settings, Displays.
 
 ## 1.4.0
 

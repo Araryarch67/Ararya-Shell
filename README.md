@@ -36,7 +36,7 @@ One click changes the colors of the shell and your apps together:
 **The shell**
 
 - **Bar, launcher, dashboard**: Pac-Man workspaces, apps, sums, commands and (after a `/`) files from one field, media, how busy the computer is, session menu and an audio visualizer.
-- **Notification center** (`Super+A`): what you missed, by app, with buttons and replies that still work, and a do not disturb that ends by itself.
+- **Notification center** (`Super+Shift+A`): what you missed, by app, with buttons and replies that still work, and a do not disturb that ends by itself.
 - **Screen tools**: screenshots, drawing and hiding things on them, copying text out of a picture, a color picker, a screen recorder, and a clipboard history that skips what a password manager marks as secret.
 - **Screen sharing**: when an app wants to see your screen, you pick from live pictures of screens, windows and workspaces, or draw an area.
 - **Dialogs of the system**: passwords, opening and saving files, choosing an app and error messages all have the same style, and so does the lock screen.
@@ -114,7 +114,8 @@ files in `~/.config/quickshell` are moved to the backup folder. The history is i
 | `Super + W` / `T` | Wallpapers, themes |
 | `Super + P` | Displays |
 | `Super + F` | Float a window, or put it back |
-| `Super + A` | Notification center |
+| `Super + A` | Full screen, and back |
+| `Super + Shift + A` | Notification center |
 | `Super + H` / `Super + Shift + F` | Ararya Hub, Fonts |
 | `Super + .` | Emoji |
 | `Super + V` | Clipboard history |
