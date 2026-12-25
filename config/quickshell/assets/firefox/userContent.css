@@ -74,3 +74,10 @@
   .top-site-outer .tile { border-radius: 24px !important; background: var(--ar-card) !important; transition: border-radius 350ms var(--ar-spring), scale 350ms var(--ar-spring); }
   .top-site-outer:hover .tile { border-radius: 34px !important; scale: 1.04; }
 }
+
+/* The one exception: Google draws icons with a font of many megabytes. On a slow connection you would read pieces of their names
+   until it arrives, so the icons already on this computer stand in for it. */
+@-moz-document domain("google.com") {
+  .google-symbols, mat-icon.google-symbols { font-family: "Google Symbols", "Material Symbols Rounded", "Material Symbols Outlined" !important; }
+  .luminous-symbols, .lumi-symbols, :is(mat-icon, span):is(.lm-icon-s, .lm-icon-m, .lm-icon-l, .lm-icon-xl, .lm-icon-xxl) { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Rounded", "Material Symbols Outlined" !important; }
+}

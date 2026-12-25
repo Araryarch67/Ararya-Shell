@@ -1,5 +1,10 @@
 # Changes
 
+## 1.2.1
+
+### Fixed
+- Firefox: on a slow connection Google Gemini showed pieces of words where its icons belong. The icons on your computer now stand in until Google's arrive.
+
 ## 1.2.0
 
 ### New
