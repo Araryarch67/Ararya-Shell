@@ -10,13 +10,16 @@ for u in $(python3 -Ic 'import sys; sys.path.insert(0, sys.argv[1]); import virt
 [ -e /usr/share/libvirt/networks/default.xml ] || sudo test -e /etc/libvirt/qemu/networks/default.xml && ok "network" || no "there is no default network"
 python3 -I "$S/virt.py" state | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["installed"] and d["steps"][0]["ok"], d' && ok "the page sees it" || no "state"
 [ -r /dev/kvm ] && [ -w /dev/kvm ] || sudo chmod 666 /dev/kvm 2>/dev/null || { echo "skip no KVM here"; exit 0; }
-export XDG_RUNTIME_DIR=$(mktemp -d) ARARYA_VMS=$HOME/vmt; chmod 700 "$XDG_RUNTIME_DIR"; mkdir -p ~/.config/libvirt; echo "max_core = 1" > ~/.config/libvirt/qemu.conf; e() { python3 -I "$S/emu.py" "$@"; }; v() { virsh -q -c qemu:///session "$@"; }
+# sudo sets the limit for core files to 0, and libvirt may not raise it again: max_core has to be 0 as well
+export XDG_RUNTIME_DIR=$(mktemp -d) ARARYA_VMS=$HOME/vmt; chmod 700 "$XDG_RUNTIME_DIR"; mkdir -p ~/.config/libvirt; echo "max_core = 0" > ~/.config/libvirt/qemu.conf; e() { python3 -I "$S/emu.py" "$@"; }; v() { virsh -q -c qemu:///session "$@"; }
+# says no, and why: it also ends with an error, which would stop this script
+refused() { local said; said=$(e "$@") && return 1; [[ $said == *"running in virt-manager"* ]] || { echo "$said"; return 1; }; }
 head -c 1M /dev/zero > /tmp/a.iso
 for k in linux windows11 other; do
     e create "My $k" "{\"kind\":\"$k\",\"iso\":\"/tmp/a.iso\",\"ram\":1,\"cpus\":2,\"disk\":8}" | grep -q done || no "create $k"
     e share "My $k" | tee /tmp/share | grep -q done && ok "takes $k" || { cat /tmp/share; no "share $k"; }
 done
 v start "My linux" && sleep 3 && [ "$(v domstate "My linux")" = running ] && ok "starts it" || no "start"
-e start "My linux" | grep -q "error" && ok "not in two places at once" || no "two places"
-e trash "My linux" | grep -q "running in virt-manager" && ok "a running one is not thrown away" || no "trash"
+refused start "My linux" && ok "not in two places at once" || no "two places"
+refused trash "My linux" && ok "a running one is not thrown away" || no "trash"
 v destroy "My linux"; e rename "My linux" Second | grep -q done && v list --all --name | grep -qx Second && ok "a new name counts in both" || no "rename"

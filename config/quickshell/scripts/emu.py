@@ -282,6 +282,7 @@ def command(name, m, run, c=None):
 def start(name):
     m = clean(read(name)) | {"fresh": read(name).get("fresh", True)}
     if alive(name): raise Stop("It is already running")
+    if virsh("domstate", name).startswith(("running", "paused")): raise Stop("It is running in virt-manager. Shut it down there first")
     if not os.access("/dev/kvm", os.R_OK | os.W_OK): raise Stop("Virtualization is off. Turn on VT-x or SVM in the BIOS")
     if m["ram"] * GB > free() - GB // 2: raise Stop(f"It wants {m['ram']} GB of memory and {free() / GB:.1f} GB is free. Close something, or give it less")
     c = card() if m["gpu"] else None
