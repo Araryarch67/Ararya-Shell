@@ -12,7 +12,7 @@ FloatingWindow {
     id: win
     title: "Ararya Assistant"
     color: Theme.base
-    property size fit: Shell.room(860, 740)
+    property size fit: Shell.room(1120, 780)
     Component.onCompleted: fit = fit
     implicitWidth: fit.width; implicitHeight: fit.height
     minimumSize: fit; maximumSize: fit
@@ -28,8 +28,21 @@ FloatingWindow {
     property var engines: []
     readonly property bool google: engine === "gemini"
     readonly property var others: engines.filter(e => e.id !== "gemini")
+    readonly property var now: engines.find(e => e.id === engine) ?? ({ accounts: [] })
+    readonly property var account: now.accounts.find(a => a.on) ?? ({ name: "Main" })
+    property var chats: []                 // earlier conversations
+    property string chat
+    property string page: "chat"           // or accounts
+    property bool aside: false             // the list over the page, in a narrow window
+    readonly property bool wide: width >= 900
+    onPageChanged: { if (page === "accounts") { tell({ check: true }); keys.forceActiveFocus(); } else input.forceActiveFocus(); }
+    function left(t) { const s = t - Date.now() / 1000; if (!t) return ""; if (s <= 0) return "resets now"; if (s < 3600) return `resets in ${Math.ceil(s / 60)} min`; if (s < 86400) return `resets in ${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min`; return "resets " + Qt.formatDateTime(new Date(t * 1000), "ddd d MMM, HH:mm"); }
+    function ago(t) { const d = new Date(t * 1000), n = new Date(), days = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000); return days <= 0 ? "Today" : days === 1 ? "Yesterday" : days < 7 ? "This week" : Qt.formatDate(d, "MMMM yyyy"); }
+    function thousand(n) { return n < 1000 ? n : n < 1e6 ? (n / 1000).toFixed(n < 10000 ? 1 : 0) + "k" : (n / 1e6).toFixed(1) + "M"; }
+    function took(m) { return [m.by + (m.account ? ", " + m.account : ""), m.model, m.in + m.out ? `${thousand(m.in)} tokens read, ${thousand(m.out)} written` : "", m.seconds + " s"].filter(x => x).join("  ·  "); }
     readonly property string engineName: engines.find(e => e.id === engine)?.name ?? "Gemini"
     function use(e) { if (busy) return; if (!e.have) { Qt.openUrlExternally(e.site); return; } setup = false; tell({ engine: e.id }); if (e.id !== "gemini") choosing = false; }
+    function take(e, a) { if (busy) return; setup = false; tell({ account: [e.id, a.id] }); }
     property bool busy: false
     property string doing                  // what is being read right now
     property string refused
@@ -42,9 +55,9 @@ FloatingWindow {
     property var states: ({})              // what became of the buttons
     function mark(id, s) { const o = Object.assign({}, states); o[id] = s; states = o; }
 
-    function tell(o) { engine.write(JSON.stringify(o) + "\n"); }
+    function tell(o) { brain.write(JSON.stringify(o) + "\n"); }
     function ask(q) { q = q.trim(); if (!q || busy || !ready) return; if (!key) { setup = true; return; } busy = true; doing = "Thinking"; tell({ ask: q }); }
-    function row(e) { return { kind: e.me !== undefined ? "me" : e.text !== undefined ? "text" : e.step !== undefined ? "step" : e.card ? e.card.kind : "error", body: e.me ?? e.text ?? e.step ?? e.card?.title ?? e.error ?? "", more: e.sent ?? (e.card ? JSON.stringify(e.card) : e.act ?? "") }; }
+    function row(e) { return { kind: e.me !== undefined ? "me" : e.text !== undefined ? "text" : e.step !== undefined ? "step" : e.note ? "note" : e.card ? e.card.kind : "error", body: e.me ?? e.text ?? e.step ?? (e.note ? took(e.note) : undefined) ?? e.card?.title ?? e.error ?? "", more: e.sent ?? (e.card ? JSON.stringify(e.card) : e.act ?? "") }; }
     function add(e) { log.append(row(e)); list.follow(); }
     property string fresh                  // text that arrived since the last drawing
     function flush() {
@@ -62,7 +75,7 @@ FloatingWindow {
     }
     Connections { target: Shell; function onAssistAskChanged() { win.waiting(); } }
     Process {
-        id: engine
+        id: brain
         running: true
         stdinEnabled: true
         command: ["setpriv", "--pdeathsig", "TERM", "python3", "-I", win.script]
@@ -73,6 +86,7 @@ FloatingWindow {
             win.flush();
             if (m.view) { log.clear(); for (const e of m.view) if (e.text !== "") log.append(win.row(e)); list.positionViewAtEnd(); }
             else if (m.state) { win.key = m.state.key; win.model = m.state.model; win.models = m.state.models; win.engine = m.state.engine; win.to = m.state.to; win.engines = m.state.engines; if (!win.ready) { win.ready = true; } win.checking = false; Qt.callLater(win.waiting); }
+            else if (m.chats) { win.chats = m.chats; win.chat = m.chat; }
             else if (m.doing !== undefined) win.doing = m.doing;
             else if (m.done) { win.busy = false; win.doing = ""; }
             else if (m.open) Quickshell.execDetached(DefaultApps.terminal(m.open));
@@ -93,6 +107,25 @@ FloatingWindow {
         }
         if (code) out.push({ code: true, t: code.join("\n") });
         return out.filter(p => p.t.trim()).map(p => p.code ? p : { code: false, t: p.t.trim().replace(/!\[/g, "[").replace(/<(?=[a-zA-Z\/!?])/g, "<\u2060") });
+    }
+
+    // one limit: how much of it is used, and when it starts anew
+    component Meter: Column {
+        id: meter
+        property var m: ({ name: "", used: 0, resets: 0 })
+        property bool brief: false
+        property color ink: Theme.text
+        property color faint: Theme.dim
+        spacing: 5
+        Item {
+            width: parent.width; height: 16
+            Label { anchors { left: parent.left; right: much.left; rightMargin: 8; verticalCenter: parent.verticalCenter } elide: Text.ElideRight; text: meter.m.name + (meter.brief || !meter.m.resets ? "" : ", " + win.left(meter.m.resets)); color: meter.faint; font.pixelSize: Theme.px(12) }
+            Label { id: much; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: Math.round(meter.m.used) + "% used"; color: meter.ink; font.pixelSize: Theme.px(12) }
+        }
+        Rectangle {
+            width: parent.width; height: 6; radius: 3; color: Qt.alpha(meter.ink, 0.16)
+            Rectangle { height: 6; radius: 3; width: Math.max(meter.m.used > 0 ? 6 : 0, parent.width * Math.min(100, meter.m.used) / 100); color: meter.m.used >= 90 ? Theme.critical : meter.ink === Theme.selectedText ? Theme.selectedText : Theme.accent; Behavior on width { Anim { type: Anim.FastSpatial } } }
+        }
     }
 
     component Written: Column {
@@ -123,32 +156,37 @@ FloatingWindow {
     }
 
     FocusScope {
+        id: keys
         anchors.fill: parent
         focus: true
         Keys.onReleased: ev => nav.release(ev)
-        Keys.onPressed: ev => { if (nav.press(ev)) return; if (ev.key === Qt.Key_Escape) { if (win.choosing) win.choosing = false; else if (win.setup) win.setup = false; else if (win.busy) win.tell({ stop: true }); else Shell.assist = false; ev.accepted = true; } }
+        Keys.onPressed: ev => { if (nav.press(ev)) return; if (ev.key === Qt.Key_Escape) { if (win.choosing) win.choosing = false; else if (win.aside) win.aside = false; else if (win.page !== "chat") win.page = "chat"; else if (win.setup) win.setup = false; else if (win.busy) win.tell({ stop: true }); else Shell.assist = false; ev.accepted = true; } }
 
         Item {
+            id: main
+            anchors { fill: parent; leftMargin: win.wide ? side.width : 0 }
+        Item {
             id: top
-            x: 24; y: 20; width: parent.width - 48; height: 52
-            Rara { size: 42; mood: win.busy ? "work" : win.connect ? "idle" : "happy" }
-            Column {
-                x: 60; anchors.verticalCenter: parent.verticalCenter
-                Label { text: "Ararya Assistant"; bold: true; font.pixelSize: Theme.px(20) }
-                Label { text: "Reads the logs, so you do not have to"; color: Theme.dim; font.pixelSize: Theme.px(12) }
+            x: 24; y: 20; width: parent.width - 48; height: 44
+            Row {
+                anchors { left: parent.left; right: picksRow.left; rightMargin: 12; verticalCenter: parent.verticalCenter } spacing: 10
+                IconButton { visible: !win.wide; implicitWidth: 38; implicitHeight: 38; color: Theme.card; icon: "menu"; onClicked: win.aside = true }
+                Label { width: parent.width - (win.wide ? 0 : 48); height: 38; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; bold: true; font.pixelSize: Theme.px(18); text: win.page === "accounts" ? "Accounts and limits" : win.chats.find(c => c.id === win.chat)?.title ?? "New conversation" }
             }
             Row {
+                id: picksRow
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 8
-                Btn { visible: win.ready; implicitHeight: 38; radius: 19; color: Theme.card; icon: win.choosing ? "expand_less" : "expand_more"; word: win.modelName; onClicked: win.choosing = !win.choosing }
-                IconButton { visible: win.key && win.google; implicitWidth: 38; implicitHeight: 38; color: Theme.card; icon: "key"; onClicked: { win.refused = ""; win.setup = !win.setup; } }
-                IconButton { visible: log.count > 0; implicitWidth: 38; implicitHeight: 38; color: Theme.card; icon: "edit_square"; onClicked: if (!win.busy) { win.states = {}; win.tell({ new: true }); } }
+                Btn { visible: win.ready && win.page === "chat"; implicitHeight: 38; radius: 19; color: Theme.card; icon: win.choosing ? "expand_less" : "expand_more"; word: win.modelName; onClicked: win.choosing = !win.choosing }
+                IconButton { visible: win.key && win.google && win.page === "chat"; implicitWidth: 38; implicitHeight: 38; color: Theme.card; icon: "key"; onClicked: { win.refused = ""; win.setup = !win.setup; } }
+                Btn { visible: win.page === "accounts"; implicitHeight: 38; radius: 19; color: Theme.card; icon: "refresh"; word: "Check again"; onClicked: win.tell({ check: "now" }) }
+                IconButton { visible: win.page === "accounts"; implicitWidth: 38; implicitHeight: 38; color: Theme.card; icon: "close"; onClicked: win.page = "chat" }
             }
         }
 
         ListView {
             id: list
             anchors { top: top.bottom; topMargin: 14; bottom: foot.top; bottomMargin: 12; left: parent.left; right: parent.right; leftMargin: 24; rightMargin: 24 }
-            visible: !win.connect
+            visible: !win.connect && win.page === "chat"
             clip: true; spacing: 12; boundsBehavior: Flickable.StopAtBounds
             cacheBuffer: 4000
             property bool stick: true
@@ -175,7 +213,7 @@ FloatingWindow {
                 Loader {
                     id: load
                     width: parent.width
-                    sourceComponent: one.kind === "me" ? mine : one.kind === "text" ? text : one.kind === "step" ? step : one.kind === "error" ? oops : offer
+                    sourceComponent: one.kind === "me" ? mine : one.kind === "text" ? text : one.kind === "step" ? step : one.kind === "note" ? small : one.kind === "error" ? oops : offer
                 }
                 Component {
                     id: mine
@@ -190,6 +228,7 @@ FloatingWindow {
                     }
                 }
                 Component { id: text; Written { body: one.body } }
+                Component { id: small; Label { text: one.body; elide: Text.ElideRight; color: Theme.dim; font.pixelSize: Theme.px(11) } }
                 Component {
                     id: step
                     Column {
@@ -219,7 +258,7 @@ FloatingWindow {
                         height: Math.max(56, wrong.implicitHeight + 28); radius: 20; color: Qt.tint(Theme.card, Qt.alpha(Theme.critical, 0.14))
                         Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; text: "error"; size: 20; filled: true; color: Theme.critical }
                         Label { id: wrong; anchors { left: parent.left; leftMargin: 50; right: act.left; rightMargin: 12; verticalCenter: parent.verticalCenter } wrapMode: Text.Wrap; text: one.body }
-                        Btn { id: act; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } visible: one.more !== ""; width: visible ? implicitWidth : 0; word: one.more === "key" ? "Change key" : one.more === "login" ? "Sign in" : "Choose model"; onClicked: if (one.more === "key") win.setup = true; else if (one.more === "login") win.tell({ login: true }); else win.choosing = true }
+                        Btn { id: act; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } visible: one.more !== ""; width: visible ? implicitWidth : 0; word: one.more === "key" ? "Change key" : one.more === "login" ? "Sign in" : one.more === "limit" ? "Accounts" : "Choose model"; onClicked: if (one.more === "key") win.setup = true; else if (one.more === "login") win.tell({ login: true }); else if (one.more === "limit") win.page = "accounts"; else win.choosing = true }
                     }
                 }
                 Component {
@@ -266,7 +305,7 @@ FloatingWindow {
 
         // nothing asked yet
         Column {
-            visible: win.ready && !win.connect && log.count === 0 && !win.busy
+            visible: win.ready && !win.connect && log.count === 0 && !win.busy && win.page === "chat"
             anchors { left: list.left; right: list.right; verticalCenter: list.verticalCenter } spacing: 18
             Label { text: "What is not working?"; bold: true; font.pixelSize: Theme.px(26) }
             Grid {
@@ -296,9 +335,9 @@ FloatingWindow {
 
         // the key
         Column {
-            visible: win.connect
+            visible: win.connect && win.page === "chat"
             anchors { left: list.left; right: list.right; verticalCenter: list.verticalCenter; leftMargin: 90; rightMargin: 90 } spacing: 16
-            Label { text: win.key ? "Your API key" : win.google ? "Connect Gemini" : win.engineName + " is not installed"; bold: true; font.pixelSize: Theme.px(26) }
+            Label { text: win.key ? "Your API key" : win.google && win.account.id ? "A key for " + win.account.name : win.google ? "Connect Gemini" : win.engineName + " is not installed"; bold: true; font.pixelSize: Theme.px(26) }
             Label { width: parent.width; wrapMode: Text.Wrap; color: Theme.variant; text: !win.google ? "Install it, or choose something else at the top right." : "The assistant uses Google Gemini with a key of your own. A key is free and has a limit per day. It is kept with your saved passwords." }
             Row {
                 visible: win.google; width: parent.width; spacing: 10
@@ -327,7 +366,7 @@ FloatingWindow {
 
         Rectangle {
             id: foot
-            visible: !win.connect
+            visible: !win.connect && win.page === "chat"; enabled: visible
             anchors { bottom: parent.bottom; bottomMargin: 20; left: parent.left; right: parent.right; leftMargin: 24; rightMargin: 24 }
             height: Math.min(150, Math.max(56, input.implicitHeight + 34)); radius: 28; color: Theme.card
             border { width: input.activeFocus ? 1.5 : 0; color: Theme.accent }
@@ -367,6 +406,7 @@ FloatingWindow {
                 id: picks
                 anchors { fill: parent; margins: 8 } clip: true; boundsBehavior: Flickable.StopAtBounds
                 model: win.models
+                Connections { target: win; function onChoosingChanged() { if (win.choosing) picks.positionViewAtBeginning(); } }
                 header: Column {
                     width: picks.width; spacing: 4; bottomPadding: 6
                     Label { x: 14; height: 28; verticalAlignment: Text.AlignVCenter; text: "Who answers"; color: Theme.dim; font.pixelSize: Theme.px(12) }
@@ -394,6 +434,132 @@ FloatingWindow {
                         Label { width: parent.width; elide: Text.ElideRight; visible: text !== ""; text: modelData.id; color: Theme.dim; font.pixelSize: Theme.px(11) } }
                     StateLayer { onClicked: { win.tell({ model: modelData.id }); win.choosing = false; } }
                 }
+            }
+        }
+
+        // every account of every harness, with what is left
+        ListView {
+            id: book
+            anchors { top: top.bottom; topMargin: 14; bottom: parent.bottom; left: parent.left; right: parent.right; leftMargin: 24; rightMargin: 24 }
+            visible: win.page === "accounts"
+            clip: true; spacing: 12; boundsBehavior: Flickable.StopAtBounds; cacheBuffer: 4000; bottomMargin: 20
+            model: win.engines.length
+            footer: Label { width: book.width; topPadding: 14; wrapMode: Text.Wrap; color: Theme.dim; font.pixelSize: Theme.px(12); text: "You switch accounts yourself. Each one keeps its own sign-in, in a folder only you can read, and the accounts you use in a terminal stay as they are." }
+            delegate: Rectangle {
+                id: maker
+                required property int index
+                readonly property var e: win.engines[index] ?? ({ accounts: [] })
+                property bool adding: false
+                width: book.width; height: inner.height + 32; radius: 24; color: Theme.card
+                Column {
+                    id: inner
+                    x: 18; y: 16; width: parent.width - 36; spacing: 10
+                    Item {
+                        width: parent.width; height: 38
+                        Icon { id: sign; anchors.verticalCenter: parent.verticalCenter; text: maker.e.id === "gemini" ? "auto_awesome" : "terminal"; size: 20; color: Theme.accent }
+                        Label { anchors { left: sign.right; leftMargin: 12; verticalCenter: parent.verticalCenter } text: maker.e.name ?? ""; bold: true; font.pixelSize: Theme.px(15) }
+                        Btn { anchors { right: parent.right; verticalCenter: parent.verticalCenter } icon: !maker.e.have ? "open_in_new" : maker.adding ? "close" : "person_add"; word: !maker.e.have ? "Get it" : maker.adding ? "Cancel" : "Add account"; onClicked: { if (!maker.e.have) Qt.openUrlExternally(maker.e.site); else { maker.adding = !maker.adding; if (maker.adding) called.forceActiveFocus(); } } }
+                    }
+                    Row {
+                        visible: maker.adding; width: parent.width; spacing: 10
+                        Field { id: called; width: parent.width - more.width - 10; implicitHeight: 42; radius: 21; color: Theme.base; hint: "A name for it, such as Work"; onSent: more.clicked() }
+                        Btn { id: more; implicitHeight: 42; radius: 21; main: true; icon: maker.e.id === "gemini" ? "key" : "login"; word: maker.e.id === "gemini" ? "Add its key" : "Sign in"; onClicked: if (called.text.trim() && !win.busy) { win.tell({ add: [maker.e.id, called.text.trim()] }); called.text = ""; maker.adding = false; if (maker.e.id === "gemini") win.page = "chat"; } }
+                    }
+                    Repeater {
+                        model: maker.e.have ? maker.e.accounts.length : 0
+                        Rectangle {
+                            id: person
+                            required property int index
+                            readonly property var a: maker.e.accounts[index] ?? ({})
+                            readonly property bool on: !!a.on && maker.e.id === win.engine
+                            property bool sure: false
+                            width: inner.width; height: lines.height + 28; radius: 18; color: on ? Theme.selected : Theme.base
+                            Timer { running: person.sure; interval: 4000; onTriggered: person.sure = false }
+                            Column {
+                                id: lines
+                                x: 18; y: 14; width: parent.width - 36; spacing: 10
+                                Item {
+                                    width: parent.width; height: 36
+                                    Column {
+                                        anchors { left: parent.left; right: acts.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                                        Label { width: parent.width; elide: Text.ElideRight; text: person.a.name ?? ""; bold: true; color: person.on ? Theme.selectedText : Theme.text }
+                                        Label { width: parent.width; elide: Text.ElideRight; visible: text !== ""; color: person.on ? Theme.selectedText : Theme.dim; opacity: person.on ? 0.8 : 1; font.pixelSize: Theme.px(12); text: person.a.checking ? "Checking" : person.a.in === false ? "Not signed in" : [person.a.who, person.a.plan].filter(x => x).join("  ·  ") }
+                                    }
+                                    Row {
+                                        id: acts
+                                        anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 8
+                                        Btn { visible: maker.e.id !== "gemini" && person.a.in !== true && !person.a.checking; icon: "login"; word: "Sign in"; onClicked: win.tell({ login: [maker.e.id, person.a.id] }) }
+                                        Btn { visible: !person.on; main: true; icon: "check"; word: "Use"; onClicked: { win.take(maker.e, person.a); if (maker.e.id === "gemini") win.page = "chat"; } }
+                                        Label { visible: person.on; height: 36; verticalAlignment: Text.AlignVCenter; text: "In use"; color: Theme.selectedText; font.pixelSize: Theme.px(12) }
+                                        Btn { visible: !!person.a.id; icon: "delete"; word: person.sure ? "Remove for good" : ""; onClicked: if (person.sure) win.tell({ remove: [maker.e.id, person.a.id] }); else person.sure = true }
+                                    }
+                                }
+                                Repeater { model: person.a.limits ?? []; Meter { required property var modelData; width: lines.width; m: modelData; ink: person.on ? Theme.selectedText : Theme.text; faint: person.on ? Theme.selectedText : Theme.dim } }
+                            }
+                        }
+                    }
+                    Label { visible: !!maker.e.have && !maker.e.accounts.some(a => a.limits?.length) && text !== ""; width: parent.width; wrapMode: Text.Wrap; color: Theme.dim; font.pixelSize: Theme.px(12); text: maker.e.limits ?? "" }
+                }
+            }
+        }
+        }
+
+        // the conversations, and whose limit it is
+        MouseArea { anchors.fill: parent; visible: win.aside && !win.wide; onClicked: win.aside = false }
+        Rectangle {
+            id: side
+            width: 264; height: parent.height; x: win.wide || win.aside ? 0 : -width; color: Theme.card
+            visible: x > -width
+            Behavior on x { enabled: !win.wide; Anim { type: Anim.FastSpatial } }
+            MouseArea { anchors.fill: parent }
+            Rara { id: face; x: 18; y: 21; size: 40; mood: win.busy ? "work" : win.connect ? "idle" : "happy" }
+            Label { anchors { left: face.right; leftMargin: 12; verticalCenter: face.verticalCenter } text: "Assistant"; bold: true; font.pixelSize: Theme.px(18) }
+            Btn { id: anew; x: 14; y: 78; width: parent.width - 28; implicitHeight: 44; radius: 22; main: true; icon: "edit_square"; word: "New conversation"; onClicked: if (!win.busy) { win.page = "chat"; win.aside = false; win.states = {}; win.tell({ new: true }); input.forceActiveFocus(); } }
+            ListView {
+                id: past
+                anchors { top: anew.bottom; topMargin: 10; bottom: purse.top; bottomMargin: 10; left: parent.left; right: parent.right; leftMargin: 14; rightMargin: 14 }
+                clip: true; spacing: 2; boundsBehavior: Flickable.StopAtBounds
+                model: win.chats.length
+                Label { visible: past.count === 0; width: parent.width; topPadding: 14; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; text: "Your conversations will be here"; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                delegate: Column {
+                    id: old
+                    required property int index
+                    readonly property var c: win.chats[index] ?? ({ title: "", time: 0 })
+                    readonly property string day: win.ago(c.time)
+                    readonly property bool on: c.id === win.chat && win.page === "chat"
+                    property bool sure: false
+                    width: past.width
+                    Label { visible: old.index === 0 || win.ago(win.chats[old.index - 1]?.time ?? 0) !== old.day; x: 12; height: 32; verticalAlignment: Text.AlignVCenter; text: old.day; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                    Rectangle {
+                        width: parent.width; height: 40; radius: 20; color: old.on ? Theme.selected : "transparent"
+                        StateLayer { id: over; onClicked: if (!win.busy) { win.page = "chat"; win.aside = false; if (old.c.id !== win.chat) { win.states = {}; list.stick = true; win.tell({ chat: old.c.id }); } } }
+                        Label { x: 14; width: parent.width - 28 - (bin.visible ? 28 : 0); anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: old.sure ? "Delete it for good?" : old.c.title; color: old.sure ? Theme.critical : old.on ? Theme.selectedText : Theme.text; font.pixelSize: Theme.px(13) }
+                        Timer { running: old.sure; interval: 3500; onTriggered: old.sure = false }
+                        IconButton { id: bin; anchors { right: parent.right; rightMargin: 5; verticalCenter: parent.verticalCenter } visible: old.sure || over.containsMouse || hoverBin.hovered; implicitWidth: 30; implicitHeight: 30; color: "transparent"; icon: old.sure ? "check" : "delete"; tone: old.sure ? Theme.critical : old.on ? Theme.selectedText : Theme.dim; onClicked: if (old.sure) win.tell({ forget: old.c.id }); else old.sure = true
+                            HoverHandler { id: hoverBin } }
+                    }
+                }
+            }
+            Rectangle {
+                id: purse
+                anchors { bottom: parent.bottom; bottomMargin: 14; left: parent.left; right: parent.right; leftMargin: 14; rightMargin: 14 }
+                height: sum.height + 28; radius: 20; color: win.page === "accounts" ? Theme.selected : Theme.base
+                readonly property color ink: win.page === "accounts" ? Theme.selectedText : Theme.text
+                Column {
+                    id: sum
+                    x: 14; y: 14; width: parent.width - 28; spacing: 10
+                    Item {
+                        width: parent.width; height: 36
+                        Icon { id: mark; anchors.verticalCenter: parent.verticalCenter; text: "account_circle"; size: 24; color: win.page === "accounts" ? Theme.selectedText : Theme.accent }
+                        Column {
+                            anchors { left: mark.right; leftMargin: 10; right: parent.right; verticalCenter: parent.verticalCenter }
+                            Label { width: parent.width; elide: Text.ElideRight; text: win.engineName; bold: true; color: purse.ink; font.pixelSize: Theme.px(13) }
+                            Label { width: parent.width; elide: Text.ElideRight; text: [win.account.name, win.account.in === false ? "not signed in" : win.account.plan].filter(x => x).join("  ·  "); color: win.page === "accounts" ? Theme.selectedText : Theme.dim; font.pixelSize: Theme.px(12) }
+                        }
+                    }
+                    Repeater { model: (win.account.limits ?? []).slice(0, 2); Meter { required property var modelData; width: sum.width; m: modelData; brief: true; ink: purse.ink; faint: purse.ink } }
+                }
+                StateLayer { onClicked: { win.page = win.page === "accounts" ? "chat" : "accounts"; win.aside = false; } }
             }
         }
         Navigator { id: nav }
