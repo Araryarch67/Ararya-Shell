@@ -4,10 +4,28 @@
 
 ### New
 - **All workspaces** (`Super+Tab`) has a new look: the ones with windows are large, the empty ones wait in a row below, and the wallpaper is blurred behind them. Type to find a window and press Enter to go there. Point at a window to see its whole title and to close it, or close it with the middle button. The time and the music are at the top.
+- **Ararya Dev is a local web server** for Laravel, PHP and other projects. One button sets it up.
+  - Every folder in `~/Sites` gets its own address, such as `blog.localhost`. Add single folders, or a name for a server that runs already. Start and stop everything, one site, or a group of sites and services.
+  - New sites: Laravel with React, Vue, Livewire or Svelte, WordPress, Symfony, Drupal, Next.js and more, or a project from Git. The database, `.env`, tables and packages are done for you.
+  - PHP versions, for all sites or for one, with limits, Xdebug and an extra `php.ini`. Caddy, Apache or Nginx per site. Apps in Node, Python, Go, Rust, Ruby, Java and .NET run too, with other versions through mise.
+  - HTTPS with a certificate that can only vouch for `.localhost`.
+  - MariaDB, PostgreSQL, Valkey, Memcached, Meilisearch, RabbitMQ and programs of your own. Look into tables, make backups by hand or every day, and dropping a database keeps a copy. phpMyAdmin if you like.
+  - Mail your sites send is caught and shown. Vite, queue, schedule, Reverb and dumps have a switch, and so does a public link through Cloudflare.
+  - A second copy of a site on another Git branch, with its own database. Cron jobs. All of it also from the terminal: `ararya dev help`. Coding agents can read it through `ararya mcp`.
+  - A guide in three steps the first time, the real logo of every language and framework, and only web projects become sites.
+- **AI in Ararya Dev**: ask at the top of the window, or press Explain it at a log or an error. Ararya Assistant looks at your sites and shows a button for what it would do.
+- **Every Ararya app over MCP**, for the assistant and for agents such as Claude Code (`ararya mcp`): games, machines, disks, phone, fonts, backups, updates, sites. Reading is free. Anything it wants to do needs your yes, with a button or a notification, and nothing on its list deletes your files.
+- **Ararya Updates looks at the AUR, Flatpak, firmware and programs you build from Git.** Update all does them in the right order, or pick one. For a program from Git you see the new commits, and it is pulled and built with the command you wrote down.
+- **Android in Ararya Emulator**: Google's own emulator with the Play Store, as Android 16, 14 or 11. adb works as soon as it runs, and apps made for ARM phones run too. Install an APK with a button, choose phone or tablet, and keep states to go back to.
+- **The setup leaves a healthy computer**: it turns on Bluetooth, the clock from the internet, power modes, compressed memory and weekly SSD care, installs processor fixes and missing fonts, and ends with the check-up. Asks first, or `--ready` for a yes.
+- `ararya doctor fix` repairs what the check-up finds, and asks before each one.
 
 ### Fixed
 - Steam games are shown there with their own name and icon.
 - Games are never blurred or dimmed, whatever you choose for other windows.
+- Ararya Updates said it covered the AUR and firmware, but only looked at Arch.
+- Repairing Bluetooth or the power modes in Check-up said it worked when their package was missing.
+- Check-up called services broken that were only over, or that the shell replaces.
 
 ## 1.5.1
 

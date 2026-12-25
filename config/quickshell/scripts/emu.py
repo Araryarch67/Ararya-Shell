@@ -3,8 +3,9 @@
   emu.py pause NAME | resume NAME | reset NAME | insert NAME ISO | eject NAME
   emu.py rename NAME NEW | copy NAME NEW | grow NAME GB
   emu.py save NAME | back NAME ID | forget NAME ID     a state to go back to; takes room only for what changes (btrfs, xfs)
+  emu.py apk NAME FILE                                 puts an app on an Android machine that runs
   emu.py share NAME                                    shows the machine in virt-manager too
-Every machine is a folder in ~/VMs: machine.json, disk.img, vars.fd (firmware settings), tpm/, saves/.
+Android machines are in android.py. Every other machine is a folder in ~/VMs: machine.json, disk.img, vars.fd (firmware settings), tpm/, saves/.
 """
 import contextlib, json, os, re, resource, shutil, signal, socket, subprocess, sys, time, tempfile
 from pathlib import Path
@@ -127,9 +128,9 @@ def state(a, b):
     (b / "disk.img.new").replace(b / "disk.img"); (b / "vars.fd.new").replace(b / "vars.fd")
     shutil.rmtree(b / "tpm", ignore_errors=True)
     if (b / "tpm.new").is_dir(): (b / "tpm.new").replace(b / "tpm")
-def saves(name): return sorted((int(d.name) for d in (ROOT / name / "saves").glob("*") if d.name.isdigit() and (d / "disk.img").exists()), reverse=True)
-def saved(name, i):
-    if not i.isdigit() or int(i) not in saves(name): raise Stop("That copy is not there any more")
+def saves(name, of="disk.img"): return sorted((int(d.name) for d in (ROOT / name / "saves").glob("*") if d.name.isdigit() and (d / of).exists()), reverse=True)
+def saved(name, i, of="disk.img"):
+    if not i.isdigit() or int(i) not in saves(name, of): raise Stop("That copy is not there any more")
     return ROOT / name / "saves" / i
 
 
@@ -199,12 +200,21 @@ def isos():
     return sorted(seen.values(), key=lambda i: -i["time"])
 
 
+def droid():
+    """android.py, which uses this file too"""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path: sys.path.insert(0, here)
+    import android; android.E = sys.modules[__name__]; return android
+
+
 def listing():
     out = []; shared = virsh("list", "--all", "--name").splitlines()
     for f in sorted(ROOT.glob("*/machine.json")):
         name = f.parent.name
         with contextlib.suppress(Stop, OSError, ValueError):
-            m = read(name); disk = f.parent / "disk.img"
+            m = read(name)
+            if m["kind"] == "android": out.append(droid().row(name, m)); continue
+            disk = f.parent / "disk.img"
             on = bool(alive(name)); paused = False
             if on:
                 with contextlib.suppress(OSError, ValueError, KeyError): paused = ask(name, {"execute": "query-status"})["status"] == "paused"
@@ -325,7 +335,11 @@ def more_gpu(name): return read(name)["gpu"]
 def main():
     what, name, more = (sys.argv[1:] + ["", "", ""])[:3]
     if what == "list": return print(json.dumps(listing()))
-    if what == "create": create(name, json.loads(more))
+    if what == "create" and json.loads(more).get("kind") == "android" or what != "create" and read(name)["kind"] == "android":
+        a = droid()
+        try: a.create(name, json.loads(more)) if what == "create" else a.handle(what, name, more)
+        except a.Stop as e: raise Stop(str(e))
+    elif what == "create": create(name, json.loads(more))
     elif what == "set":
         old = off(name); write(name, clean(old | json.loads(more)) | {"disk": old["disk"]})
         if name in virsh("list", "--all", "--name").splitlines(): unshare(name) if more_gpu(name) else share(name)

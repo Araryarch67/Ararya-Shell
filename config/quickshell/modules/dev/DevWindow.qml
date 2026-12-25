@@ -8,7 +8,7 @@ import qs.modules.apps
 import qs.modules.disks
 import qs.modules.settings
 
-// Ararya Dev: servers that are running, and recent projects
+// Ararya Dev: sites with PHP and databases, other servers that are running, and recent projects
 AppWindow {
     id: win
     title: "Ararya Dev"
@@ -18,10 +18,25 @@ AppWindow {
     property bool all: false
     property bool ready: false
     readonly property var mine: servers.filter(s => s.project !== "")
-    pages: [{ name: "Servers", icon: "dns", badge: mine.length, body: ports }, { name: "Projects", icon: "folder_code", body: work }, { name: "Clean up", icon: "cleaning_services", body: clean }]
-    mood: page === 2 ? (sweep.running ? "work" : freed > 0 ? "happy" : "idle") : mine.length ? "work" : "idle"
-    says: page === 2 ? (sweep.running ? "Sweeping. Mind the dust!" : look.running && !junk.length ? "Looking behind the machines" : freed > 0 ? `Swept away ${human(freed)}. Look at all that room!` : junk.length ? `There is ${human(junk.reduce((n, j) => n + j.size, 0))} of packages and builds back here. All of it can be made again.` : "Not a speck of dust.")
-        : page === 1 ? "Pick a project and I turn on the light at the workbench." : mine.length ? `${mine.length === 1 ? "One server is" : mine.length + " servers are"} humming on the workbench.` : "The workbench is clear. Start a dev server and it shows up here."
+    property bool fresh: false          // the form for a new site is in front
+    heading: [
+        Field { id: wish; width: 330; implicitHeight: 38; radius: 19; color: Theme.card; hint: "Ask the AI, or tell it what to do"; onSent: if (text.trim()) { Shell.help("In Ararya Dev: " + text.trim()); text = ""; } },
+        IconButton { implicitWidth: 38; implicitHeight: 38; color: Theme.card; icon: "auto_awesome"; onClicked: { if (wish.text.trim()) wish.sent(); else Shell.help("Look at my sites in Ararya Dev: what runs, what is broken according to the logs, and what I could do next."); } }
+    ]
+    pages: [{ name: "Sites", title: fresh ? "New site" : "Sites", icon: "language", badge: Web.data.on ? Web.data.sites.filter(s => !s.off && (!s.app || s.running.includes("app"))).length : 0, body: sites }, { name: "Services", icon: "database", badge: Web.data.services.filter(s => s.on).length, body: services }, { name: "Mail", icon: "mail", badge: Web.data.mails, body: mail }, { name: "Settings", icon: "tune", body: php },
+        { name: "Open ports", part: "Everything else", icon: "dns", badge: mine.length, body: ports }, { name: "Projects", icon: "folder_code", body: work }, { name: "Clean up", icon: "cleaning_services", body: clean }]
+    wide: 1080; tall: 720
+    Component { id: sites; Sites { making: win.fresh; onForm: on => win.fresh = on; onTables: win.page = 1 } }
+    Component { id: services; Services {} }
+    Component { id: mail; Mail {} }
+    Component { id: php; Php {} }
+    Component.onCompleted: Web.refresh()
+    Timer { running: win.page < 4; interval: 4000; repeat: true; onTriggered: if (!Web.busy) Web.refresh() }
+    mood: page < 4 ? (Web.error ? "worry" : Web.busy || Web.making ? "work" : Web.data.on ? "happy" : "idle") : page === 6 ? (sweep.running ? "work" : freed > 0 ? "happy" : "idle") : mine.length ? "work" : "idle"
+    says: page < 4 ? (Web.hint ? Web.hint : Web.error ? "That did not work. The reason is up there." : Web.making ? "Building! Mind the bricks." : Web.ready && Web.data.need.length ? "I need a few tools first. Start with step 1."
+            : [fresh ? "A new machine? Pick a front and give it a name." : "Every folder is a machine, and every machine has its own door.", "The engine room. Only start what you need.", "Letters that never leave the arcade.", "Knobs and dials. The defaults are good."][page])
+        : page === 6 ? (sweep.running ? "Sweeping. Mind the dust!" : look.running && !junk.length ? "Looking behind the machines" : freed > 0 ? `Swept away ${human(freed)}. Look at all that room!` : junk.length ? `There is ${human(junk.reduce((n, j) => n + j.size, 0))} of packages and builds back here. All of it can be made again.` : "Not a speck of dust.")
+        : page === 5 ? "Pick a project and I turn on the light at the workbench." : mine.length ? `${mine.length === 1 ? "One server is" : mine.length + " servers are"} humming on the workbench.` : "The workbench is clear. Start a dev server and it shows up here."
     function ago(t) { const s = Date.now() / 1000 - t; return s < 3600 ? Math.max(1, Math.floor(s / 60)) + " min ago" : s < 86400 ? Math.floor(s / 3600) + " h ago" : Math.floor(s / 86400) + " d ago"; }
     // folders that can be made again (scripts/clean.py)
     property var junk: []
@@ -31,7 +46,8 @@ AppWindow {
     readonly property var chosen: junk.filter(j => picked[j.path] && !j.used)
     function human(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.round(b / 1e6) + " MB"; }
     function pick(list, on) { const p = Object.assign({}, picked); for (const j of list) if (!j.used) p[j.path] = on; picked = p; }
-    onPageChanged: if (page === 2 && !sweep.running) { freed = 0; trouble = ""; look.running = true; }
+    onPageChanged: { Web.error = ""; Web.said = ""; sweepLook(); }
+    function sweepLook() { if (page === 6 && !sweep.running) { freed = 0; trouble = ""; look.running = true; } }
     Process {
         id: look
         command: ["python3", "-I", Quickshell.shellPath("scripts/clean.py"), "list"]
@@ -117,7 +133,7 @@ AppWindow {
                     required property int index
                     width: shelf.width; height: 74; radius: 22; color: Theme.card
                     Enter { of: job; order: job.index; dy: 30 }
-                    Rectangle { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 42; height: 42; radius: 14; color: Theme.selected; Icon { anchors.centerIn: parent; text: "folder_code"; size: 20; color: Theme.selectedText } }
+                    Rectangle { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 42; height: 42; radius: 14; color: Theme.surface; Brand { anchors.centerIn: parent; of: job.modelData.kind; other: "folder"; size: 22 } }
                     Column {
                         anchors { left: parent.left; leftMargin: 74; right: does.left; rightMargin: 12; verticalCenter: parent.verticalCenter } spacing: 2
                         Label { width: parent.width; elide: Text.ElideRight; text: job.modelData.name; bold: true; font.pixelSize: Theme.px(14) }
@@ -128,6 +144,7 @@ AppWindow {
                         anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } spacing: 6
                         IconButton { implicitWidth: 38; implicitHeight: 38; color: Theme.surface; icon: "terminal"; onClicked: win.term(job.modelData.dir, [Quickshell.env("SHELL") || "sh"]) }
                         IconButton { implicitWidth: 38; implicitHeight: 38; color: Theme.surface; icon: "folder_open"; onClicked: Quickshell.execDetached(["xdg-open", job.modelData.dir]) }
+                        Btn { visible: job.modelData.web && !Web.data.sites.some(s => s.dir === job.modelData.dir); implicitHeight: 38; radius: 19; icon: "language"; word: "Add to Sites"; onClicked: { Web.run(["link", job.modelData.name, job.modelData.dir]); win.page = 0; } }
                         Btn { implicitHeight: 38; radius: 19; main: true; icon: "edit"; word: "Edit"; onClicked: { win.term(job.modelData.dir, ["sh", "-c", 'command -v nvim >/dev/null && exec nvim . || exec "${EDITOR:-vim}" .']); win.quit(); } }
                     }
                 }

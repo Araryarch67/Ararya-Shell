@@ -19,10 +19,12 @@ AppWindow {
         { name: "Updates", icon: "deployed_code_update", badge: Updates.count, body: updates },
         { name: "Restore", icon: "history", body: restore, title: "Ararya Restore" },
         { name: "News", icon: "newspaper", badge: Updates.fresh.length, body: news, title: "Arch news" },
-        { name: "This shell", icon: "auto_awesome", badge: Updates.next ? 1 : 0, body: own, title: "Ararya Shell" }
+        { name: "This shell", icon: "auto_awesome", badge: Updates.next ? 1 : 0, body: own, title: "Ararya Shell" },
+        { name: "Sources", icon: "hub", body: from, title: "Where updates come from" }
     ]
     mood: Updates.busy || Restore.busy ? "work" : Restore.error || Updates.data.error ? "worry" : page === 1 && Restore.data.pending ? "happy" : page === 0 && Updates.data.checked && !Updates.count ? "sleep" : "idle"
-    says: page === 1 ? (Restore.data.why ? "I can not save this one. It needs a different kind of disk." : Restore.data.pending ? "Continue? Press restart and we are back at that save point." : Restore.busy ? "Hold on, saving the game" : Restore.data.on ? "I save the game before every update. If one goes wrong, we continue from there." : "Want me to save the game before every update?")
+    says: page === 4 ? "Arch, the AUR, Flatpak and what you build yourself. I look at all of them."
+        : page === 1 ? (Restore.data.why ? "I can not save this one. It needs a different kind of disk." : Restore.data.pending ? "Continue? Press restart and we are back at that save point." : Restore.busy ? "Hold on, saving the game" : Restore.data.on ? "I save the game before every update. If one goes wrong, we continue from there." : "Want me to save the game before every update?")
         : page === 3 ? (Updates.next ? "A new version of the arcade! I will keep your settings, and what you changed yourself." : "This is the newest arcade there is.")
         : page === 2 ? (Updates.fresh.length ? "Something on the notice board is new since your last update." : "Nothing new on the notice board.")
         : Updates.busy ? "Checking the machines" : Updates.data.restart ? "New parts are in. A restart switches them on." : Updates.count ? `${Updates.count} ${Updates.count === 1 ? "machine wants" : "machines want"} new parts.` : "Every machine is up to date. Quiet night."
@@ -44,6 +46,11 @@ AppWindow {
     Component {
         id: updates
         Item {
+            id: up
+            property string of: ""
+            readonly property string at: Updates.here.some(k => k.id === of) ? of : ""
+            readonly property var seen: Updates.data.updates.filter(u => !at || u.from === at)
+            readonly property var able: Updates.here.filter(k => (at ? k.id === at : k.id !== "firmware") && (k.id !== "aur" || Updates.data.helper))
             Column {
                 id: top
                 width: parent.width; spacing: 10
@@ -58,40 +65,45 @@ AppWindow {
                         anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } spacing: 8
                         IconButton { id: again; anchors.verticalCenter: parent.verticalCenter; implicitWidth: 42; implicitHeight: 42; color: Theme.surface; icon: "refresh"; size: 20; enabled: !Updates.busy; onClicked: Updates.check()
                             RotationAnimation on rotation { running: Updates.busy; from: 0; to: 360; duration: 900; loops: Animation.Infinite; onRunningChanged: if (!running) Qt.callLater(() => again.rotation = 0) } }
-                        Btn { visible: Updates.count > 0; implicitHeight: 42; radius: 21; main: true; icon: "download"; word: "Update"; onClicked: Updates.install() }
+                        Btn { visible: Updates.count > 0; implicitHeight: 42; radius: 21; main: true; icon: "download"; word: up.at ? "Update these" : Updates.here.length > 1 ? "Update all" : "Update"; enabled: up.able.length > 0; opacity: enabled ? 1 : 0.45; onClicked: Updates.install(up.able.map(k => k.id)) }
                     }
                 }
                 Banner { visible: Updates.next !== ""; icon: "auto_awesome"; words: `Ararya Shell ${Updates.next} is out`; Btn { word: "Look"; onClicked: win.page = 3 } }
                 Banner { visible: Updates.data.restart; icon: "restart_alt"; words: "A new kernel is installed. Restart when it suits you" }
                 Banner { visible: Updates.count > 0 && Updates.fresh.length > 0; tone: Theme.critical; icon: "priority_high"; words: "Read the news first: " + (Updates.fresh[0]?.title ?? ""); Btn { word: "Read"; onClicked: win.page = 2 } }
                 Banner { visible: Updates.count > 0 && !Restore.data.on && !Restore.data.why; icon: "history"; words: "Turn on snapshots, so you can go back if an update breaks something"; Btn { word: "Turn on"; onClicked: { win.page = 1; Restore.run("on"); } } }
+                Banner { visible: Updates.here.some(k => k.id === "aur") && !Updates.data.helper; icon: "info"; words: "Packages from the AUR need yay or paru. Without one they are only shown here" }
+                Banner { visible: Object.keys(Updates.data.trouble).length > 0; tone: Theme.critical; icon: "cloud_off"; words: Object.values(Updates.data.trouble).join(". ") }
+                Banner { visible: up.at === "firmware"; icon: "restart_alt"; words: "Firmware is the software inside your hardware. It is put in while the computer restarts, so keep the charger connected" }
+                Chips { visible: Updates.here.length > 1; width: parent.width; value: up.at; onPicked: v => up.of = v; options: [{ name: "Everything  " + Updates.count, value: "" }, ...Updates.here.map(k => ({ name: k.name + "  " + Updates.data.updates.filter(u => u.from === k.id).length, value: k.id }))] }
             }
             ListView {
                 id: list
                 anchors { top: top.bottom; topMargin: 14; bottom: parent.bottom; left: parent.left; right: parent.right }
                 clip: true; spacing: 2; boundsBehavior: Flickable.StopAtBounds
-                model: Updates.data.updates
+                model: up.seen
                 delegate: Item {
                     id: row
                     required property var modelData
                     required property int index
                     width: list.width; height: 46
                     Enter { of: row; order: row.index; dy: 24; zoom: 0.98 }
-                    Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; size: 18; color: Theme.variant; text: /^linux(-|$)/.test(row.modelData.name) ? "memory" : /hypr|quickshell|qt6/.test(row.modelData.name) ? "desktop_windows" : "deployed_code" }
+                    Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; size: 18; color: Theme.variant; text: ({ aur: "group", flatpak: "package_2", git: "account_tree", firmware: "developer_board" })[row.modelData.from] ?? (/^linux(-|$)/.test(row.modelData.name) ? "memory" : /hypr|quickshell|qt6/.test(row.modelData.name) ? "desktop_windows" : "deployed_code") }
                     Label { id: n; x: 52; width: 270; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.name; font.pixelSize: Theme.px(14) }
                     Row {
-                        x: 330; width: parent.width - 420; anchors.verticalCenter: parent.verticalCenter; spacing: 7
+                        x: 330; width: parent.width - 470; anchors.verticalCenter: parent.verticalCenter; spacing: 7
                         Label { text: row.modelData.old; color: Theme.dim; font.pixelSize: Theme.px(12) }
                         Icon { anchors.verticalCenter: parent.verticalCenter; text: "arrow_forward"; size: 13; color: Theme.dim }
-                        Label { text: row.modelData.new; color: Theme.accent; font.pixelSize: Theme.px(12) }
+                        Label { width: Math.min(implicitWidth, 260); elide: Text.ElideRight; text: row.modelData.note && row.modelData.from === "git" ? row.modelData.note : row.modelData.new; color: Theme.accent; font.pixelSize: Theme.px(12) }
                     }
-                    Label { anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } text: row.modelData.size ? Updates.size(row.modelData.size) : ""; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                    Label { anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } text: [row.modelData.from === "arch" ? "" : Updates.kinds.find(k => k.id === row.modelData.from)?.name, row.modelData.size ? Updates.size(row.modelData.size) : ""].filter(x => x).join("  \u00b7  "); color: Theme.dim; font.pixelSize: Theme.px(12) }
                 }
             }
             Rara { anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: 60 } visible: Updates.count === 0 && !Updates.data.error; size: 110; mood: Updates.busy ? "work" : "sleep" }
         }
     }
 
+    Component { id: from; Sources {} }
     Component {
         id: restore
         Item {

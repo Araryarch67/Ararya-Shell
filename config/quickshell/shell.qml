@@ -159,6 +159,7 @@ ShellRoot {
         function shell(): void { Shell.updatesPage = 3; Shell.updates = true; }
         function restore(): void { Shell.updatesPage = 1; Shell.updates = true; }
         function count(): int { return Updates.count; }
+        function again(): void { Updates.check(); }
     }
     IpcHandler {
         target: "monitor"
@@ -176,6 +177,7 @@ ShellRoot {
     IpcHandler {
         target: "hub"
         function toggle(): void { Shell.hub = !Shell.hub; }
+        function open(name: string): void { const p = name === "monitor" ? "monitoring" : name; if (["settings", "updates", "monitoring", "disks", "fonts", "game", "emulator", "assist", "dev", "backup", "phone", "arcade", "hub"].includes(p)) Shell[p] = true; }
     }
     IpcHandler {
         target: "fonts"

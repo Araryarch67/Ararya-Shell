@@ -4,6 +4,7 @@
 #   ./install.sh --text          the same without a window: packages, files, first colors
 #   ./install.sh --emulator      as text, with QEMU for Ararya Emulator
 #   ./install.sh --no-packages   only files and colors
+#   ./install.sh --ready         as text, and turns on what the check-up would miss (Bluetooth, clock, memory, ...) without asking
 # Files it replaces are moved to ~/.local/share/ararya/backup-<time> first. It remembers what it installed: the next time,
 # a config file that you changed stays yours, and a new version of it is put next to it as <name>.new.
 set -euo pipefail
@@ -26,12 +27,12 @@ videos=(firefox vlc)      # the browser on Super+B, and the player
 machines=(qemu-system-x86 qemu-ui-gtk qemu-ui-opengl qemu-audio-pipewire qemu-hw-display-virtio-vga qemu-hw-display-virtio-vga-gl qemu-hw-display-virtio-gpu qemu-hw-display-virtio-gpu-gl qemu-hw-usb-host edk2-ovmf swtpm)
 
 [ "$EUID" -ne 0 ] || { echo "Run this as your normal user, not as root."; exit 1; }
-window="" getpkg=1 emulator="" apps=1 fox=1 vim=auto pickcolor="" walls=() room=""
+window="" getpkg=1 ready="" emulator="" apps=1 fox=1 vim=auto pickcolor="" walls=() room=""
 if [ $# -eq 0 ] && [ -t 0 ] && [ -t 1 ] && [ -z "${ARARYA_UPDATE:-}" ]; then window=auto; fi
 for arg in "$@"; do
     case $arg in
-        --window) window=yes;; --text) window="";; --no-packages) getpkg="";; --emulator) emulator=1;;
-        *) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2;;
+        --window) window=yes;; --text) window="";; --no-packages) getpkg="";; --emulator) emulator=1;; --ready) ready=yes;;
+        *) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 2;;
     esac
 done
 [ -z "$getpkg" ] || command -v pacman >/dev/null || { echo "This installer needs Arch Linux or a distribution based on it."; exit 1; }
@@ -39,6 +40,10 @@ if [ "$window" = auto ] && [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
     read -rp "Open the installer in a window? It needs the small program cage for that. [Y/n] " answer
     case $answer in [nN]*) window="";; esac
 fi
+
+# TLP and power-profiles-daemon can not be there together; yours stays
+if command -v pacman >/dev/null && pacman -Qq tlp >/dev/null 2>&1; then for i in "${!packages[@]}"; do [ "${packages[i]}" != power-profiles-daemon ] || unset "packages[i]"; done; fi
+care() { python3 -I "$here/config/quickshell/scripts/checkup.py" "$@"; }
 
 # pacman, after the window or the person at the terminal agreed
 get() {
@@ -65,16 +70,18 @@ if [ -n "$window" ]; then
     python3 -I "$room/shell/scripts/palette.py" one everblush "$room/colors.template" "$room/shell/colors.json"
     printf '{ "palette": "everblush" }\n' > "$room/shell/settings.json"; : > "$room/progress"
     own=""; if [ -e "$conf/nvim/init.lua" ] && ! grep -qF " $conf/nvim/init.lua" "${XDG_STATE_HOME:-$HOME/.local/state}/ararya/installed" 2>/dev/null; then own=own; fi
-    count=0 down=0 extra=0
+    count=0 down=0 extra=0 soon=null
     if [ -n "$getpkg" ]; then
         say "Looking up what is needed"
+        mapfile -t lacks < <(care needs); packages+=("${lacks[@]}")
+        soon=$(care care | python3 -Ic 'import json,sys; print(json.dumps(sys.stdin.read().split("\n")[:-1]))')
         count=$(pacman -T "${packages[@]}" "${videos[@]}" | wc -l || true); down=$(size "${packages[@]}" "${videos[@]}"); extra=$(size "${machines[@]}")
     fi
     [ -e "$conf/quickshell/modules/drawers/Drawers.qml" ] && again=true || again=false
     [ -d "$conf/hypr" ] && hypr=true || hypr=false
-    printf '{"missing":%s,"down":%s,"emulator":%s,"nvim":"%s","again":%s,"hypr":%s,"free":%s}\n' "$count" "$down" "$extra" "$own" "$again" "$hypr" "$(df -B1 --output=avail "$HOME" | tail -1)" > "$room/info.json"
-    if [ $((count + extra)) -gt 0 ]; then
-        say "pacman needs your password once, here. The window opens after that."
+    printf '{"missing":%s,"down":%s,"emulator":%s,"nvim":"%s","again":%s,"hypr":%s,"free":%s,"care":%s}\n' "$count" "$down" "$extra" "$own" "$again" "$hypr" "$(df -B1 --output=avail "$HOME" | tail -1)" "$soon" > "$room/info.json"
+    if [ $((count + extra)) -gt 0 ] || [[ $soon == *'"'* ]]; then
+        say "The installer needs your password once, here. The window opens after that."
         sudo -v
         while sudo -n true 2>/dev/null && kill -0 $$ 2>/dev/null; do sleep 50; done & awake=$!
     fi
@@ -99,9 +106,9 @@ if [ -n "$window" ]; then
         sleep 0.3
     done
     trap ended EXIT; trap 'exit 130' INT TERM
-    read -r vim apps fox emulator pickcolor < <(python3 -Ic 'import json,sys
+    read -r vim apps fox emulator ready pickcolor < <(python3 -Ic 'import json,sys
 a=json.load(open(sys.argv[1])); b=lambda k,y,n: y if a.get(k) else n
-print(b("nvim","yes","no"), b("apps",1,0), b("firefox",1,0), b("emulator",1,0), a.get("theme") or "everblush")' "$room/answers")
+print(b("nvim","yes","no"), b("apps",1,0), b("firefox",1,0), b("emulator",1,0), b("ready","yes","no"), a.get("theme") or "everblush")' "$room/answers")
     mapfile -t walls < <(python3 -Ic 'import json,sys; [print(w["path"]) for w in json.load(open(sys.argv[1])).get("walls", [])]' "$room/answers")
     say "Installing. The window shows how far it is."
     exec >> "$room/progress" 2>&1
@@ -113,6 +120,25 @@ if [ -n "$getpkg" ]; then
     [ -z "$apps" ] || packages+=("${videos[@]}")
     [ -z "$emulator" ] || packages+=("${machines[@]}")
     get "${packages[@]}"
+fi
+# a computer that was only just set up: the clock, Bluetooth and so on are installed, but nobody turned them on
+if { [ -n "$getpkg${ARARYA_SETUP:-}" ] || [ "$ready" = yes ]; } && [ "$ready" != no ] && [ -z "${ARARYA_UPDATE:-}" ]; then
+    # with the window these were in the list already
+    if [ -z "$room" ]; then
+        mapfile -t lacks < <(care needs)
+        if [ ${#lacks[@]} -eq 0 ]; then :
+        elif [ "$ready" = yes ]; then say "Installing ${lacks[*]}"; sudo pacman -S --needed --noconfirm "${lacks[@]}" || echo "   That did not work. Later: ararya doctor fix"
+        elif [ -t 0 ]; then say "This computer also lacks ${lacks[*]}"; get "${lacks[@]}" || echo "   Later: ararya doctor fix"
+        else say "This computer also lacks ${lacks[*]}. Later: ararya doctor fix"; fi
+    fi
+    mapfile -t todo < <(care care)
+    if [ ${#todo[@]} -gt 0 ]; then
+        if [ -z "$ready" ]; then
+            say "Not turned on yet:"; printf '   %s\n' "${todo[@]}"
+            if [ -t 0 ]; then read -rp "Turn them on? [Y/n] " answer; case $answer in [nN]*) ready=no;; *) ready=yes;; esac; else echo "   Later: ararya doctor fix"; fi
+        fi
+        if [ "$ready" = yes ]; then step 71 Plugging everything in; say "Turning on what is missing"; ARARYA_ROOT="sudo${room:+ -n}" care ready || true; fi
+    fi
 fi
 
 # what we installed last time: checksum and file
@@ -244,4 +270,7 @@ if [ ${#kept[@]} -gt 0 ]; then
     printf '   %s\n' "${kept[@]}"
 fi
 [ -z "${ARARYA_UPDATE:-}" ] || exit 0
+step 99 Looking whether everything works
+say "Check-up"
+care report ${room:+--marks} || true
 say "Done. Log out and choose Hyprland. Rara is waiting to show you around."

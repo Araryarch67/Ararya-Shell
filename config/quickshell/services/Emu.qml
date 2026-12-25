@@ -31,6 +31,31 @@ Singleton {
         work.command = ["pkexec", "python3", "-I", Quickshell.shellPath("scripts/vfio.py"), ...(on ? ["on", data.card.at] : ["off"])];
         work.running = true;
     }
+    // Android: what Google offers, and the download (scripts/android.py)
+    property var droid: ({ sdk: "", versions: [], error: "" })
+    property var load: ({ word: "", got: 0, total: 0 })
+    readonly property bool loading: getter.running
+    property var wanted: null           // the machine to make afterwards
+    function versions() { offers.running = true; }
+    function fetch(name, plan) {
+        if (loading) return;
+        error = ""; wanted = { name: name, plan: plan }; load = { word: "Asking Google", got: 0, total: 0 };
+        getter.command = ["setpriv", "--pdeathsig", "TERM", "python3", "-I", Quickshell.shellPath("scripts/android.py"), "get", plan.api, "accept"];
+        getter.running = true;
+    }
+    function unfetch() { wanted = null; getter.running = false; }
+    Process { id: offers; command: ["python3", "-I", Quickshell.shellPath("scripts/android.py"), "list"]; stdout: StdioCollector { onStreamFinished: { try { root.droid = JSON.parse(text); } catch (e) {} } } }
+    Process {
+        id: getter
+        property bool good: false
+        onRunningChanged: if (running) good = false
+        stdout: SplitParser { onRead: line => { try { const m = JSON.parse(line); if (m.error) root.error = m.error; else if (m.done) getter.good = true; else root.load = m; } catch (e) {} } }
+        onExited: {
+            const w = root.wanted; root.wanted = null; root.versions();
+            if (getter.good && w) Qt.callLater(() => root.run("create", w.name, w.plan));
+            else if (w && !root.error) root.error = "The download stopped unexpectedly";
+        }
+    }
     Component.onCompleted: { refresh(); look(); }
     Timer { running: root.running.length > 0; interval: 5000; repeat: true; onTriggered: if (!root.busy) root.refresh() }
     Process {

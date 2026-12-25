@@ -64,14 +64,14 @@ Press `Super+H` for every Ararya app, the quick tools and all settings in one wi
 | App | What it does |
 | --- | --- |
 | **Settings** | Everything about the computer and the shell without editing files: Wi-Fi, Bluetooth, sound, screens, drivers, colors, mouse cursor, shortcuts, and a Check-up that repairs common problems. |
-| **Updates** (`Super+U`) | Waiting packages from Arch and the AUR, firmware, new versions of the shell, and Arch news to read first. |
+| **Updates** (`Super+U`) | Updates from Arch, the AUR, Flatpak, programs you build from Git, and firmware, new versions of the shell, and Arch news to read first. |
 | **Monitor** (`Ctrl+Shift+Esc`) | Every processor core, memory, graphics card, disk, network and sensor. Shows which app uses them and can stop it. |
 | **Disks** | Create, format, merge and grow partitions, and see how healthy a disk is. Changes wait in a plan and only run after you confirm. |
 | **Fonts** (`Super+Shift+F`) | See, install and remove fonts, and choose the ones for the desktop and the terminal. |
 | **Game** (`Super+Shift+G`) | Your games in one place: Steam, Lutris, Epic, GOG and Amazon through Heroic, Windows programs you add, and your own PlayStation discs through emulators. Installs Proton (GE, DW, CachyOS), turns on GameMode and MangoHud per game, and sets up Vulkan with one button. |
-| **Emulator** (`Super+G`) | Windows or Linux in a window with QEMU, from an ISO file you bring. Keeps states to go back to, shares a folder, sets up virt-manager, and can hand a second graphics card to the machine. |
+| **Emulator** (`Super+G`) | Windows or Linux in a window with QEMU, from an ISO file you bring, and Android with the Play Store and adb, which it downloads from Google. Keeps states to go back to, shares a folder, sets up virt-manager, and can hand a second graphics card to the machine. |
 | **Assistant** (`Super+/`) | Describe what does not work. Google Gemini, or the Claude Code, OpenCode, Codex or Gemini CLI you already have, reads the logs, finds the cause and offers repairs as buttons. Nothing runs until you press one. |
-| **Dev** (`Super+C`) | Dev servers and their ports, recent projects, and a clean-up for `node_modules`, Rust and Flutter builds, and package caches. |
+| **Dev** (`Super+C`) | A local web server for Laravel, PHP and other projects: every folder in `~/Sites` gets its own address such as `blog.localhost`. New sites with Laravel starter kits, WordPress and more, PHP versions, HTTPS, databases, caught mail, queues and sharing. Also dev servers and their ports, recent projects, and a clean-up for `node_modules`, Rust and Flutter builds, and package caches. |
 | **Backup** | Your home folder, encrypted, on an external disk every day. Uses restic. |
 | **Restore** | On btrfs, a snapshot of the system before every update that you can go back to. |
 | **Phone** | Files, clipboard and notifications between phone and computer, also those of calls and messages. Uses KDE Connect and is off until you turn it on. |
@@ -103,6 +103,9 @@ cd Ararya-Shell
 A window asks what you want: extra apps, colors, and wallpapers from [Wallpaper-Bank](https://github.com/JaKooLit/Wallpaper-Bank) if you like. It also works from a console without a desktop. pacman asks for your password in the terminal first.
 Prefer text? Use `./install.sh --text`, or `./install.sh --emulator` to get QEMU as well.
 
+It also turns on what a new Arch still lacks, such as Bluetooth, the clock from the internet, power modes, compressed memory and weekly SSD care,
+and installs the processor fixes and missing fonts. The window has a switch for it, the terminal asks first. At the end it runs the check-up and shows what is left.
+
 Files that are replaced, including your Hyprland config, are kept in `~/.local/share/ararya/backup-<time>`. Log out and choose Hyprland afterwards.
 Your keyboard layout is taken over from the system.
 
@@ -118,7 +121,8 @@ files in `~/.config/quickshell` are moved to the backup folder. The history is i
 | `ararya install` | Repairs packages and files, keeps your settings. `ararya install virt-manager`, `emulator`, `drivers` or `games` adds those |
 | `ararya backup` | Keeps your settings in one file |
 | `ararya restore` | Deletes all settings and goes back to the defaults. Asks first and makes a backup; `ararya restore last` undoes it |
-| `ararya doctor` | Looks for common problems |
+| `ararya dev` | Your sites. `ararya dev new blog` makes a Laravel app, `ararya dev help` lists the rest |
+| `ararya doctor` | Looks for common problems. `ararya doctor fix` repairs them and asks before each one |
 
 `ararya help` lists the rest.
 

@@ -18,6 +18,8 @@ FloatingWindow {
     property alias heading: slot.data         // right of the title
     property Item item: body.item
     signal quit()
+    // a page with "part" starts a new block, under that word
+    readonly property var rows: { let y = 0; return pages.map(p => { if (p.part) y += 34; const at = y; y += 47; return at; }); }
     color: Theme.base
     property size fit: Shell.room(wide, tall)
     Component.onCompleted: fit = fit       // stays as it opened
@@ -45,8 +47,9 @@ FloatingWindow {
             x: 14; y: 72; width: 196
             Rectangle {
                 id: pill
-                property real head: win.page * 47
-                property real foot: win.page * 47 + 44
+                property real head: win.rows[win.page] ?? 0
+                property real foot: head0 + 44
+                readonly property real head0: win.rows[win.page] ?? 0
                 property int last: 0
                 readonly property bool down: win.page > last
                 y: head; height: Math.max(20, foot - head); width: parent.width; radius: 22
@@ -62,7 +65,8 @@ FloatingWindow {
                     readonly property var p: win.pages[index]
                     readonly property bool on: win.page === index
                     Enter { of: tab; order: tab.index; dx: -30; dy: 0; zoom: 1 }
-                    y: index * 47; width: 196; height: 44; radius: 22; color: "transparent"
+                    y: win.rows[index] ?? 0; width: 196; height: 44; radius: 22; color: "transparent"
+                    Label { visible: !!tab.p.part; x: 16; y: -22; text: tab.p.part ?? ""; color: Theme.dim; font.pixelSize: Theme.px(12) }
                     Icon { x: 16; anchors.verticalCenter: parent.verticalCenter; text: tab.p.icon; size: 20; filled: tab.on; color: tab.on ? Theme.selectedText : Theme.variant }
                     Label { x: 48; width: 96; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: tab.p.name; bold: tab.on; font.pixelSize: Theme.px(14); color: tab.on ? Theme.selectedText : Theme.variant }
                     Rectangle {

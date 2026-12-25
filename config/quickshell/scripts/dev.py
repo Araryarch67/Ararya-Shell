@@ -2,10 +2,12 @@
 """Servers that listen on this computer and recent projects (JSON). Changes nothing."""
 import json, os, re, subprocess, sys
 from pathlib import Path
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 HOME = Path.home()
-KINDS = [("next.config.*", "Next.js"), ("nuxt.config.*", "Nuxt"), ("svelte.config.*", "Svelte"), ("astro.config.*", "Astro"), ("angular.json", "Angular"), ("vite.config.*", "Vite"),
-         ("artisan", "Laravel"), ("manage.py", "Django"), ("Cargo.toml", "Rust"), ("go.mod", "Go"), ("composer.json", "PHP"), ("package.json", "Node.js"), ("pyproject.toml", "Python"), ("requirements.txt", "Python"), ("CMakeLists.txt", "C++")]
+KINDS = [("artisan", "Laravel"), ("next.config.*", "Next.js"), ("nuxt.config.*", "Nuxt"), ("svelte.config.*", "Svelte"), ("astro.config.*", "Astro"), ("angular.json", "Angular"), ("vite.config.*", "Vite"),
+         ("manage.py", "Django"), ("Cargo.toml", "Rust"), ("go.mod", "Go"), ("composer.json", "PHP"), ("package.json", "Node.js"), ("pyproject.toml", "Python"), ("requirements.txt", "Python"), ("CMakeLists.txt", "C++")]
 
 
 def root_of(p):
@@ -36,6 +38,7 @@ def servers():
 
 
 def projects():
+    import web
     found = []
     def walk(d, deep):
         try: kids = [e for e in os.scandir(d) if e.is_dir(follow_symlinks=False)]
@@ -49,7 +52,7 @@ def projects():
     for p in found:
         when = max((q.stat().st_mtime for q in (p, p / ".git/index", p / ".git/HEAD", p / "src", p / "package.json") if q.exists()), default=0)
         head = (p / ".git/HEAD").read_text().strip() if (p / ".git/HEAD").is_file() else ""
-        out.append({"name": p.name, "dir": str(p), "short": "~/" + str(p.parent.relative_to(HOME)) if p.parent != HOME else "~", "time": int(when),
+        out.append({"name": p.name, "dir": str(p), "short": "~/" + str(p.parent.relative_to(HOME)) if p.parent != HOME else "~", "time": int(when), "web": web.front(p)[0] is not None,
                     "branch": head.removeprefix("ref: refs/heads/") if head.startswith("ref:") else "", "kind": next((k for g, k in KINDS if any(p.glob(g))), "")})
     return sorted(out, key=lambda p: -p["time"])[:40]
 

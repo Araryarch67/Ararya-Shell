@@ -4,10 +4,10 @@ import Quickshell
 import Quickshell.Io
 import qs.config
 
-// Waiting updates and Arch news (scripts/updates.py). Looks every three hours.
+// Waiting updates from Arch, the AUR, Flatpak, Git and firmware, and Arch news (scripts/updates.py). Looks every three hours.
 Singleton {
     id: root
-    property var data: ({ updates: [], news: [], download: 0, restart: false, last: 0, checked: 0, error: "", version: "", releases: [], shellError: "" })
+    property var data: ({ updates: [], news: [], download: 0, restart: false, last: 0, checked: 0, error: "", version: "", releases: [], shellError: "", trouble: {}, sources: [], helper: "", flatpak: false, firmware: false })
     readonly property int count: data.updates.length
     readonly property bool busy: ask.running
     // the shell itself
@@ -30,10 +30,24 @@ Singleton {
     }
     readonly property var fresh: data.news.filter(n => n.fresh)
     function size(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB"; }
-    function check() { ask.running = true; }
+    property bool twice: false
+    function check() { if (ask.running) twice = true; else ask.running = true; }
+    // where they come from; firmware is never part of "all", because it restarts the computer
+    readonly property var kinds: [{ id: "arch", name: "Arch" }, { id: "aur", name: "AUR" }, { id: "flatpak", name: "Flatpak" }, { id: "git", name: "Git" }, { id: "firmware", name: "Firmware" }]
+    readonly property var here: kinds.filter(k => data.updates.some(u => u.from === k.id))
+    readonly property string script: Quickshell.shellPath("scripts/updates.py")
     // in a terminal of its own, so it goes on whatever happens to the shell
-    function install() {
-        Quickshell.execDetached(DefaultApps.terminal(["sh", "-c", 'sudo pacman -Syu; code=$?; echo; if [ $code = 0 ]; then echo "Done. You can close this window."; else echo "It stopped. Read the lines above."; fi; read -r _']));
+    function install(what) { Quickshell.execDetached(DefaultApps.terminal(["python3", "-I", script, "install", ...(what ?? here.map(k => k.id).filter(k => k !== "firmware"))])); }
+
+    // programs you build from Git
+    property string wrong: ""
+    property string added: ""
+    readonly property bool working: hand.running
+    function source(args) { if (hand.running) return; wrong = ""; added = ""; hand.command = ["python3", "-I", script, ...args]; hand.running = true; }
+    Process {
+        id: hand
+        stdout: StdioCollector { id: palm }
+        onExited: { let d = { error: "Stopped unexpectedly" }; try { d = JSON.parse(palm.text); } catch (e) {} if (d.error) root.wrong = d.error; else root.added = d.name ?? ""; root.check(); }
     }
     Timer { running: Config.s.updCheck; interval: 45000; onTriggered: { root.check(); every.start(); } }
     Timer { id: every; interval: 3 * 3600 * 1000; repeat: true; onTriggered: if (Config.s.updCheck) root.check() }
@@ -42,6 +56,7 @@ Singleton {
     Process {
         id: ask
         command: ["python3", "-I", Quickshell.shellPath("scripts/updates.py")]
-        stdout: StdioCollector { onStreamFinished: { try { const d = JSON.parse(text); if (d.error) d.updates = root.data.updates; if (d.shellError && !d.releases.length) d.releases = root.data.releases; root.data = d; } catch (e) {} } }
+        onExited: if (root.twice) { root.twice = false; Qt.callLater(root.check); }
+        stdout: StdioCollector { onStreamFinished: { try { const d = JSON.parse(text); if (d.error) d.updates = [...root.data.updates.filter(u => u.from === "arch"), ...d.updates]; if (d.shellError && !d.releases.length) d.releases = root.data.releases; root.data = d; } catch (e) {} } }
     }
 }

@@ -93,7 +93,7 @@ FloatingWindow {
             else if (m.open) Quickshell.execDetached(DefaultApps.terminal(m.open));
             else if (m.saved) { win.setup = false; win.refused = ""; secret.text = ""; }
             else if (m.refused) win.refused = m.refused;
-            else if (m.ran) win.mark(m.ran, m.code === 0 ? "ran" : "failed");
+            else if (m.ran) { win.mark(m.ran, m.code === 0 ? "ran" : "failed"); if (m.acted && !win.busy) win.tell({ acted: m.acted, ok: m.code === 0, said: m.said }); }
             else { win.add(m); if (m.me !== undefined) { win.busy = true; win.doing = "Thinking"; } else if (m.step !== undefined) win.doing = "Thinking"; }
         } }
     }
@@ -207,7 +207,7 @@ FloatingWindow {
                 required property string body
                 required property string more
                 property bool open: false
-                readonly property var card: kind === "command" || kind === "repair" ? JSON.parse(more) : null
+                readonly property var card: kind === "command" || kind === "repair" || kind === "act" ? JSON.parse(more) : null
                 readonly property string then: card ? win.states[card.id] ?? "" : ""
                 width: list.width; height: load.height
                 Enter { of: one; dy: 18 }
@@ -274,7 +274,7 @@ FloatingWindow {
                             Row {
                                 spacing: 10
                                 Icon { text: deal.cmd ? "terminal" : "build"; size: 20; color: one.card.risky ? Theme.critical : Theme.accent }
-                                Label { width: inside.width - 30; wrapMode: Text.Wrap; text: deal.cmd ? one.card.title : `${one.card.title}: ${one.card.note}`; bold: true; font.pixelSize: Theme.px(14) }
+                                Label { width: inside.width - 30; wrapMode: Text.Wrap; text: deal.cmd || !one.card.note ? one.card.title : `${one.card.title}: ${one.card.note}`; bold: true; font.pixelSize: Theme.px(14) }
                             }
                             Rectangle {
                                 visible: deal.cmd
@@ -289,6 +289,7 @@ FloatingWindow {
                                     main: one.then === ""; icon: one.then === "" ? (deal.cmd ? "play_arrow" : "build") : one.then === "busy" ? "hourglass_top" : one.then === "ran" ? "check" : "error"
                                     word: one.then === "busy" ? "Working" : one.then === "ran" ? "Done" : one.then === "failed" ? "Did not work" : deal.cmd ? "Run in terminal" : one.card.word
                                     onClicked: {
+                                        if (one.kind === "act") { if (one.then === "") { win.mark(one.card.id, "busy"); win.tell({ act: one.card.act, id: one.card.id, title: one.card.title }); } return; }
                                         if (one.then !== "" || win.fixing) return;
                                         win.mark(one.card.id, "busy");
                                         if (deal.cmd) { win.tell({ started: one.card.id }); Quickshell.execDetached(DefaultApps.terminal(["python3", "-I", win.script, "run", one.card.id, one.card.command])); }
@@ -315,6 +316,8 @@ FloatingWindow {
                     model: [{ i: "stethoscope", t: "Look over everything", n: "Check-up and logs, what matters first", q: "Look over my setup: run the check-up, read the logs of the shell, Hyprland and the system, and tell me what really needs attention, most important first." },
                         { i: "bug_report", t: "Something crashed", n: "Finds what stopped and why", q: "Something crashed or closed by itself a moment ago. Find out what it was and why." },
                         { i: "deployed_code_update", t: "Broken after an update", n: "Compares it with what was installed", q: "Something broke after the last update. Look at what was updated recently and what fails in the logs since then." },
+                        { i: "code_blocks", t: "Help with my web projects", n: "Sites, errors, databases in Ararya Dev", q: "Look at my sites in Ararya Dev: what runs, what is broken according to the logs, and what I could do next." },
+                        { i: "apps", t: "What can you do for me?", n: "Games, machines, sites, look", q: "What can you do in the Ararya apps on this computer? Look at what I have and give me a few examples that fit." },
                         { i: "speed", t: "Slow, hot or loud", n: "What keeps the computer busy", q: "My computer is slow, hot or loud. Find out what causes it." }]
                     Rectangle {
                         id: idea

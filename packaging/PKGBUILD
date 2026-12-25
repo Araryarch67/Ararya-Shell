@@ -43,6 +43,14 @@ optdepends=(
     'qemu-hw-usb-host: Ararya Emulator'
     'edk2-ovmf: Ararya Emulator: UEFI firmware'
     'swtpm: Ararya Emulator: TPM 2.0 for Windows 11'
+    'php-fpm: Ararya Dev: PHP sites'
+    'php-sqlite: Ararya Dev: SQLite databases'
+    'php-gd: Ararya Dev: pictures in PHP'
+    'composer: Ararya Dev: new Laravel sites'
+    'caddy: Ararya Dev: web server'
+    'mariadb: Ararya Dev: databases'
+    'postgresql: Ararya Dev: databases'
+    'flatpak: Ararya Updates: apps from Flathub'
 )
 provides=(ararya-shell)
 conflicts=(ararya-shell)

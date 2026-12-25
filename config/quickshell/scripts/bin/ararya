@@ -10,6 +10,8 @@
   ararya backups            the backups there are
 
   ararya doctor             looks for common problems
+  ararya doctor fix         repairs them, and asks before each one
+  ararya dev                Laravel, PHP and other sites with databases. See: ararya dev help
   ararya ask "QUESTION"     asks Ararya Assistant
   ararya mcp                the assistant's tools, for another coding agent that speaks MCP
   ararya open [APP]         opens an app: settings, hub, monitor, updates, emulator, ...
@@ -157,14 +159,35 @@ def update():
     if "--all" in sys.argv: say("Updating the system"); sys.exit(run("sudo", "pacman", "-Syu"))
 
 
+def problems():
+    rows = [json.loads(l) for l in subprocess.run(["python3", "-I", str(SCRIPTS / "checkup.py"), "look"], capture_output=True, text=True).stdout.splitlines()]
+    return [r for r in rows if r.get("id")]
+def mend():
+    rows = [r for r in problems() if r["ok"] is not True and r["fix"]]
+    if not rows: say("There is nothing to repair here."); doctor()
+    if "--yes" not in sys.argv and not sys.stdin.isatty(): stop("This asks before each repair. Run it in a terminal, or add --yes.")
+    for r in rows:                       # grows: what was only just installed often has to be turned on too
+        print(f"\n{r['name']}: {r['note']}")
+        what = "Install " + r["install"] if r["install"] else r["fix"]
+        if "--yes" not in sys.argv:
+            try: said = input(f"   {what}? [Y/n] ").strip().lower()
+            except (EOFError, KeyboardInterrupt): print(); stop("Stopped here.")
+            if said not in ("", "y", "yes"): continue
+        else: print("   " + what)
+        if r["install"]: code = run("sudo", "pacman", "-S", "--needed", *(["--noconfirm"] if "--yes" in sys.argv else []), *r["install"].split())
+        else: code = run("python3", "-I", SCRIPTS / "checkup.py", "fix", r["id"], ARARYA_ROOT="sudo")
+        print("   That did not work." if code else "   Done.")
+        if r["install"] and not code: rows += [n for n in problems() if n["id"] == r["id"] and n["ok"] is not True and n["fix"] and not n["install"]]
+    print(); doctor()
 def doctor():
-    bad = 0; marks = {True: ("ok  ", "32"), False: ("FIX ", "31"), None: ("note", "33")}
-    for l in subprocess.run(["python3", "-I", str(SCRIPTS / "checkup.py"), "look"], capture_output=True, text=True).stdout.splitlines():
-        r = json.loads(l)
-        if not r.get("id"): continue
-        w, c = marks[r["ok"]]; bad += r["ok"] is False
+    bad = more = 0; marks = {True: ("ok  ", "32"), False: ("FIX ", "31"), None: ("note", "33")}
+    for r in problems():
+        w, c = marks[r["ok"]]; bad += r["ok"] is False; more += r["ok"] is not True and bool(r["fix"])
         print((f"\033[{c}m{w}\033[0m" if color else w), f"{r['name']}: {r['note']}")
-    print("\nNothing is broken." if not bad else f"\n{bad} to look at. Repair them in Settings, Check-up: ararya open settings"); sys.exit(bool(bad))
+    print("\nNothing is broken." if not bad else f"\n{bad} to look at.")
+    if more: print("Repair what can be repaired: ararya doctor fix")
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"): print("Sound, screen sharing and the desktop itself are only checked inside Hyprland.")
+    sys.exit(bool(bad))
 
 
 def main():
@@ -189,8 +212,11 @@ def main():
         for f in backups(): print(time.strftime("%Y-%m-%d %H:%M", time.localtime(f.stat().st_mtime)), short(f))
         if not backups(): print("None yet. Make one with: ararya backup")
     elif what == "restore": bring(more[0]) if more else defaults()
-    elif what == "doctor": doctor()
+    elif what == "doctor":
+        if more and more[0] != "fix": stop("There is: ararya doctor, and ararya doctor fix")
+        mend() if more else doctor()
     elif what == "ask" and more: sys.exit(run("qs", "ipc", "call", "assist", "ask", " ".join(more)))
+    elif what == "dev": os.execv("/usr/bin/python3", ["python3", "-I", str(SCRIPTS / "web.py"), *sys.argv[2:]])
     elif what == "mcp": os.execv("/usr/bin/python3", ["python3", "-I", str(SCRIPTS / "assist.py"), "mcp"])
     elif what == "open":
         app = {"assistant": "assist"}.get((more or ["hub"])[0], (more or ["hub"])[0])

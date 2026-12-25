@@ -70,7 +70,7 @@ FocusScope {
         { name: "Restore", comment: "Go back to an earlier snapshot", glyph: "history", run: () => { Shell.close(); Shell.updatesPage = 1; Shell.updates = true; } },
         { name: "Monitor", comment: "What keeps the computer busy", glyph: "monitoring", run: () => { Shell.close(); Shell.monitoring = true; } },
         { name: "Assistant", comment: "Gemini finds what is wrong on this computer", glyph: "auto_awesome", run: () => { Shell.close(); Shell.assist = true; } },
-        { name: "Dev", comment: "Servers and projects", glyph: "code", run: () => { Shell.close(); Shell.dev = true; } },
+        { name: "Dev", comment: "Web sites, databases and projects", glyph: "code", run: () => { Shell.close(); Shell.dev = true; } },
         { name: "Emulator", comment: "Windows or Linux in a machine", glyph: "stadia_controller", run: () => { Shell.close(); Shell.emulator = true; } },
         { name: "Welcome", comment: "The tour with Rara", glyph: "waving_hand", run: () => { Shell.close(); Shell.welcome = true; } },
         { name: "Settings", comment: "Fonts, bar, colors, and animations", glyph: "settings", run: () => { Shell.close(); Shell.settings = true; } },

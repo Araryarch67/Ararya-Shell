@@ -26,7 +26,7 @@ good = [check("answers", "All good, first." in text(first)), check("reads throug
     check("a command becomes a button", any(x.get("card", {}).get("command") == "echo hello" for x in first)),
     check("remembers the conversation", "All good, second." in text(got[len(first):]) and "Q1" in main[-1]["said"] if main else False),
     check("private things are out", "me@example.com" not in json.dumps(log)), check("knows its role", bool(main) and "assistant of Ararya Shell" in main[0]["system"] + main[0]["said"])]
-extra = sorted({t for l in log for t in l["tools"] if t and not any(t.endswith(x) for x in ("list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource", "list_agent_models", "check_up", "look", "logs", "read_config", "packages", "propose_repair", "propose_command"))})
+extra = sorted({t for l in log for t in l["tools"] if t and not any(t.endswith(x) for x in ("list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource", "list_agent_models", "check_up", "look", "logs", "read_config", "packages", "dev", "app", "open", "act", "propose_repair", "propose_command"))})
 print("     other tools it has:", extra or "none")
 good.append(check("no shell and no files", not [t for t in extra if any(w in t.lower() for w in ("bash", "shell", "exec", "write", "edit", "read", "glob", "grep", "fetch", "image", "agent"))]))
 if not all(good): print([{k: str(v)[:300] for k, v in x.items()} for x in got if "state" not in x][:14])

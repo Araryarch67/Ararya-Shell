@@ -2,6 +2,10 @@
 """What usually goes wrong on Hyprland and Arch, looked for on this computer. For Ararya Shell Settings > Check-up.
   checkup.py look        one JSON line per check
   checkup.py fix ID      repairs one of them; asks for the password with pkexec where the system is changed
+  checkup.py needs       packages this computer lacks, for the installer
+  checkup.py care        what "ready" would turn on, one per line
+  checkup.py ready       turns on what a new installation still lacks: clock, Bluetooth, power modes, memory, SSD care, folders
+  checkup.py report      the checks as text, for the installer
 Nothing is changed by looking, and "fix" only ever does what its button says."""
 import json, os, re, resource, shutil, subprocess, sys
 from pathlib import Path
@@ -33,7 +37,11 @@ def running(*names):
             if p.stat().st_uid == me and read(p / "comm").strip() in [n[:15] for n in names]: out.append(read(p / "comm").strip())
         except OSError: pass
     return sorted(set(out))
-def root(script, *a): return subprocess.run(["pkexec", "bash", "-c", script, "ararya", *a], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+# in a terminal and in the installer sudo asks, with a window pkexec
+def root(script, *a): return subprocess.run([*(os.environ.get("ARARYA_ROOT") or "pkexec").split(), "bash", "-c", script, "ararya", *a], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+def limit(who):
+    m = re.search(r"Max realtime timeout\s+\S+\s+(\S+)", read(f"/proc/{who}/limits")); return m[1] if m else ""
+def shells(): return [p.name for p in Path("/proc").iterdir() if p.name.isdigit() and read(p / "comm").strip() in ("qs", "quickshell") and os.path.exists(p) and p.stat().st_uid == os.getuid()]
 def chassis(): return run("hostnamectl", "chassis")[1].strip() in ("laptop", "convertible", "tablet") or bool(list(Path("/sys/class/power_supply").glob("BAT*")))
 
 
@@ -110,13 +118,14 @@ def fits():
 @check("Desktop", "Settings files")
 def configs():
     if (CONF / "hypr/hyprland.conf").exists() and (CONF / "hypr/hyprland.lua").exists(): return None, "hyprland.conf is also there. The Lua file is used, the other does nothing"
+    if not inside(): return True, "One Hyprland config"
     bad = run("hyprctl", "configerrors")[1].strip()
     return (True, "No mistakes") if not bad or bad == "no errors" else (False, bad.split("\n")[0][:140])
 
 @check("Desktop", "Saved passwords")
 def keyring():
     if not (pkg("gnome-keyring") or pkg("kwallet")): return None, "Apps such as browsers and VS Code forget logins without a keyring", "gnome-keyring"
-    login = "".join(read(f) for f in ("/etc/pam.d/sddm", "/etc/pam.d/login", "/etc/pam.d/greetd", "/etc/pam.d/system-login"))
+    login = "".join(read(f) for f in ("/etc/pam.d/sddm", "/etc/pam.d/login", "/etc/pam.d/greetd", "/etc/pam.d/system-login", "/etc/pam.d/lightdm", "/etc/pam.d/gdm-password", "/etc/pam.d/ly", "/etc/pam.d/plasmalogin"))
     return (True, "Opened when you log in") if re.search(r"pam_(gnome_keyring|kwallet5?)", login) else (None, "Installed, but it asks for its password separately")
 
 @check("Desktop", "Mouse cursor")
@@ -230,7 +239,8 @@ def playing():
     if not pkg("rtkit"): return None
     said = run("busctl", "--user", "get-property", "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Realtime", "RTTimeUSecMax")[1].split()
     if said == ["x", "0"]: return False, "Video editors and games can close by themselves when they play sound"
-    if resource.getrlimit(resource.RLIMIT_RTTIME)[1] == 0: return False, "Apps opened from Ararya Shell can close by themselves when they play sound"
+    # what counts is the shell, since it opens the apps; whoever runs this may be older
+    if "0" in [limit(p) for p in shells()] or not shells() and resource.getrlimit(resource.RLIMIT_RTTIME)[1] == 0: return False, "Apps opened from Ararya Shell can close by themselves when they play sound"
     return True, "They do not get stopped for it"
 @fix("Repair")
 def fix_playing():
@@ -263,7 +273,7 @@ def clock():
     on = run("timedatectl", "show", "-P", "NTP")[1].strip() == "yes"
     return on, "Set from the internet" if on else "Not set by itself. Websites fail when it is wrong"
 @fix("Turn on")
-def fix_clock(): return subprocess.run(["timedatectl", "set-ntp", "true"]).returncode == 0
+def fix_clock(): return (root("timedatectl set-ntp true") if os.environ.get("ARARYA_ROOT") else subprocess.run(["timedatectl", "set-ntp", "true"])).returncode == 0
 
 @check("Network", "Wi-Fi channels of your country")
 def country():
@@ -308,7 +318,13 @@ def fix_trim(): return root("systemctl enable --now fstrim.timer").returncode ==
 
 @check("System", "Broken services")
 def failed():
-    l = [x.split()[0] for x in run("systemctl", "--failed", "--plain", "--no-legend")[1].splitlines() if x.split()] + [x.split()[0] for x in run("systemctl", "--user", "--failed", "--plain", "--no-legend")[1].splitlines() if x.split()]
+    def broken(*who):
+        l = [x.split()[0] for x in run("systemctl", *who, "--failed", "--plain", "--no-legend")[1].splitlines() if x.split()]
+        # what a program started once with systemd-run is over, not broken
+        return [u for u in l if run("systemctl", *who, "show", u, "-p", "Transient", "--value")[1].strip() != "yes"]
+    l = broken() + broken("--user")
+    # only the reserve: the shell asks for passwords itself
+    if running("quickshell", "qs"): l = [u for u in l if u != "hyprpolkitagent.service"]
     return (True, "None") if not l else (None, ", ".join(l[:4]) + (f" and {len(l) - 4} more" if len(l) > 4 else ""))
 
 @check("System", "Settings files that wait after updates")
@@ -336,7 +352,10 @@ def power():
     if not chassis(): return
     on = [u for u in ("power-profiles-daemon", "tuned", "tlp", "auto-cpufreq") if system(u) == "active"]
     if len(on) > 1 and not (set(on) <= {"tuned", "tuned-ppd"}): return False, " and ".join(on) + " work against each other"
-    return (True, on[0]) if on else (None, "The battery lasts longer with one", "power-profiles-daemon")
+    if on: return True, on[0]
+    return (None, "power-profiles-daemon is there, but it does not start by itself") if pkg("power-profiles-daemon") else (None, "The battery lasts longer with one", "power-profiles-daemon")
+@fix("Turn on")
+def fix_power(): return root("systemctl enable --now power-profiles-daemon").returncode == 0
 
 @check("System", "Logs")
 def logs():
@@ -347,8 +366,13 @@ def logs():
 def fix_logs(): return root("journalctl --rotate --vacuum-size=300M").returncode == 0
 
 
+# these only have an answer inside the desktop itself
+INSIDE = ("portal", "polkit", "notes", "idle", "fits", "cursor", "hardware", "x11", "sound", "playing")
+def inside(): return bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"))
+
 def look():
     for i, group, name, f in CHECKS:
+        if i in INSIDE and not inside(): continue
         try: r = f()
         except Exception as e: r = (None, "Could not be checked: " + str(e)[:80])
         if r is None: continue
@@ -360,8 +384,55 @@ def look():
     print(json.dumps({"done": True}), flush=True)
 
 
+# ---- for the installer. Only what is missing, and never what somebody set up in another way
+def answer(i):
+    try: return globals()[i]() or (True, "")
+    except Exception: return True, ""
+def booted(): return os.path.isdir("/run/systemd/system")
+CARE = {"clock": "the clock from the internet", "network": "NetworkManager", "blue": "Bluetooth", "power": "power modes", "swap": "compressed memory (zram)", "trim": "weekly SSD care", "folders": "your folders"}
+def care():
+    if not booted(): return ["folders"] if answer("folders")[0] is not True else []
+    out = [i for i in CARE if answer(i)[0] is not True]
+    # another program holds the connection: changing that now would cut the download, and the Wi-Fi password would be gone
+    if any(system(u) == "active" for u in ("systemd-networkd", "dhcpcd", "connman", "iwd")) and "network" in out: out.remove("network")
+    # two of them work against each other: which one goes is not for an installer to say
+    if "power" in out and any(system(u) == "active" for u in ("tuned", "tlp", "auto-cpufreq")): out.remove("power")
+    return out
+def needs():
+    out = []
+    for i in ("microcode", "keyring", "letters", "rtkit", "country", "blue", "power"):
+        r = answer(i)
+        if r[0] is not True and len(r) > 2: out += r[2].split()
+    if booted() and answer("swap")[0] is not True: out.append("zram-generator")
+    # the sound chip of newer laptops says nothing without its firmware
+    if any(read(p).startswith("0x0401") for p in Path("/sys/bus/pci/devices").glob("*/class")): out.append("sof-firmware")
+    return [p for p in dict.fromkeys(out) if not pkg(p)]
+def ready():
+    for i in care():
+        # without its package there is nothing to turn on
+        if i in ("blue", "power") and len(answer(i)) > 2: print(f"   Not installed: {CARE[i]}. Later: ararya doctor fix", flush=True); continue
+        try: ok = FIXES[i][1]()
+        except Exception: ok = False
+        print(f"   {'Turned on' if i != 'folders' else 'Made'}: {CARE[i]}" if ok else f"   Did not work: {CARE[i]}. Later: ararya doctor fix", flush=True)
+
+def report(marks):
+    n = bad = 0
+    for i, group, name, f in CHECKS:
+        if i in INSIDE and not inside(): continue
+        try: r = f()
+        except Exception: r = None
+        if r is None: continue
+        if r[0]: n += 1
+        else: bad += 1; print(("@check " + ("fix " if r[0] is False else "note ") if marks else "   ") + f"{name}: {r[1]}")
+    print(f"@checked {n} {bad}" if marks else f"   {n} checks are fine" + (f", {bad} to look at: ararya doctor" if bad else "") + ". The rest is checked in the desktop: ararya doctor")
+
+
 if __name__ == "__main__":
     a = sys.argv[1:] or [""]
     if a[0] == "look": look()
+    elif a[0] == "needs": print(*needs(), sep="\n", end="\n" if needs() else "")
+    elif a[0] == "care": [print(CARE[i]) for i in care()]
+    elif a[0] == "ready": ready()
+    elif a[0] == "report": report("--marks" in a)
     elif a[0] == "fix" and len(a) == 2 and a[1] in FIXES: sys.exit(0 if FIXES[a[1]][1]() else 1)
     else: sys.exit(__doc__)

@@ -11,11 +11,11 @@ import qs.modules.settings
 ShellRoot {
     id: root
     readonly property string dir: Quickshell.env("ARARYA_INSTALLER")
-    property var info: ({ missing: 0, down: 0, nvim: "", hypr: false, emulator: 0, free: 0, again: false })
+    property var info: ({ missing: 0, down: 0, nvim: "", hypr: false, emulator: 0, free: 0, again: false, care: null })
     FileView { path: root.dir + "/info.json"; blockLoading: true; onLoaded: { try { root.info = JSON.parse(text()); } catch (e) {} } }
     property var palettes: []
     FileView { path: Quickshell.shellPath("config/palettes.json"); blockLoading: true; onLoaded: root.palettes = JSON.parse(text()) }
-    property var pick: ({ nvim: info.nvim !== "own", apps: true, firefox: true, emulator: false, theme: "everblush", walls: [] })
+    property var pick: ({ nvim: info.nvim !== "own", apps: true, firefox: true, emulator: false, ready: true, theme: "everblush", walls: [] })
     function set(k, v) { pick = Object.assign({}, pick, { [k]: v }); }
     property int page: 0
     property int last: 0
@@ -25,14 +25,19 @@ ShellRoot {
     property real part: 0
     property string state: ""            // work, done, fail
     property var log: []
+    property var found: []               // what the check-up says at the end
+    property int fine: 0
+    readonly property bool checked: state === "done" && fine > 0
     Process {
         id: tail
         command: ["setpriv", "--pdeathsig", "TERM", "tail", "-n", "+1", "-F", root.dir + "/progress"]
         stdout: SplitParser {
             onRead: line => {
-                const m = /^@(step|part|done|fail) ?(.*)$/.exec(line);
+                const m = /^@(step|part|done|fail|checked|check) ?(.*)$/.exec(line);
                 if (!m) { const l = line.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "").trim(); if (l) { root.log = root.log.slice(-200).concat([l]); root.count(l); } return; }
                 if (m[1] === "step") { const at = m[2].split(" ", 1)[0]; root.part = Number(at) / 100; root.step = m[2].slice(at.length + 1); }
+                else if (m[1] === "check") { const at = m[2].split(" ", 1)[0], r = m[2].slice(at.length + 1), c = r.indexOf(": "); root.found = root.found.concat([{ bad: at === "fix", name: r.slice(0, c), note: r.slice(c + 2) }]); }
+                else if (m[1] === "checked") root.fine = Number(m[2].split(" ")[0]);
                 else if (m[1] === "done") { root.part = 1; root.state = "done"; }
                 else { root.state = "fail"; root.step = m[2]; }
             }
@@ -172,6 +177,7 @@ ShellRoot {
                 Switch { icon: "code_blocks"; name: "Neovim for web development"; note: root.info.nvim === "own" ? "You have your own setup. Turn this on to replace it; yours goes to the backup" : "Language servers, formatting, tests and debugging, in the colors of the shell"; on: root.pick.nvim; onToggled: root.set("nvim", !on) }
                 Switch { icon: "public"; name: "Firefox and VLC"; note: "Browser and video player, as defaults"; on: root.pick.apps; onToggled: root.set("apps", !on) }
                 Switch { icon: "format_paint"; name: "Firefox in the style of the shell"; note: "Its colors, no ads or widgets, and DNS from Cloudflare. Your bookmarks and add-ons stay"; on: root.pick.firefox; onToggled: root.set("firefox", !on) }
+                Switch { visible: root.info.care !== null; icon: "stethoscope"; name: "Get the computer ready"; note: root.info.care?.length ? "Turns on what the check-up would miss: " + root.info.care.join(", ") : "Everything the check-up looks for is on already"; on: root.pick.ready; onToggled: root.set("ready", !on) }
                 Switch { icon: "developer_board"; name: "Machines for Ararya Emulator"; note: "QEMU, to run Windows or another Linux in a window" + (root.info.emulator ? `. ${root.human(root.info.emulator)}` : ""); on: root.pick.emulator; onToggled: root.set("emulator", !on) }
             }
         }
@@ -247,7 +253,7 @@ ShellRoot {
                     model: [
                         ["download", root.info.missing ? `${root.info.missing} packages` : "No new packages for the shell", (root.size > 0 ? `About ${root.human(root.size)} to download` : "Everything it needs is here already") + `, ${root.human(root.info.free)} free on the disk`],
                         ["palette", root.palettes.find(p => p.id === root.pick.theme)?.name ?? "", "For the shell, terminal, GTK and Qt apps, Neovim and Firefox"],
-                        ["extension", [root.pick.nvim ? "Neovim" : "", root.pick.apps ? "Firefox and VLC" : "", root.pick.firefox ? "Firefox style" : "", root.pick.emulator ? "Emulator" : ""].filter(x => x).join(", ") || "No extras", root.pick.walls.length ? `And ${root.pick.walls.length} wallpaper${root.pick.walls.length === 1 ? "" : "s"}` : "No wallpapers"],
+                        ["extension", [root.pick.nvim ? "Neovim" : "", root.pick.apps ? "Firefox and VLC" : "", root.pick.firefox ? "Firefox style" : "", root.pick.emulator ? "Emulator" : "", root.pick.ready && root.info.care?.length ? "Computer ready" : ""].filter(x => x).join(", ") || "No extras", root.pick.walls.length ? `And ${root.pick.walls.length} wallpaper${root.pick.walls.length === 1 ? "" : "s"}` : "No wallpapers"],
                         ["inventory_2", root.info.hypr && !root.info.again ? "Your Hyprland config goes to the backup" : "Files you changed yourself stay", "Backups are in ~/.local/share/ararya"]]
                     Rectangle {
                         id: item
@@ -289,9 +295,32 @@ ShellRoot {
                     width: parent.width; height: wk.parent ? Math.max(120, wk.parent.height - y) : 300; radius: 24; color: Theme.card
                     ListView {
                         id: lines
+                        visible: !root.checked
                         anchors { fill: parent; margins: 18 } clip: true; model: root.log; boundsBehavior: Flickable.StopAtBounds
                         onCountChanged: Qt.callLater(positionViewAtEnd)
                         delegate: Text { required property string modelData; width: ListView.view.width; wrapMode: Text.WrapAnywhere; text: modelData; textFormat: Text.PlainText; color: Theme.dim; font { family: Config.s.termFont; pixelSize: 12 } }
+                    }
+                    // the check-up, once it is done
+                    Row {
+                        id: verdict
+                        visible: root.checked; x: 22; y: 20; spacing: 14
+                        Rectangle { width: 44; height: 44; radius: root.found.some(f => f.bad) ? 22 : 15; color: root.found.some(f => f.bad) ? Theme.critical : Theme.accent; Icon { anchors.centerIn: parent; text: root.found.length ? "stethoscope" : "check"; size: 24; color: Theme.accentText } }
+                        Column { anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                            Label { text: root.found.length ? `${root.fine} checks are fine, ${root.found.length} to look at` : `All ${root.fine} checks are fine`; bold: true; font.pixelSize: Theme.px(15) }
+                            Label { text: root.found.length ? "Repair them after you log in, in Settings, Check-up, or with: ararya doctor fix" : "Sound and screen sharing are checked in the desktop: ararya doctor"; color: Theme.dim; font.pixelSize: Theme.px(12) } }
+                    }
+                    ListView {
+                        visible: root.checked; clip: true; spacing: 8; boundsBehavior: Flickable.StopAtBounds
+                        anchors { fill: parent; margins: 18; topMargin: 82 } model: root.found
+                        delegate: Rectangle {
+                            id: one
+                            required property var modelData
+                            width: ListView.view.width; height: words.implicitHeight + 24; radius: 16; color: Theme.surface
+                            Icon { x: 16; anchors.verticalCenter: parent.verticalCenter; text: one.modelData.bad ? "error" : "info"; size: 22; color: one.modelData.bad ? Theme.critical : Theme.accent }
+                            Column { id: words; x: 52; width: parent.width - 68; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                                Label { width: parent.width; elide: Text.ElideRight; text: one.modelData.name; bold: true }
+                                Label { width: parent.width; wrapMode: Text.WordWrap; text: one.modelData.note; color: Theme.dim; font.pixelSize: Theme.px(12) } }
+                        }
                     }
                 }
             }

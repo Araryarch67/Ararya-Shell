@@ -10,7 +10,7 @@ concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
 jobs:
   arch:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     container: { image: "archlinux:base-devel", options: "--init --device /dev/kvm --ulimit core=-1" }
     steps:
       - run: |
@@ -26,7 +26,7 @@ jobs:
           cp -r packaging /tmp/pkg && sed -i "s|git+\$url.git|Ararya-Shell::git+file://$PWD#branch=here|" /tmp/pkg/PKGBUILD && chown -R rara /tmp/pkg
           cd /tmp/pkg && sudo -u rara makepkg -si --noconfirm
       - name: Set it up for a new user
-        run: sudo -iu rara dbus-run-session ararya-shell-setup
+        run: sudo -iu rara dbus-run-session ararya-shell-setup --ready | tee /tmp/setup.log && grep "checks are fine" /tmp/setup.log
       - name: Set it up again, after a change of your own
         run: |
           echo "-- mine" | sudo -u rara tee -a /home/rara/.config/hypr/hyprland.lua
@@ -43,6 +43,25 @@ jobs:
       - name: The command ararya
         timeout-minutes: 4
         run: sudo -iu rara bash /tmp/tests/cli.sh
+      - name: The setup on a new computer, and doctor fix
+        timeout-minutes: 4
+        run: sudo -iu rara bash /tmp/tests/setup.sh
+      - name: Updates from everywhere, and the apps for an AI
+        if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        run: |
+          sudo -iu rara bash /tmp/tests/updates.sh
+          sudo -iu rara bash /tmp/tests/mcp.sh
+      - name: Android, with a stand-in for Google
+        if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        run: sudo -iu rara bash /tmp/tests/android.sh
+      - name: Ararya Dev, with a real Laravel app
+        if: ${{ !cancelled() }}
+        timeout-minutes: 12
+        run: |
+          pacman -S --noconfirm --needed php php-fpm php-sqlite php-gd php-pgsql composer caddy apache nginx mariadb postgresql valkey memcached nss > /dev/null
+          sudo -iu rara bash /tmp/tests/web.sh laravel
       - name: Accounts of the assistant
         if: ${{ !cancelled() }}
         timeout-minutes: 3

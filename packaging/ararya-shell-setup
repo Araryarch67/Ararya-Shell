@@ -1,3 +1,4 @@
 #!/bin/sh
 # Puts Ararya Shell in your home folder. Run it again after an update of the package.
-exec bash /usr/share/ararya-shell/install.sh --no-packages
+# --ready turns on what the check-up would miss without asking
+exec env ARARYA_SETUP=1 bash /usr/share/ararya-shell/install.sh --no-packages "$@"

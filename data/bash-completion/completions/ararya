@@ -1,10 +1,12 @@
 # Tab after `ararya`
 _ararya() {
     local cur=${COMP_WORDS[COMP_CWORD]}
-    if [ "$COMP_CWORD" -eq 1 ]; then mapfile -t COMPREPLY < <(compgen -W "update install backup restore backups doctor ask mcp open restart version help" -- "$cur"); return; fi
+    if [ "$COMP_CWORD" -eq 1 ]; then mapfile -t COMPREPLY < <(compgen -W "update install backup restore backups doctor dev ask mcp open restart version help" -- "$cur"); return; fi
     case ${COMP_WORDS[1]} in
         install) mapfile -t COMPREPLY < <(compgen -W "emulator virt-manager drivers games" -- "$cur");;
         open) mapfile -t COMPREPLY < <(compgen -W "settings hub fonts game disks updates monitor dev emulator arcade backup phone restore assistant launcher dashboard clipboard displays" -- "$cur");;
+        doctor) mapfile -t COMPREPLY < <(compgen -W "fix" -- "$cur");;
+        dev) mapfile -t COMPREPLY < <(compgen -W "start stop restart new clone park unpark link unlink proxy php secure unsecure run halt service db env server command tool workspace group open logs shell artisan composer tinker setup trust untrust off help" -- "$cur");;
         update) mapfile -t COMPREPLY < <(compgen -W "--all" -- "$cur");;
         restore) mapfile -t COMPREPLY < <(compgen -W "last" -- "$cur"; compgen -f -- "$cur"); compopt -o filenames;;
         backup) compopt -o default;;
