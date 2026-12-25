@@ -17,6 +17,7 @@
 #include <QMenuBar>
 #include <QPropertyAnimation>
 #include <QSlider>
+#include <QSplitter>
 #include <QStyleOptionSlider>
 #include <QTimer>
 #include <QToolButton>
@@ -72,7 +73,7 @@ public:
         } else if (auto *t = qobject_cast<QTreeWidget *>(w); t && w->inherits("PLSelector")) {
             t->setIconSize(QSize(20, 20)); t->setIndentation(0); t->setFrameShape(QFrame::NoFrame);
             t->viewport()->removeEventFilter(this); t->viewport()->installEventFilter(this);
-            t->setMinimumWidth(230);
+            t->setMinimumWidth(200);
             places(t);
             if (!t->property("araryaSeen").toBool()) { t->setProperty("araryaSeen", true); connect(t->model(), &QAbstractItemModel::rowsInserted, this, [this, t] { places(t); }, Qt::QueuedConnection); }
             return;
@@ -83,17 +84,17 @@ public:
         } else if (w->inherits("PlaylistWidget")) {
             // room around the title, the search field and the two cards
             if (auto *g = qobject_cast<QGridLayout *>(w->layout())) { g->setContentsMargins(14, 14, 14, 6); g->setVerticalSpacing(12); g->setHorizontalSpacing(10); }
-            return;
         } else if (w->inherits("LocationBar")) {
             QFont f = w->font(); f.setPixelSize(21); f.setWeight(QFont::Bold); w->setFont(f); w->setFixedHeight(42);
             return;
         } else if (w->inherits("SearchLineEdit") && up(w, "PlaylistWidget")) {
-            w->setMinimumSize(280, 42);
+            w->setMinimumSize(120, 42); w->setMaximumWidth(300);
             return;
         } else if (qobject_cast<QToolButton *>(w) && w->parentWidget() && w->parentWidget()->inherits("PlaylistWidget")) {
             w->setFixedSize(42, 42); w->setProperty("araryaSign", QStringLiteral("view_list")); w->setCursor(Qt::PointingHandCursor); w->setAttribute(Qt::WA_Hover);
         } else if (auto *m = qobject_cast<QMainWindow *>(w); m && w->inherits("MainInterface")) {
             QTimer::singleShot(0, m, [this, m] { menu(m); });
+            m->setMinimumSize(300, 220);
             return;
         } else if (!w->inherits("BackgroundWidget") && !w->inherits("CoverArtLabel")) return;
         w->removeEventFilter(this);
@@ -109,6 +110,10 @@ public:
         case QEvent::MouseButtonPress: hold(w, 1); break;
         case QEvent::MouseButtonRelease: hold(w, 0); break;
         case QEvent::Paint: return paint(w);
+        case QEvent::Resize: case QEvent::Show: case QEvent::LayoutRequest:
+            if (w->inherits("ControlsWidget") || w->inherits("FullscreenControllerWidget")) later(w, [this, w] { fit(w); });
+            else if (w->inherits("PlaylistWidget")) later(w, [w] { page(w); });
+            break;
         default: break;
         }
         return false;
@@ -116,6 +121,67 @@ public:
 
 private:
     static const QWidget *up(const QWidget *w, const char *name) { for (; w; w = w->parentWidget()) if (w->inherits(name)) return w; return nullptr; }
+    // once per turn of the event loop is enough
+    template <typename F> static void later(QWidget *w, F f)
+    {
+        if (w->property("araryaWait").toBool()) return;
+        w->setProperty("araryaWait", true);
+        QTimer::singleShot(0, w, [w, f] { f(); w->setProperty("araryaWait", false); });
+    }
+
+    // A narrow window keeps what matters most. What goes is still in the menu, and returns with the room.
+    void fit(QWidget *bar)
+    {
+        const bool full = bar->inherits("FullscreenControllerWidget");
+        if (!full) { bar->setMinimumWidth(230); if (bar->parentWidget() && bar->parentWidget()->layout()) bar->parentWidget()->layout()->invalidate(); }
+        struct Part { QWidget *w; int wide; int slim; int order; };      // order: who goes first, 0 stays
+        QList<Part> parts;
+        for (QWidget *k : bar->findChildren<QWidget *>()) {
+            if (up(k, "InputControlsWidget")) continue;
+            if (k->isHidden() && !k->property("araryaGone").toBool()) continue;                       // VLC does not want it now
+            if (k->parentWidget() != bar && !k->parentWidget()->isVisibleTo(bar)) continue;
+            if (k->inherits("SoundWidget")) { parts << Part{k, 182, 48, 5}; continue; }
+            if (k->inherits("SpeedLabel")) { parts << Part{k, 72, 0, 1}; continue; }
+            auto *b = qobject_cast<QToolButton *>(k);
+            if (!b || up(b->parentWidget(), "SoundWidget")) continue;
+            if (b->inherits("PlayButton")) { parts << Part{b, 84, 64, 4}; continue; }
+            QString n = b->property("araryaRole").toString();
+            if (n.isEmpty()) { n = b->property("araryaSign").toString(); if (n.isEmpty()) n = sign(nameOf(b->icon())); if (!n.isEmpty()) b->setProperty("araryaRole", n); }
+            static const QHash<QString, int> first{{"photo_camera", 2}, {"shuffle", 3}, {"repeat", 3}, {"repeat_one", 3}, {"stop", 6}, {"tune", 7}, {"queue_music", 8}, {"skip_previous", 10}, {"skip_next", 10}, {"fullscreen", 9}, {"fullscreen_exit", 0}, {"more_vert", 0}};
+            parts << Part{b, 48, 0, first.value(n, 3)};
+        }
+        const int side = full ? 18 : bar->width() < 560 ? 18 : 28, room = bar->width() - 2 * side - (full ? 12 : 24);
+        int need = 0;
+        for (const Part &p : parts) need += p.wide + 3;
+        int cut = 0;
+        while (need > room && cut < 10) { ++cut; for (const Part &p : parts) if (p.order == cut) need -= p.slim ? p.wide - p.slim : p.wide + 3; }
+        const int high = full ? 42 : 48;
+        for (const Part &p : parts) {
+            const bool small = p.order && p.order <= cut, gone = small && !p.slim;
+            const int wide = small && p.slim ? p.slim : p.wide;
+            if (p.w->width() != wide || p.w->height() != high || p.w->minimumWidth() != wide) p.w->setFixedSize(wide, high);
+            if (p.w->isHidden() != gone) { p.w->setProperty("araryaGone", gone); p.w->setHidden(gone); }
+            if (p.w->inherits("SoundWidget")) {
+                for (QWidget *s : p.w->findChildren<QWidget *>()) if (s->inherits("SoundSlider") && s->isHidden() != small) s->setHidden(small);
+                if (auto *l = p.w->layout()) l->setContentsMargins(small ? 6 : 8, 0, small ? 6 : 18, 0);
+            }
+            p.w->update();
+        }
+        if (!full && bar->layout()) { const QMargins m = bar->layout()->contentsMargins(); if (m.left() != side) bar->layout()->setContentsMargins(side, m.top(), side, m.bottom()); }
+    }
+
+    // the playlist gives up its places and the cover when there is no room for two columns
+    static void page(QWidget *w)
+    {
+        w->setMinimumWidth(230);
+        if (w->window()->minimumWidth() != 300) w->window()->setMinimumSize(300, 220);       // VLC keeps the width it had
+        for (auto *s : w->findChildren<QSplitter *>(QString(), Qt::FindDirectChildrenOnly)) {
+            s->setMinimumWidth(1);
+            if (s->count() < 2) continue;
+            const bool narrow = w->width() < 620;
+            if (s->widget(0)->isHidden() != narrow) s->widget(0)->setHidden(narrow);
+        }
+    }
     static bool inBar(const QWidget *w) { return up(w, "ControlsWidget") || up(w, "InputControlsWidget") || up(w, "FullscreenControllerWidget"); }
 
     // The row of menus becomes one button. It stays there without height, so its shortcuts still work.
