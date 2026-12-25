@@ -109,7 +109,7 @@ Item {
                     }
                     Label {
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        text: root.t ? Qt.formatTime(new Date(root.t.time), "HH:mm") : ""
+                        text: root.t ? Sys.time(new Date(root.t.time)) : ""
                         color: Theme.dim; font.pixelSize: Theme.px(11)
                         opacity: hover.hovered ? 0 : 1
                         Behavior on opacity { Anim { type: Anim.Effects } }

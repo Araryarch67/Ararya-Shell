@@ -95,7 +95,7 @@ Item {
             anchors.centerIn: parent
             spacing: -4
             component Big: Label { anchors.horizontalCenter: parent.horizontalCenter; bold: true; font { pixelSize: Theme.px(42) } }
-            Big { text: Qt.formatDateTime(clock.date, "HH") }
+            Big { text: Sys.hours(clock.date) }
             Label { anchors.horizontalCenter: parent.horizontalCenter; text: "\u2022\u2022\u2022"; color: Theme.accent; font.pixelSize: Theme.px(26) }
             Big { text: Qt.formatDateTime(clock.date, "mm") }
         }

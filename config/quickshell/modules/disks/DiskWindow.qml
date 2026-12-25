@@ -12,8 +12,9 @@ FloatingWindow {
     id: win
     title: "Ararya Disks"
     color: Theme.base
-    implicitWidth: 1000; implicitHeight: 660
-    minimumSize: Qt.size(1000, 660); maximumSize: Qt.size(1000, 660)
+    property size fit: Shell.room(1000, 660)
+    implicitWidth: fit.width; implicitHeight: fit.height
+    minimumSize: fit; maximumSize: fit
     onClosed: Shell.disks = false
     Component.onCompleted: Disks.refresh()
     Timer { running: !Disks.running; interval: 3000; repeat: true; onTriggered: Disks.refresh() }

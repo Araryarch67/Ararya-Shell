@@ -13,13 +13,15 @@ Singleton {
     property int seconds: 0
     property string file: ""
     property bool saving: false
+    property string films: Quickshell.env("HOME") + "/Videos"      // the folder has another name in other languages
+    Process { running: true; command: ["xdg-user-dir", "VIDEOS"]; stdout: StdioCollector { onStreamFinished: { const d = text.trim(); if (d && d !== Quickshell.env("HOME")) root.films = d; } } }
     readonly property string clock: `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`
 
     // place: "x,y wxh" in the whole desktop, or empty for all of the monitor
     function start(monitor, place) {
         if (on) return;
         const sound = Config.s.recSound === "none" ? "" : Config.s.recSound === "mic" ? Pipewire.defaultAudioSource?.name ?? "" : Pipewire.defaultAudioSink ? Pipewire.defaultAudioSink.name + ".monitor" : "";
-        const dir = Quickshell.env("HOME") + "/Videos/Recordings";
+        const dir = (Quickshell.env("XDG_VIDEOS_DIR") || films) + "/Recordings";
         file = `${dir}/${Qt.formatDateTime(new Date(), "yyyyMMdd-HHmmss")}.mp4`;
         seconds = 0;
         rec.command = ["setpriv", "--pdeathsig", "INT", "sh", "-c", 'mkdir -p "$1"; shift; exec "$@"', "sh", dir, "wf-recorder", "-y",

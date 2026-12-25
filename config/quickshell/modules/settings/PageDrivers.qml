@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
+import qs.services
 import qs.components
 import qs.modules.auth
 
@@ -25,7 +26,7 @@ Column {
         stdout: SplitParser { onRead: l => { let m; try { m = JSON.parse(l); } catch (e) { return; } if (m.done) root.sum = m; else root.tests = root.tests.concat([m]); } }
     }
     function go() { tests = []; sum = null; test.running = true; }
-    function fix() { Quickshell.execDetached(["kitty", "--title", "Ararya Drivers", "python3", "-I", script, "fix"]); }
+    function fix() { Quickshell.execDetached(DefaultApps.terminal(["python3", "-I", script, "fix"])); }
 
     Rectangle {
         width: root.width; height: 124; radius: 28; color: Theme.selected
@@ -99,6 +100,6 @@ Column {
     }
     Group {
         title: "Firmware"
-        SetRow { title: "Updates for the BIOS and devices"; note: "Asks the maker's list (fwupd) in a terminal. Nothing is installed without your yes"; Btn { icon: "system_update_alt"; word: "Look"; onClicked: Quickshell.execDetached(["kitty", "--title", "Ararya Drivers", "sh", "-c", "command -v fwupdmgr >/dev/null || sudo pacman -S --needed fwupd; fwupdmgr refresh; fwupdmgr update; echo; read -rp 'Press Enter to close'"]) } }
+        SetRow { title: "Updates for the BIOS and devices"; note: "Asks the maker's list (fwupd) in a terminal. Nothing is installed without your yes"; Btn { icon: "system_update_alt"; word: "Look"; onClicked: Quickshell.execDetached(DefaultApps.terminal(["sh", "-c", "command -v fwupdmgr >/dev/null || sudo pacman -S --needed fwupd; fwupdmgr refresh; fwupdmgr update; echo; read -rp 'Press Enter to close'"])) } }
     }
 }

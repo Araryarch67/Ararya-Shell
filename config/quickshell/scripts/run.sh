@@ -6,6 +6,14 @@ unset __NV_PRIME_RENDER_OFFLOAD __VK_LAYER_NV_optimus __GLX_VENDOR_LIBRARY_NAME 
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/ararya-shell-${HYPRLAND_INSTANCE_SIGNATURE:-0}.lock"
 flock -n 9 || { echo "Ararya Shell is already running here"; exit 0; }
 export QS_DISABLE_CRASH_HANDLER=1       # it only restarts after a crash, and then we would be two
+# A settings file that got cut off (full disk, power cut) is put aside and the last good one takes its place
+for f in settings.json colors.json; do (
+    cd "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell" 2>/dev/null && [ -e $f ] || exit 0
+    if python3 -Ic 'import json,sys; json.load(open(sys.argv[1]))' $f 2>/dev/null; then cmp -s $f $f.good || cp $f $f.good; exit 0; fi
+    command -v python3 >/dev/null || exit 0
+    mv $f $f.broken; [ ! -e $f.good ] || cp $f.good $f
+    [ $f != settings.json ] || (sleep 6; notify-send -a "Ararya Shell" "Your settings could not be read" "The last good ones are back. The broken file is settings.json.broken") &
+) 9>&-; done
 deaths=0
 while :; do
     born=$(date +%s)

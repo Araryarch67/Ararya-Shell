@@ -11,10 +11,11 @@ FloatingWindow {
     id: win
     title: "Ararya Shell Settings"
     color: Theme.base
-    implicitWidth: 920
-    implicitHeight: 640
-    minimumSize: Qt.size(920, 640)     // ukuran tetap membuat Hyprland mengambangkannya
-    maximumSize: Qt.size(920, 640)
+    property size fit: Shell.room(920, 640)
+    implicitWidth: fit.width
+    implicitHeight: fit.height
+    minimumSize: fit     // ukuran tetap membuat Hyprland mengambangkannya
+    maximumSize: fit
     onClosed: Shell.settings = false
 
     readonly property var pages: Pages.list

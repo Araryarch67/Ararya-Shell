@@ -141,7 +141,7 @@ Column {
                     onPut: v => { const was = mon.mine, diff = {}; for (const f of Hypr.monitorFields) if (JSON.stringify(v[f[0]]) !== JSON.stringify(was[f[0]])) diff[f[0]] = v[f[0]]; Displays.change(mon.m, diff); }
                 }
             }
-            Label { visible: !mon.used; leftPadding: 18; topPadding: 8; bottomPadding: 10; text: mon.m.disabled ? "Not used in this mode." : "Shows the same as the laptop."; color: Theme.dim }
+            Label { visible: !mon.used; leftPadding: 18; topPadding: 8; bottomPadding: 10; text: mon.m.disabled ? "Not used in this mode." : "Shows the same as the first screen."; color: Theme.dim }
         }
     }
     Group {

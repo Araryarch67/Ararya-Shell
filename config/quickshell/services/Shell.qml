@@ -45,7 +45,7 @@ Singleton {
     onPlacingChanged: if (!placing && back) { back = false; settings = true; }
 
     function show(name, hover = false, screen = "") {
-        monitor = screen || (Hyprland.focusedMonitor?.name ?? Quickshell.screens[0].name);
+        monitor = screen || (Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? "");
         peek = hover;
         open = name;
     }
@@ -69,4 +69,11 @@ Singleton {
         show(name);
     }
     function close() { open = ""; peek = false; }
+    // the screen it was open on has been unplugged
+    Connections {
+        target: Quickshell
+        function onScreensChanged() { if (root.open !== "" && !Quickshell.screens.some(s => s.name === root.monitor)) root.close(); }
+    }
+    // windows have a fixed size, smaller on small screens
+    function room(w, h) { const m = Hyprland.focusedMonitor; if (!m || !m.scale) return Qt.size(w, h); return Qt.size(Math.min(w, Math.max(640, Math.floor(m.width / m.scale) - 100)), Math.min(h, Math.max(420, Math.floor(m.height / m.scale) - 60))); }
 }

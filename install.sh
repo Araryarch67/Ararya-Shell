@@ -18,6 +18,7 @@ packages=(
     kitty neovim ripgrep lazygit nodejs npm tree-sitter-cli jq unzip dolphin ark ffmpegthumbs kio-extras fastfetch vim
     pipewire wireplumber pipewire-pulse pavucontrol networkmanager network-manager-applet bluez blueman upower power-profiles-daemon brightnessctl
     fd grim slurp wl-clipboard wf-recorder hyprsunset tesseract tesseract-data-eng pacman-contrib pciutils libnotify xdg-utils udisks2 python-gobject alsa-utils restic kdeconnect sshfs dosfstools efibootmgr python gcc pkgconf qt6-base
+    xdg-user-dirs qt6-imageformats rtkit wireless-regdb adwaita-cursors xorg-xrandr mesa-utils
     adw-gtk-theme tela-circle-icon-theme-standard ttf-material-symbols-variable ttf-iosevka-nerd ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji
 )
 videos=(firefox vlc)      # the browser on Super+B, and the player
@@ -202,11 +203,11 @@ say "Setting the colors"
 settings="$conf/quickshell/settings.json"
 if [ -n "$pickcolor" ]; then
     python3 -Ic 'import json,sys,os
-f=sys.argv[1]; d=json.load(open(f)) if os.path.exists(f) else {"welcome": True}
+f=sys.argv[1]; d=json.load(open(f)) if os.path.exists(f) else {"welcome": True, "idleScreen": 12}
 d["palette"]=sys.argv[2]; d["firefox"]=d["firefoxClean"]=sys.argv[3]=="1"
 open(f+".part","w").write(json.dumps(d, indent=4)); os.replace(f+".part", f)' "$settings" "$pickcolor" "$fox"
 fi
-[ -e "$settings" ] || printf '{ "palette": "everblush", "welcome": true, "firefox": true, "firefoxClean": true }\n' > "$settings"
+[ -e "$settings" ] || printf '{ "palette": "everblush", "welcome": true, "firefox": true, "firefoxClean": true, "idleScreen": 12 }\n' > "$settings"
 theme=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("palette", "wallpaper"))' "$settings")
 if [ "$theme" != wallpaper ] || [ ! -e "$conf/quickshell/colors.json" ]; then
     [ "$theme" != wallpaper ] || theme=everblush

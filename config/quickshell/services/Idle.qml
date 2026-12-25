@@ -14,8 +14,8 @@ Singleton {
         add(s.idleScreen, "hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'", "hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'");
         if (s.idleSleep === s.idleSleepAc) add(s.idleSleep, "systemctl suspend");
         else {
-            add(s.idleSleep, "grep -qs 1 /sys/class/power_supply/A*/online || systemctl suspend");
-            add(s.idleSleepAc, "grep -qs 1 /sys/class/power_supply/A*/online && systemctl suspend");
+            add(s.idleSleep, "systemd-ac-power || systemctl suspend");
+            add(s.idleSleepAc, "systemd-ac-power && systemctl suspend");
         }
         return out.join("\n") + "\n";
     }

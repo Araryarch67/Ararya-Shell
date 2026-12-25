@@ -13,7 +13,7 @@ Singleton {
     readonly property real speed: calm ? 0 : fade                        // everything that moves
     readonly property var defaults: ({
         font: "Space Grotesk", fontScale: 1, radius: 25, frame: 10, speed: 1, calm: false,
-        workspaces: 5, pacman: true, showTitle: true, showTray: true, clockIcon: true,
+        workspaces: 5, pacman: true, showTitle: true, showTray: true, clockIcon: true, clock12: false,
         peek: true, osd: true, toasts: true, dnd: 0, eqOn: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], scheme: "scheme-tonal-spot", wallEffect: "reveal", palette: "wallpaper",
         termFont: "Iosevka Nerd Font", termSize: 12, termOpacity: 1,
         boost: false, idleLock: 10, idleScreen: 0, idleSleep: 0, idleSleepAc: 0, clip: true, recSound: "system", updCheck: true, saver: "battery", backupAuto: true, nightAuto: false, nightFrom: 18.5, nightTo: 6, nightTemp: 4000,
@@ -40,6 +40,7 @@ Singleton {
             property bool showTitle: true
             property bool showTray: true
             property bool clockIcon: true
+            property bool clock12: false
             property bool peek: true
             property bool osd: true
             property bool toasts: true
@@ -93,13 +94,13 @@ Singleton {
     Timer { id: save; interval: 300; onTriggered: file.writeAdapter() }
 
     // setelan terminal ditulis ke berkas yang di-include kitty.conf
-    readonly property string kitty: `# Dibuat oleh Ararya Shell Settings\nfont_family ${adapter.termFont}\nfont_size ${adapter.termSize.toFixed(1)}\nbackground_opacity ${adapter.termOpacity.toFixed(2)}\n`
+    readonly property string kitty: `# Written by Ararya Shell Settings\nfont_family ${adapter.termFont}\nfont_size ${adapter.termSize.toFixed(1)}\nbackground_opacity ${adapter.termOpacity.toFixed(2)}\n`
     property bool ready: false
     Component.onCompleted: ready = true
     onKittyChanged: if (ready && !Quickshell.env("ARARYA_INSTALLER")) term.restart()
     Timer {
         id: term
         interval: 400
-        onTriggered: Quickshell.execDetached(["sh", "-c", 'printf %s "$1" > "$HOME/.config/kitty/ararya.conf" && pkill -USR1 -x kitty', "sh", root.kitty])
+        onTriggered: Quickshell.execDetached(["sh", "-c", 'mkdir -p "$HOME/.config/kitty"; printf %s "$1" > "$HOME/.config/kitty/ararya.conf" && pkill -USR1 -x kitty', "sh", root.kitty])
     }
 }

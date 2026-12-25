@@ -56,13 +56,13 @@ Singleton {
         id: scan
         running: true
         command: ["find", "-L", root.folder, "/usr/share/hypr", "-maxdepth", "3", "-type", "f",
-            "(", "-iname", "*.jpg", "-o", "-iname", "*.jpeg", "-o", "-iname", "*.png", ")"]
+            "(", "-iname", "*.jpg", "-o", "-iname", "*.jpeg", "-o", "-iname", "*.png", "-o", "-iname", "*.webp", ")"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const all = text.split("\n").filter(f => f !== "").sort((a, b) => a.localeCompare(b));
                 const mine = all.filter(f => f.startsWith(root.folder + "/"));
                 root.files = mine.concat(all.filter(f => f.startsWith("/usr/share/hypr/wall")));
-                if (!state.path && root.files.length) root.apply(root.files[0]);     // the first night
+                if (root.files.length && (!state.path || !all.includes(state.path) && state.path.startsWith(root.folder + "/"))) root.apply(root.files[0]);     // the first night, or the picture is gone
             }
         }
     }

@@ -13,5 +13,6 @@ Column {
         SetToggle { title: "Window title"; note: "Name of the active window in the middle of the bar"; key: "showTitle" }
         SetToggle { title: "Tray"; note: "Icons of apps running in the background"; key: "showTray" }
         SetToggle { title: "Calendar icon"; note: "Above the clock"; key: "clockIcon" }
+        SetChoice { title: "Clock"; key: "clock12"; options: [{ name: "14:05", value: false }, { name: "2:05 PM", value: true }] }
     }
 }

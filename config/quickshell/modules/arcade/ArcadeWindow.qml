@@ -81,7 +81,7 @@ AppWindow {
                         width: waited.width; height: 26
                         Label { width: 130; elide: Text.ElideRight; text: modelData.app; color: Theme.dim; font.pixelSize: Theme.px(12) }
                         Label { x: 140; width: parent.width - 200; elide: Text.ElideRight; text: modelData.title; font.pixelSize: Theme.px(13) }
-                        Label { anchors.right: parent.right; text: Qt.formatTime(modelData.time, "HH:mm"); color: Theme.dim; font.pixelSize: Theme.px(12) }
+                        Label { anchors.right: parent.right; text: Sys.time(modelData.time); color: Theme.dim; font.pixelSize: Theme.px(12) }
                     }
                 }
             }

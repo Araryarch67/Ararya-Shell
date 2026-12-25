@@ -22,7 +22,7 @@ FocusScope {
         const s = (clock.date.getTime() + 60000 - time) / 1000, d = new Date(time), day = new Date(clock.date); day.setHours(0, 0, 0, 0);
         if (s < 120) return "Now";
         if (s < 3600) return `${Math.floor(s / 60)} min`;
-        if (time >= day.getTime()) return Qt.formatTime(d, "HH:mm");
+        if (time >= day.getTime()) return Sys.time(d);
         return time >= day.getTime() - 86400000 ? "Yesterday" : Qt.formatDate(d, "d MMM");
     }
 

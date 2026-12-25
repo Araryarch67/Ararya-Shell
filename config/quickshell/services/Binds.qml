@@ -13,8 +13,9 @@ Singleton {
     readonly property var order: ["SUPER", "CTRL", "ALT", "SHIFT"]
     readonly property var bits: ({ SUPER: 64, CTRL: 4, ALT: 8, SHIFT: 1 })
 
+    // the number row of keyboards such as AZERTY goes by place (hypr/keyboard.lua): code:10 is the key of 1
     function canon(keys) {
-        const parts = keys.split("+").map(s => s.trim().toUpperCase()).filter(s => s);
+        const parts = keys.split("+").map(s => s.trim().toUpperCase().replace(/^CODE:1(\d)$/, (_, n) => String((Number(n) + 1) % 10))).filter(s => s);
         return [...order.filter(m => parts.includes(m)), ...parts.filter(p => !order.includes(p)).slice(-1)].join(" + ");
     }
     readonly property var back: {
@@ -26,8 +27,8 @@ Singleton {
     readonly property var entries: {
         const out = [], digits = {};
         for (const b of raw) {
-            if (b.key.startsWith("mouse")) continue;
-            const now = canon([...order.filter(m => b.modmask & bits[m]), b.key].join(" + "));
+            if (b.key.startsWith("mouse") || b.key.startsWith("switch:") || b.submap) continue;
+            const now = canon([...order.filter(m => b.modmask & bits[m]), b.key || "code:" + b.keycode].join(" + "));
             const id = custom[now] === false ? now : (back[now] ?? now);
             const m = /^([^:]+):\s*(.+)$/.exec(b.description);
             const e = { ids: [id], now: now, cat: m ? m[1] : "Other", desc: m ? m[2] : (b.description || "Shortcut"), off: custom[id] === false, changed: custom[id] !== undefined, digits: false };

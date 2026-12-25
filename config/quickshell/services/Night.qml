@@ -16,6 +16,7 @@ Singleton {
     property bool missing: false
     onPlannedChanged: forced = null
     function toggle() { forced = !on; }
+    function again() { if (sun.running) pace.restart(); }       // the screen forgets it while sleeping
     function time(h) { const m = Math.round(h * 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; }
 
     // glides between daylight and the chosen warmth
@@ -30,7 +31,8 @@ Singleton {
         running: root.needed && !root.missing
         command: ["setpriv", "--pdeathsig", "TERM", "hyprsunset", "--temperature", "6500"]
         onStarted: settle.restart()
-        onExited: code => { if (code === 127) root.missing = true; }
+        onExited: code => { if (code === 127) root.missing = true; else if (root.needed) retry.start(); }
     }
+    Timer { id: retry; interval: 5000; onTriggered: if (root.needed && !root.missing) sun.running = true }
     Timer { id: settle; interval: 350; onTriggered: pace.restart() }
 }

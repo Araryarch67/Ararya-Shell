@@ -1,0 +1,351 @@
+#!/usr/bin/env python3
+"""What usually goes wrong on Hyprland and Arch, looked for on this computer. For Ararya Shell Settings > Check-up.
+  checkup.py look        one JSON line per check
+  checkup.py fix ID      repairs one of them; asks for the password with pkexec where the system is changed
+Nothing is changed by looking, and "fix" only ever does what its button says."""
+import json, os, re, shutil, subprocess, sys
+from pathlib import Path
+
+HOME, CONF = Path.home(), Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+REL = os.uname().release
+CHECKS, FIXES = [], {}
+
+
+def run(*a, t=12, **k):
+    try: r = subprocess.run(a, capture_output=True, text=True, errors="replace", timeout=t, stdin=subprocess.DEVNULL, **k); return r.returncode, r.stdout
+    except (OSError, subprocess.TimeoutExpired): return 127, ""
+def read(p):
+    try: return Path(p).read_text(errors="replace")
+    except OSError: return ""
+def has(c): return shutil.which(c) is not None
+_pk = None
+def pkg(n):
+    global _pk
+    if _pk is None: _pk = {l.split(" ")[0] for l in run("pacman", "-Q")[1].splitlines()}
+    return n in _pk
+def user(unit): return run("systemctl", "--user", "is-active", unit)[1].strip() == "active"
+def system(unit, what="is-active"): return run("systemctl", what, unit)[1].strip()
+def running(*names):
+    me, out = os.getuid(), []
+    for p in Path("/proc").iterdir():
+        if not p.name.isdigit(): continue
+        try:
+            if p.stat().st_uid == me and read(p / "comm").strip() in [n[:15] for n in names]: out.append(read(p / "comm").strip())
+        except OSError: pass
+    return sorted(set(out))
+def root(script, *a): return subprocess.run(["pkexec", "bash", "-c", script, "ararya", *a], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+def chassis(): return run("hostnamectl", "chassis")[1].strip() in ("laptop", "convertible", "tablet") or bool(list(Path("/sys/class/power_supply").glob("BAT*")))
+
+
+def check(group, name):
+    def d(f): CHECKS.append((f.__name__, group, name, f)); return f
+    return d
+def fix(word, ident=None):
+    def d(f): FIXES[ident or f.__name__[4:]] = (word, f); return f
+    return d
+# a check returns (ok, note) or (ok, note, install) with ok True, False, or None for "good to know"
+
+
+@check("Desktop", "Screen sharing and file dialogs")
+def portal():
+    if not pkg("xdg-desktop-portal-hyprland"): return False, "Sharing your screen needs a package", "xdg-desktop-portal-hyprland"
+    if not user("xdg-desktop-portal"): return False, "The portal is not running, so sharing and file dialogs fail"
+    env = run("systemctl", "--user", "show-environment")[1]
+    if "WAYLAND_DISPLAY=" not in env or "XDG_CURRENT_DESKTOP=Hyprland" not in env: return False, "Background services do not know which desktop runs"
+    return True, "Works"
+@fix("Restart it")
+def fix_portal():
+    subprocess.run(["dbus-update-activation-environment", "--systemd", "WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "HYPRLAND_INSTANCE_SIGNATURE", "PATH"])
+    return subprocess.run(["systemctl", "--user", "restart", "xdg-desktop-portal-hyprland", "xdg-desktop-portal"]).returncode == 0
+
+@check("Desktop", "Only one portal for screens")
+def portals():
+    bad = [p for p in ("xdg-desktop-portal-wlr", "xdg-desktop-portal-gnome") if pkg(p)]
+    return (True, "No other one is in the way") if not bad else (None, ", ".join(bad) + " can take over screen sharing. Remove it when no other desktop needs it")
+
+@check("Desktop", "Password questions")
+def polkit():
+    text = read(CONF / "hypr/hyprland.lua") + read(CONF / "hypr/hyprland.conf")
+    on = running("hyprpolkitagent", "polkit-gnome-au", "polkit-kde-auth", "polkit-mate-aut", "lxqt-policykit-", "quickshell", "qs")
+    return (True, "Answered by " + ("the shell" if {"qs", "quickshell"} & set(on) else on[0])) if on else (False, "Nothing asks for passwords, so apps that need one fail quietly")
+
+@check("Desktop", "Notifications")
+def notes():
+    code, out = run("busctl", "--user", "--json=short", "call", "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "GetServerInformation")
+    m = re.findall(r'"([^"]*)"', out)
+    name = m[m.index("data") + 1] if "data" in m else ""
+    other = running("mako", "dunst", "swaync", "fnott", "deadd-notificat")
+    if other and "quickshell" not in name.lower(): return False, f"{', '.join(other)} takes them, so the shell shows none"
+    return (True, "Shown by the shell") if name else (False, "Nobody shows them")
+@fix("Stop the other")
+def fix_notes():
+    for n in ("mako", "dunst", "swaync", "fnott"):
+        subprocess.run(["systemctl", "--user", "disable", "--now", n], capture_output=True); subprocess.run(["pkill", "-u", str(os.getuid()), "-x", n])
+    return subprocess.run(["bash", str(Path(__file__).with_name("restart.sh"))]).returncode == 0
+
+@check("Desktop", "Other bars and wallpapers")
+def doubles():
+    on = running("waybar", "eww", "ags", "ironbar", "hyprpanel", "hyprpaper", "swww-daemon", "awww-daemon", "swaybg", "mpvpaper", "wpaperd")
+    return (True, "Nothing else draws the desktop") if not on else (None, ", ".join(on) + " also runs. Take it out of the autostart if you see two bars or the wrong picture")
+
+@check("Desktop", "Locks by itself")
+def idle():
+    if not has("hypridle"): return False, "The package hypridle is missing", "hypridle"
+    n = len([1 for p in Path("/proc").iterdir() if p.name.isdigit() and read(p / "comm").strip() == "hypridle"])
+    return (True, "hypridle is running") if n else (False, "hypridle is not running, so the screen never locks")
+@fix("Start it")
+def fix_idle():
+    f = CONF / "hypr/idle-data.conf"
+    if not f.exists(): f.write_text("")
+    subprocess.Popen(["setsid", "-f", "hypridle"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); return True
+
+@check("Desktop", "Hyprland and its parts fit together")
+def fits():
+    code, out = run("hyprctl", "version", "-j")
+    try: v = json.loads(out).get("version") or json.loads(out).get("tag", "").lstrip("v")
+    except ValueError: return None, "Hyprland gave no answer"
+    p = re.search(r"^hyprland\S* (\d[\d.]*)", run("pacman", "-Q", "hyprland")[1], re.M)
+    return (True, "Version " + v) if not p or v.startswith(p[1]) else (False, f"{v} runs, {p[1]} is installed. Log out and in again")
+
+@check("Desktop", "Settings files")
+def configs():
+    if (CONF / "hypr/hyprland.conf").exists() and (CONF / "hypr/hyprland.lua").exists(): return None, "hyprland.conf is also there. The Lua file is used, the other does nothing"
+    bad = run("hyprctl", "configerrors")[1].strip()
+    return (True, "No mistakes") if not bad or bad == "no errors" else (False, bad.split("\n")[0][:140])
+
+@check("Desktop", "Saved passwords")
+def keyring():
+    if not (pkg("gnome-keyring") or pkg("kwallet")): return None, "Apps such as browsers and VS Code forget logins without a keyring", "gnome-keyring"
+    login = "".join(read(f) for f in ("/etc/pam.d/sddm", "/etc/pam.d/login", "/etc/pam.d/greetd", "/etc/pam.d/system-login"))
+    return (True, "Opened when you log in") if re.search(r"pam_(gnome_keyring|kwallet5?)", login) else (None, "Installed, but it asks for its password separately")
+
+@check("Desktop", "Mouse cursor")
+def cursor():
+    name = run("gsettings", "get", "org.gnome.desktop.interface", "cursor-theme")[1].strip().strip("'")
+    dirs = [HOME / ".local/share/icons", HOME / ".icons", Path("/usr/share/icons")]
+    there = lambda n: any((d / n / "cursors").is_dir() or (d / n / "hyprcursors").is_dir() for d in dirs)
+    if there(name) or there("default"): return True, name or "default"
+    return (None, f"{name or 'No theme'} is not installed, so some apps show another cursor", "" if any(there(p.name) for p in Path("/usr/share/icons").iterdir()) else "adwaita-cursors")
+
+@check("Desktop", "Letters of other languages")
+def letters():
+    miss = [n for n, l in (("emoji", ":charset=1F600"), ("Chinese and Japanese", ":charset=4E2D"), ("Arabic", ":charset=0627")) if not run("fc-list", l, "family")[1].strip()]
+    if not miss: return True, "Emoji and other scripts are there"
+    return (False if "emoji" in miss else None), "Shown as empty boxes: " + ", ".join(miss), "noto-fonts" + (" noto-fonts-emoji" if "emoji" in miss else "") + (" noto-fonts-cjk" if "Chinese and Japanese" in miss else "")
+
+@check("Desktop", "Your folders")
+def folders():
+    f = read(CONF / "user-dirs.dirs")
+    d = [os.path.expandvars(x) for x in re.findall(r'^XDG_(?:DOWNLOAD|DOCUMENTS|PICTURES|VIDEOS|MUSIC)_DIR="(.*)"', f, re.M)]
+    gone = [os.path.basename(x) for x in d if not os.path.isdir(x)]
+    if not f: return False, "Downloads, Pictures and the others were never set up"
+    return (True, "Downloads, Pictures and the others exist") if not gone else (False, "Missing: " + ", ".join(gone))
+@fix("Create")
+def fix_folders():
+    if not (CONF / "user-dirs.dirs").exists() and has("xdg-user-dirs-update"): return subprocess.run(["xdg-user-dirs-update"]).returncode == 0
+    for x in re.findall(r'^XDG_\w+_DIR="(.*)"', read(CONF / "user-dirs.dirs"), re.M): Path(os.path.expandvars(x)).mkdir(parents=True, exist_ok=True)
+    return bool(read(CONF / "user-dirs.dirs"))
+
+
+@check("Sleep", "Falls asleep")
+def asleep():
+    n = int(read("/sys/power/suspend_stats/fail").strip() or 0); who = read("/sys/power/suspend_stats/last_failed_dev").strip().split("\n")[0]
+    if not list(Path("/sys/power").glob("state")) or "mem" not in read("/sys/power/state"): return None, "This computer cannot sleep"
+    return (True, {"s2idle": "Light sleep (s2idle)", "deep": "Deep sleep (S3)"}.get((re.search(r"\[(\w+)\]", read("/sys/power/mem_sleep")) or ["", ""])[1], "Ready")) if not n else (None, f"Failed {n} {'time' if n == 1 else 'times'} since the start" + (f", stopped by {who}" if who else ""))
+
+@check("Sleep", "Stays asleep")
+def wakes():
+    log = run("journalctl", "-k", "-b", "--no-pager", "-o", "short-unix", "-g", "PM: suspend (entry|exit)", t=20)[1]
+    t, short, n = None, 0, 0
+    for l in log.splitlines()[-40:]:
+        m = re.match(r"([\d.]+)", l)
+        if not m: continue
+        if "entry" in l: t = float(m[1])
+        elif t: n += 1; short += float(m[1]) - t < 12; t = None
+    if os.path.exists("/etc/udev/rules.d/90-ararya-sleep.rules"): return True, "USB devices cannot wake it"
+    if short >= 2: return False, f"Woke up again within seconds, {short} of {n} times. Often a mouse or a receiver does it"
+    return True, "No early wake-ups" if n else "Not slept since the start"
+@fix("Keep asleep")
+def fix_wakes(): return root("""printf '%s\\n' '# Written by Ararya Shell: mice, keyboards and receivers do not wake the computer. Delete this file to undo' 'ACTION=="add", SUBSYSTEM=="usb", ATTR{power/wakeup}=="*", ATTR{power/wakeup}="disabled"' > /etc/udev/rules.d/90-ararya-sleep.rules
+for f in /sys/bus/usb/devices/*/power/wakeup; do echo disabled > $f; done; exit 0""").returncode == 0
+
+@check("Sleep", "Locked before it sleeps")
+def locks():
+    t = read(CONF / "hypr/hypridle.conf")
+    return (True, "Nobody sees your windows when it wakes") if re.search(r"^\s*before_sleep_cmd\s*=.*lock", t, re.M) else (False, "hypridle.conf has no before_sleep_cmd that locks")
+
+def nvidia(): return os.path.isdir("/sys/module/nvidia_drm")
+@check("Graphics", "NVIDIA and the screens")
+def modeset():
+    if not nvidia(): return
+    on = read("/sys/module/nvidia_drm/parameters/modeset").strip() == "Y"
+    return on, "nvidia_drm.modeset is on" if on else "Screens on this card stay black without nvidia_drm.modeset"
+@fix("Turn on")
+def fix_modeset(): return root("echo 'options nvidia_drm modeset=1 fbdev=1' > /etc/modprobe.d/ararya-nvidia.conf && { ! command -v mkinitcpio >/dev/null || mkinitcpio -P; }").returncode == 0
+
+@check("Graphics", "NVIDIA after sleep")
+def nvsleep():
+    if not nvidia(): return
+    p = read("/proc/driver/nvidia/params")
+    keeps, notif = bool(re.search(r"PreserveVideoMemoryAllocations: [12]", p)), "UseKernelSuspendNotifiers: 1" in p      # new drivers do it by themselves
+    unit = system("nvidia-suspend.service", "is-enabled") == "enabled" and system("nvidia-resume.service", "is-enabled") == "enabled"
+    if keeps and (unit or notif): return True, "Windows keep their picture"
+    return False, "Windows can come back broken or black after sleeping"
+@fix("Repair")
+def fix_nvsleep(): return root("""set -e
+echo 'options nvidia NVreg_PreserveVideoMemoryAllocations=1 NVreg_TemporaryFilePath=/var/tmp' > /etc/modprobe.d/ararya-nvidia-sleep.conf
+systemctl enable nvidia-suspend.service nvidia-hibernate.service nvidia-resume.service
+! command -v mkinitcpio >/dev/null || mkinitcpio -P""").returncode == 0
+
+@check("Graphics", "Drawn by the graphics card")
+def hardware():
+    code, out = run("eglinfo", "-B")
+    if code == 127: return None, "Install mesa-utils to test this", "mesa-utils"
+    r = re.findall(r"(?:OpenGL core profile renderer|OpenGL renderer(?: string)?): (.+)", out)
+    return (True, r[0].split("(")[0].strip()) if r and "llvmpipe" not in r[0] else (False, "The processor draws everything, which is slow and hot. See Drivers")
+
+@check("Graphics", "X11 apps are sharp")
+def x11():
+    code, out = run("hyprctl", "getoption", "xwayland:force_zero_scaling", "-j")
+    return (True, "They follow the scale of the screen") if re.search(r'(?:int|bool)"?: *(?:1|true)', out) else (False, "They are blurry on scaled screens. Turn on xwayland:force_zero_scaling under Hyprland")
+
+
+@check("Sound and Bluetooth", "Sound")
+def sound():
+    down = [u for u in ("pipewire", "wireplumber", "pipewire-pulse") if not user(u)]
+    if down: return False, "Not running: " + ", ".join(down)
+    s = run("wpctl", "status")[1].split("Video")[0]
+    if "Dummy Output" in s: return False, "No sound card was found, only a dummy", "" if pkg("sof-firmware") else "sof-firmware"
+    return True, "PipeWire is running"
+@fix("Restart it")
+def fix_sound(): return subprocess.run(["systemctl", "--user", "restart", "pipewire", "pipewire-pulse", "wireplumber"]).returncode == 0
+
+@check("Sound and Bluetooth", "Sound works in the background without glitches")
+def rtkit(): return (True, "rtkit gives it priority") if pkg("rtkit") else (None, "Sound can crackle when the computer is busy", "rtkit")
+
+@check("Sound and Bluetooth", "Bluetooth")
+def blue():
+    if not list(Path("/sys/class/bluetooth").glob("hci*")): return
+    if not pkg("bluez"): return False, "The package bluez is missing", "bluez bluez-utils"
+    on = system("bluetooth"); en = system("bluetooth", "is-enabled") == "enabled"
+    return (True, "Ready") if on == "active" and en else (False, "Its service does not start by itself" if on == "active" else "Its service is not running")
+@fix("Turn on")
+def fix_blue(): return root("systemctl enable --now bluetooth").returncode == 0
+
+
+@check("Network", "One program manages the network")
+def network():
+    on = [u for u in ("NetworkManager", "systemd-networkd", "dhcpcd", "connman") if system(u) == "active"]
+    if "NetworkManager" not in on: return False, "NetworkManager is not running, so the Wi-Fi list stays empty"
+    return (True, "NetworkManager") if len(on) == 1 else (False, " and ".join(on) + " work against each other, connections drop")
+@fix("Repair")
+def fix_network(): return root("""systemctl enable --now NetworkManager
+for u in dhcpcd connman systemd-networkd; do systemctl is-active -q $u && systemctl disable --now $u; [ $u != systemd-networkd ] || systemctl disable --now systemd-networkd.socket 2>/dev/null; done; exit 0""").returncode == 0
+
+@check("Network", "Clock")
+def clock():
+    on = run("timedatectl", "show", "-P", "NTP")[1].strip() == "yes"
+    return on, "Set from the internet" if on else "Not set by itself. Websites fail when it is wrong"
+@fix("Turn on")
+def fix_clock(): return subprocess.run(["timedatectl", "set-ntp", "true"]).returncode == 0
+
+@check("Network", "Wi-Fi channels of your country")
+def country():
+    if not list(Path("/sys/class/net").glob("*/wireless")): return
+    if not pkg("wireless-regdb"): return None, "Some 5 and 6 GHz networks stay hidden without it", "wireless-regdb"
+    return True, "wireless-regdb is there"
+
+
+@check("System", "Kernel")
+def kernel():
+    ok = os.path.isdir(f"/usr/lib/modules/{REL}/kernel")
+    return ok, REL if ok else "It was updated. Until you restart, USB sticks and VPNs may not work"
+
+@check("System", "Free space")
+def space():
+    low = []
+    for m in dict.fromkeys(("/", "/home", "/boot", "/efi", "/boot/efi")):
+        if not os.path.ismount(m): continue
+        try: s = shutil.disk_usage(m)
+        except OSError: continue
+        if s.free < (60e6 if "boot" in m or "efi" in m else max(5e9, s.total * .04)): low.append(f"{m} has {s.free / 1e9:.1f} GB left")
+    return (True, "Enough") if not low else (False, ", ".join(low))
+
+@check("System", "Memory for heavy days")
+def swap():
+    on = len(read("/proc/swaps").strip().splitlines()) > 1
+    ram = int(re.search(r"MemTotal:\s+(\d+)", read("/proc/meminfo"))[1]) / 1e6
+    return (True, "zram" if "zram" in read("/proc/swaps") else "Swap is on") if on else (False if ram < 20 else None, "No swap. When memory is full, the computer freezes", "")
+@fix("Add zram")
+def fix_swap(): return root("""set -e
+pacman -S --needed --noconfirm zram-generator
+[ -e /etc/systemd/zram-generator.conf ] || printf '%s\\n' '# Written by Ararya Shell' '[zram0]' 'zram-size = min(ram / 2, 8192)' 'compression-algorithm = zstd' > /etc/systemd/zram-generator.conf
+systemctl daemon-reload; systemctl start systemd-zram-setup@zram0""").returncode == 0
+
+@check("System", "SSD care")
+def trim():
+    if not any(read(d / "queue/rotational").strip() == "0" and read(d / "queue/discard_max_bytes").strip() not in ("", "0") for d in Path("/sys/block").iterdir() if d.name.startswith(("sd", "nvme", "mmc"))): return
+    on = system("fstrim.timer", "is-enabled") == "enabled" or "discard" in read("/proc/mounts")
+    return (True, "Tidied every week") if on else (None, "It stays faster when it is tidied every week")
+@fix("Turn on")
+def fix_trim(): return root("systemctl enable --now fstrim.timer").returncode == 0
+
+@check("System", "Broken services")
+def failed():
+    l = [x.split()[0] for x in run("systemctl", "--failed", "--plain", "--no-legend")[1].splitlines() if x.split()] + [x.split()[0] for x in run("systemctl", "--user", "--failed", "--plain", "--no-legend")[1].splitlines() if x.split()]
+    return (True, "None") if not l else (None, ", ".join(l[:4]) + (f" and {len(l) - 4} more" if len(l) > 4 else ""))
+
+@check("System", "Settings files that wait after updates")
+def pacnew():
+    l = [f for f in run("find", "/etc", "-name", "*.pacnew")[1].splitlines() if f]
+    return (True, "None") if not l else (None, f"{len(l)}: " + ", ".join(os.path.basename(f) for f in l[:3]) + ". Compare them with pacdiff")
+
+@check("System", "Package manager")
+def pacman():
+    lock = Path("/var/lib/pacman/db.lck")
+    if not lock.exists(): return True, "Ready"
+    busy = run("pgrep", "-x", "pacman|yay|paru|pamac|packagekitd")[1].strip()
+    return (None, "Something is installing right now") if busy else (False, "Locked since an update was cut off")
+@fix("Unlock")
+def fix_pacman(): return root("pgrep -x 'pacman|yay|paru|pamac|packagekitd' >/dev/null && exit 1; rm -f /var/lib/pacman/db.lck").returncode == 0
+
+@check("System", "Processor fixes")
+def microcode():
+    c = read("/proc/cpuinfo"); p = "intel-ucode" if "GenuineIntel" in c else "amd-ucode" if "AuthenticAMD" in c else ""
+    if not p or "hypervisor" in c.split("\n\n")[0]: return
+    return (True, p) if pkg(p) else (False, "Security fixes of the maker are missing", p)
+
+@check("System", "Power modes")
+def power():
+    if not chassis(): return
+    on = [u for u in ("power-profiles-daemon", "tuned", "tlp", "auto-cpufreq") if system(u) == "active"]
+    if len(on) > 1 and not (set(on) <= {"tuned", "tuned-ppd"}): return False, " and ".join(on) + " work against each other"
+    return (True, on[0]) if on else (None, "The battery lasts longer with one", "power-profiles-daemon")
+
+@check("System", "Logs")
+def logs():
+    m = re.search(r"take up ([\d.]+)([KMGT])", run("journalctl", "--disk-usage")[1])
+    big = m and (m[2] == "T" or m[2] == "G" and float(m[1]) > 1.5)
+    return (True, f"{m[1]} {m[2]}B" if m else "Small") if not big else (None, f"They use {m[1]} GB")
+@fix("Shrink")
+def fix_logs(): return root("journalctl --rotate --vacuum-size=300M").returncode == 0
+
+
+def look():
+    for i, group, name, f in CHECKS:
+        try: r = f()
+        except Exception as e: r = (None, "Could not be checked: " + str(e)[:80])
+        if r is None: continue
+        ok, note, *more = r
+        install = more[0] if more else ""
+        word = "" if ok else "Install" if install else FIXES[i][0] if i in FIXES and not (i == "swap" and not has("pacman")) else ""
+        if i == "pacman" and ok is None or i == "sound" and "dummy" in note: word = word if install else ""
+        print(json.dumps({"id": i, "group": group, "name": name, "ok": ok, "note": note, "fix": word, "install": install}), flush=True)
+    print(json.dumps({"done": True}), flush=True)
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:] or [""]
+    if a[0] == "look": look()
+    elif a[0] == "fix" and len(a) == 2 and a[1] in FIXES: sys.exit(0 if FIXES[a[1]][1]() else 1)
+    else: sys.exit(__doc__)

@@ -69,7 +69,7 @@ Item {
                 Icon { visible: Config.s.clockIcon; anchors.horizontalCenter: parent.horizontalCenter; text: "calendar_month"; color: Theme.accent }
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: Qt.formatDateTime(clock.date, "HH\nmm")
+                    text: Sys.hours(clock.date) + "\n" + Qt.formatDateTime(clock.date, "mm")
                     lineHeight: 0.92
                     color: Theme.accent
                     bold: true; font { pixelSize: Theme.px(14) }

@@ -7,6 +7,7 @@ var list = [
     { id: "displays", name: "Displays", icon: "desktop_windows", file: "PageDisplays.qml", find: "monitor screen resolution hz scale hdmi night light rotation" },
     { id: "power", name: "Power and battery", icon: "battery_charging_full", file: "PagePower.qml", find: "charge brightness sleep lock idle performance" },
     { id: "drivers", name: "Drivers", icon: "memory", file: "PageDrivers.qml", find: "nvidia intel amd gpu vulkan opengl graphics firmware" },
+    { id: "checkup", name: "Check-up", icon: "stethoscope", file: "PageCheckup.qml", find: "problem fix repair broken screen sharing sleep wake keyring portal doctor help" },
     { id: "gaming", name: "Gaming", icon: "sports_esports", file: "PageGaming.qml", find: "steam proton wine" },
     { id: "apps", name: "Default apps", icon: "apps", file: "PageApps.qml", find: "browser video image open with" },
     { id: "system", name: "Date and system", icon: "schedule", file: "PageSystem.qml", find: "time zone clock hostname name keyboard" },

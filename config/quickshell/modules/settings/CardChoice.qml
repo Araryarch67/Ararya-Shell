@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
 import qs.config
+import qs.services
 import qs.components
 
 // Which graphics card works for which app, and tools for AI (scripts/gpu.py)
@@ -108,7 +109,7 @@ Column {
                 note: root.trying && root.trying === modelData.try ? "Calculating..." : r ? r.text : modelData.note + (s && !s.have && root.sizes[modelData.id] ? `. Downloads ${root.human(root.sizes[modelData.id])}` : "")
                 Icon { visible: !!set_.r; anchors.verticalCenter: parent.verticalCenter; size: 20; filled: true; text: set_.r?.ok ? "check_circle" : "error"; color: set_.r?.ok ? Theme.accent : Theme.critical }
                 Btn { visible: !!set_.modelData.try && ((set_.s?.have ?? false) || set_.modelData.id === "cuda"); icon: "play_arrow"; word: "Try"; onClicked: root.test(set_.modelData.try) }
-                Btn { visible: !!set_.s && !set_.s.have; main: true; icon: "download"; word: "Install"; onClicked: Quickshell.execDetached(["kitty", "--title", "Ararya Drivers", "python3", "-I", root.script, "install", set_.modelData.id]) }
+                Btn { visible: !!set_.s && !set_.s.have; main: true; icon: "download"; word: "Install"; onClicked: Quickshell.execDetached(DefaultApps.terminal(["python3", "-I", root.script, "install", set_.modelData.id])) }
                 Label { visible: set_.s?.have ?? false; anchors.verticalCenter: parent.verticalCenter; text: "Installed"; color: Theme.dim }
             }
         }

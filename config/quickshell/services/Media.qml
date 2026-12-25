@@ -10,7 +10,8 @@ Singleton {
     readonly property real progress: player && player.length > 0 ? Math.min(1, player.position / player.length) : 0
     function clock(s) {
         s = Math.max(0, Math.floor(s || 0));
-        return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+        const m = Math.floor(s / 60) % 60, h = Math.floor(s / 3600);
+        return `${h ? h + ":" + String(m).padStart(2, "0") : m}:${String(s % 60).padStart(2, "0")}`;
     }
     Timer {
         interval: 1000; repeat: true; triggeredOnStart: true

@@ -16,13 +16,17 @@ Singleton {
     readonly property bool second: others.length > 0
     readonly property string mode: second ? (Config.s.displayModes[key(others[0])] ?? "extend") : "internal"
     readonly property var modes: [
-        { id: "internal", name: "Laptop only" },
+        { id: "internal", name: laptop ? "Laptop only" : "First screen only" },
         { id: "mirror", name: "Duplicate" },
         { id: "extend", name: "Extend" },
         { id: "external", name: "Second screen only" }
     ]
     function modeName(id) { return modes.find(m => m.id === id)?.name ?? ""; }
-    function inside(name) { return /^(eDP|LVDS|DSI)/.test(name); }
+    // a desktop computer has no screen of its own: the first monitor takes that place (the same in hypr/displays.lua)
+    function builtin(name) { return /^(eDP|LVDS|DSI)/.test(name); }
+    readonly property bool laptop: list.some(m => builtin(m.name))
+    readonly property string first: laptop ? "" : list.map(m => m.name).sort((a, b) => a < b ? -1 : 1)[0] ?? ""
+    function inside(name) { return builtin(name) || name === first; }
     // two of the same kind without a serial number: only their plug tells them apart
     function key(m) { return inside(m.name) || !m.description || list.filter(o => o.description === m.description).length > 1 ? m.name : m.description; }
     readonly property string set: others.map(key).sort().join("|")
@@ -44,7 +48,7 @@ Singleton {
         Config.s.displayPlaces = all;
         write();
     }
-    function label(m) { return inside(m.name) ? "Laptop screen" : ([m.make, m.model].filter(s => s).join(" ") || m.name); }
+    function label(m) { return builtin(m.name) ? "Laptop screen" : ([m.make, m.model].filter(s => s).join(" ") || m.name); }
     function saved(m) { return Config.s.displaySaved[key(m)] ?? {}; }
 
     function setMode(id) {
@@ -129,7 +133,7 @@ Singleton {
                 try { now = JSON.parse(text).filter(m => m.name !== "FALLBACK"); } catch (e) { return; }
                 const old = root.list.map(m => m.name);
                 root.list = now;
-                const fresh = now.filter(m => !root.inside(m.name) && !old.includes(m.name));
+                const fresh = now.filter(m => !root.inside(m.name) && now.length > 1 && !old.includes(m.name));
                 if (old.length > now.length && Shell.open === "displays") Shell.close();
                 if (root.loaded && fresh.length > 0) root.arrived(fresh[0]);
                 root.loaded = true;

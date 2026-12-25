@@ -3,3 +3,5 @@ __pycache__/
 *.so
 config/quickshell/settings.json
 config/quickshell/colors.json
+config/quickshell/*.good
+config/quickshell/*.broken

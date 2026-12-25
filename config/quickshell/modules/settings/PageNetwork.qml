@@ -117,7 +117,7 @@ Column {
         title: "Share this connection"
         SetRow {
             title: "Hotspot"; note: !root.st?.dnsmasq ? "Needs the small package dnsmasq" : Net.now ? "Your Wi-Fi connection pauses while it runs, sharing works best over the cable" : "Other devices use the internet of this computer"
-            Btn { visible: !root.st?.dnsmasq; icon: "download"; word: "Install"; onClicked: Quickshell.execDetached(["kitty", "--title", "Ararya Shell", "sh", "-c", "sudo pacman -S --needed dnsmasq; echo; read -rp 'Press Enter to close'"]) }
+            Btn { visible: !root.st?.dnsmasq; icon: "download"; word: "Install"; onClicked: Quickshell.execDetached(DefaultApps.terminal(["sh", "-c", "sudo pacman -S --needed dnsmasq; echo; read -rp 'Press Enter to close'"])) }
             Toggle { enabled: root.st?.dnsmasq ?? false; on: root.spot?.on ?? false; onToggled: { if (on) Net.go("hotspot", { on: false }); else if (!hot.visible) hot.visible = true; else hot.go(); } }
         }
         Column {

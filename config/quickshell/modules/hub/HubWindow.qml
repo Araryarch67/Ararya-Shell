@@ -12,8 +12,9 @@ FloatingWindow {
     id: win
     title: "Ararya Hub"
     color: Theme.base
-    implicitWidth: 1040; implicitHeight: 720
-    minimumSize: Qt.size(1040, 720); maximumSize: Qt.size(1040, 720)
+    property size fit: Shell.room(1040, 720)
+    implicitWidth: fit.width; implicitHeight: fit.height
+    minimumSize: fit; maximumSize: fit
     onClosed: Shell.hub = false
     readonly property var apps: [
         { id: "settings", name: "Settings", icon: "settings", petals: 8, note: "Wi-Fi, sound, look, everything", state: Config.s.palette === "wallpaper" ? "Colors from the wallpaper" : "", find: "ararya shell preferences", go: () => Shell.settings = true },

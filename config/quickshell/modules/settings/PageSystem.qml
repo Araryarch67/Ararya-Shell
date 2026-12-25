@@ -26,7 +26,7 @@ Column {
 
     Group {
         title: "Date and time"
-        SetRow { title: Qt.formatDateTime(clock.date, "dddd, d MMMM yyyy"); note: root.facts.ntp === "yes" ? root.facts.synced === "yes" ? "Exact, from the internet" : "Waiting for the internet" : "Kept by this computer alone"; Label { anchors.verticalCenter: parent.verticalCenter; text: Qt.formatDateTime(clock.date, "HH:mm"); bold: true; font.pixelSize: Theme.px(24) } }
+        SetRow { title: Qt.formatDateTime(clock.date, "dddd, d MMMM yyyy"); note: root.facts.ntp === "yes" ? root.facts.synced === "yes" ? "Exact, from the internet" : "Waiting for the internet" : "Kept by this computer alone"; Label { anchors.verticalCenter: parent.verticalCenter; text: Sys.time(clock.date); bold: true; font.pixelSize: Theme.px(24) } }
         SetRow { title: "Set by itself"; note: "Uses time servers on the internet"; Toggle { on: root.facts.ntp === "yes"; onToggled: root.set("timedatectl", "set-ntp", on ? "false" : "true") } }
         SetRow { title: "Time zone"; note: (root.facts.zone ?? "").replace(/_/g, " "); Btn { icon: root.picking ? "close" : "public"; word: root.picking ? "Close" : "Change"; onClicked: root.picking = !root.picking } }
         Column {

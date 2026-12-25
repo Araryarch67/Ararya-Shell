@@ -25,12 +25,25 @@ local function rule(name, desc, extra)
     hl.monitor(r)
 end
 
+-- a closed laptop with a screen connected uses only that screen
+local shut = false
+do
+    local p = io.popen("cat /proc/acpi/button/lid/*/state 2>/dev/null")
+    if p then shut = (p:read("a") or ""):find("closed") ~= nil; p:close() end
+end
+
 local last
 local function apply(first)
-    local panel, others, dark = data.internal or "eDP-1", {}, false
+    local panel, others, dark, found, zoom = data.internal or "eDP-1", {}, false, false, "auto"
     for _, m in ipairs(hl.get_monitors({ all = true }) or hl.get_monitors() or {}) do
-        if internal(m.name) then panel = m.name; dark = m.enabled == false
-        elseif not placeholder(m.name) then others[#others + 1] = { name = m.name, desc = (m.description or "") ~= "" and m.description or m.name } end
+        if internal(m.name) then panel = m.name; found = true; dark = m.enabled == false
+        elseif not placeholder(m.name) then others[#others + 1] = { name = m.name, desc = (m.description or "") ~= "" and m.description or m.name, tall = m.height or 0 } end
+    end
+    -- a desktop computer: the first monitor takes the place of the laptop screen, so "only this one" never leaves you in the dark
+    if not found and others[1] then
+        table.sort(others, function(a, b) return a.name < b.name end)
+        local main = table.remove(others, 1)
+        panel, zoom = main.name, main.tall >= 2160 and 1.5 or 1     -- TVs report made-up sizes, so "auto" would zoom in
     end
     -- two of the same kind without a serial number: only their plug tells them apart
     local many = {}
@@ -43,6 +56,7 @@ local function apply(first)
     table.sort(others, function(a, b) return a.name < b.name end)
     -- every monitor remembers its own mode
     local mode = others[1] and modes[others[1].desc] or "extend"
+    if shut and found and #others > 0 then mode = "external" end
     local key = mode
     for _, o in ipairs(others) do key = key .. "|" .. o.name end
     if not first and key == last then return end
@@ -59,7 +73,7 @@ local function apply(first)
     end
     if mode == "external" and #others > 0 then hl.monitor({ output = panel, disabled = true })
     else
-        rule(panel, panel, { disabled = false, at = "0x0", zoom = "auto" })
+        rule(panel, panel, { disabled = false, at = "0x0", zoom = zoom })
         -- a screen that is already off only comes back with a reload
         if dark and not first then hl.exec_cmd("hyprctl reload") end
     end
@@ -72,5 +86,7 @@ local function check()
     hl.timer(function() apply() end, { timeout = 150, type = "oneshot" })
     hl.timer(function() apply() end, { timeout = 800, type = "oneshot" })
 end
+hl.bind("switch:on:Lid Switch", function() shut = true; apply() end, { locked = true, description = "Laptop closed" })
+hl.bind("switch:off:Lid Switch", function() shut = false; apply() end, { locked = true, description = "Laptop opened" })
 hl.on("monitor.added", check)
 hl.on("monitor.removed", check)

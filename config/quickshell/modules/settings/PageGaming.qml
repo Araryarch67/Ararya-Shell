@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
+import qs.services
 import qs.components
 
 // Packages games need, with one button that installs whatever is missing
@@ -48,7 +49,7 @@ Column {
                 width: word.implicitWidth + 36; height: 38; radius: 19
                 color: Theme.accent
                 Label { id: word; anchors.centerIn: parent; text: "Install all"; bold: true; color: Theme.accentText }
-                StateLayer { tint: Theme.accentText; onClicked: Quickshell.execDetached(["kitty", "--title", "Game packages", root.script, "install"]) }
+                StateLayer { tint: Theme.accentText; onClicked: Quickshell.execDetached(DefaultApps.terminal([root.script, "install"])) }
             }
             Icon { visible: root.loaded && root.missing === 0; text: "check_circle"; size: 24; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
         }

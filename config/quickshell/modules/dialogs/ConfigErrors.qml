@@ -4,6 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.config
+import qs.services
 import qs.components
 import qs.modules.auth
 import qs.modules.settings
@@ -41,7 +42,7 @@ Scope {
         }
     }
     function edit(e) {
-        Quickshell.execDetached(["kitty", "sh", "-c", 'e=$(command -v nvim || command -v vim || command -v nano); case "$e" in *nano) exec "$e" "+$2" "$1";; *) exec "$e" "+$2" -- "$1";; esac', "sh", e.file || home + "/.config/hypr/hyprland.lua", String(e.line || 1)]);
+        Quickshell.execDetached(DefaultApps.terminal(["sh", "-c", 'e=$(command -v nvim || command -v vim || command -v nano); case "$e" in *nano) exec "$e" "+$2" "$1";; *) exec "$e" "+$2" -- "$1";; esac', "sh", e.file || home + "/.config/hypr/hyprland.lua", String(e.line || 1)]));
     }
     LazyLoader {
         active: root.alive

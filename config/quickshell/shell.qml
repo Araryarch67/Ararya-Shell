@@ -38,6 +38,8 @@ ShellRoot {
     readonly property var updates: Updates
     readonly property var saver: Saver
     readonly property var idle: Idle
+    // the power button opens the session menu (hyprland.lua) instead of switching off at once
+    Process { running: true; command: ["setpriv", "--pdeathsig", "TERM", "systemd-inhibit", "--what=handle-power-key", "--who=Ararya Shell", "--why=The power button opens a menu", "--mode=block", "sleep", "infinity"] }
     readonly property var motion: Motion
     readonly property var score: Score
     readonly property var rounds: Focus
@@ -107,6 +109,7 @@ ShellRoot {
         target: "night"
         function toggle(): void { Night.toggle(); }
         function get(): bool { return Night.on; }
+        function again(): void { Night.again(); }
     }
     IpcHandler {
         target: "session"

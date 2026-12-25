@@ -8,6 +8,7 @@ local here = (debug.getinfo(1, "S").source:match("^@(.*/)")) or ""
 local ok, data = pcall(dofile, here .. "gui-data.lua")
 if not ok or type(data) ~= "table" then data = {} end
 local edits, added = data.edits or {}, data.added or {}
+M.config = data.config or {}
 local seen, problems, done = {}, {}, false
 
 local function text(s) return '"' .. s:gsub('[%c"\\]', function(c) return ("\\u%04x"):format(c:byte()) end) .. '"' end

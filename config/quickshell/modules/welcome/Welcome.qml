@@ -12,8 +12,9 @@ FloatingWindow {
     id: win
     title: "Welcome to Ararya Shell"
     color: Theme.base
-    implicitWidth: 1000; implicitHeight: 660
-    minimumSize: Qt.size(1000, 660); maximumSize: Qt.size(1000, 660)
+    property size fit: Shell.room(1000, 660)
+    implicitWidth: fit.width; implicitHeight: fit.height
+    minimumSize: fit; maximumSize: fit
     property int page: 0
     property int last: 0
     function leave() { Config.s.welcome = false; Shell.welcome = false; }

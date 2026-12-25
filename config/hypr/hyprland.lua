@@ -88,6 +88,12 @@ if hasGpu and type(gpu) == "table" then for k, v in pairs(gpu) do hl.env(k, v) e
 
 -- Questions of Hyprland itself ("not responding") are asked by the shell: scripts/bin comes first
 local shellBin = os.getenv("HOME") .. "/.config/quickshell/scripts/bin"
+-- Programs that would otherwise run blurry or blank on Wayland
+hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")     -- Discord, VS Code, Slack
+hl.env("MOZ_ENABLE_WAYLAND", "1")
+hl.env("QT_AUTO_SCREEN_SCALE_FACTOR", "1")
+hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
+hl.env("_JAVA_AWT_WM_NONREPARENTING", "1")         -- Java programs stay grey without it
 local path = os.getenv("PATH") or "/usr/local/bin:/usr/bin"
 if not path:find(shellBin, 1, true) then hl.env("PATH", shellBin .. ":" .. path) end
 
@@ -254,8 +260,11 @@ hl.config({
 
     misc = {
         allow_session_lock_restore = true, -- lets hyprlock take over if the lock screen crashes
-        force_default_wallpaper = -1,    -- Set to 0 or 1 to disable the anime mascot wallpapers
-        disable_hyprland_logo   = false, -- If true disables the random hyprland logo / anime girl background. :(
+        force_default_wallpaper = 0,
+        disable_hyprland_logo   = true,  -- the shell draws the wallpaper; without this the logo flashes first
+        background_color        = "rgb(0c0d10)",
+        key_press_enables_dpms  = true,  -- any key or a move of the mouse wakes a dark screen, also when hypridle has died
+        mouse_move_enables_dpms = true,
     },
 })
 
@@ -275,12 +284,13 @@ hl.config({
 ---- INPUT ----
 ---------------
 
+local kb = require("keyboard")     -- the layout this computer was installed with
 hl.config({
     input = {
-        kb_layout  = "us",
-        kb_variant = "",
-        kb_model   = "",
-        kb_options = "",
+        kb_layout  = kb.layout,
+        kb_variant = kb.variant,
+        kb_model   = kb.model,
+        kb_options = kb.options,
         kb_rules   = "",
 
         follow_mouse = 1,
@@ -310,7 +320,7 @@ local mainMod = "SUPER" -- Sets "Windows" key as main modifier
 -- Example binds, see https://wiki.hypr.land/configuring/core/binds/ for more
 local closeWindowBind = hl.bind(mainMod .. " + Q", hl.dsp.window.close(), { description = "Windows: Close window" })
 -- closeWindowBind:set_enabled(false)
-hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"), { description = "System: Exit Hyprland" })
+hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("qs ipc call session toggle || hyprctl dispatch 'hl.dsp.exit()'"), { description = "System: Log out, restart or shut down" })
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager), { description = "Apps: File manager" })
 hl.bind(mainMod .. " + F", hl.dsp.window.float({ action = "toggle" }), { description = "Windows: Toggle floating" })
 -- Super alone; "release" keeps it quiet when Super is part of another shortcut
@@ -327,7 +337,7 @@ hl.bind(mainMod .. " + down",  hl.dsp.focus({ direction = "down" }), { descripti
 -- Switch workspaces with mainMod + [0-9]
 -- Move active window to a workspace with mainMod + SHIFT + [0-9]
 for i = 1, 10 do
-    local key = i % 10 -- 10 maps to key 0
+    local key = kb.digit(i % 10) -- 10 maps to key 0
     hl.bind(mainMod .. " + " .. key,             hl.dsp.focus({ workspace = i}), { description = "Workspaces: Go to workspace" })
     hl.bind(mainMod .. " + SHIFT + " .. key,     hl.dsp.window.move({ workspace = i }), { description = "Workspaces: Send window to workspace" })
     hl.bind(mainMod .. " + ALT + " .. key,       hl.dsp.window.move({ workspace = i }), { description = "Workspaces: Send window to workspace" })
@@ -336,6 +346,18 @@ end
 -- Example special workspace (scratchpad)
 hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"), { description = "Workspaces: Toggle scratchpad" })
 hl.bind(mainMod .. " + ALT + S",   hl.dsp.window.move({ workspace = "special:magic" }), { description = "Workspaces: Send window to scratchpad" })
+
+-- Send every key to the app, for virtual machines and remote desktops. The same keys bring the shortcuts back
+hl.bind(mainMod .. " + SHIFT + Escape", function()
+    hl.dispatch(hl.dsp.submap("passthru"))
+    hl.exec_cmd("notify-send -a 'Ararya Shell' 'All keys go to the app' 'Super + Shift + Esc brings your shortcuts back'")
+end, { description = "System: Send all keys to the app" })
+hl.define_submap("passthru", function()
+    hl.bind(mainMod .. " + SHIFT + Escape", function()
+        hl.dispatch(hl.dsp.submap("reset"))
+        hl.exec_cmd("notify-send -a 'Ararya Shell' 'Your shortcuts are back'")
+    end, { description = "System: Send all keys to the app" })
+end)
 
 -- Scroll through existing workspaces with mainMod + scroll
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }), { description = "Workspaces: Cycle workspaces" })
@@ -346,12 +368,16 @@ hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true, descr
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "Windows: Resize window" })
 
 -- Laptop multimedia keys for volume and LCD brightness
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true, description = "Media: Volume up" })
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true, description = "Media: Volume up" })
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true, description = "Media: Volume down" })
 hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true, repeating = true, description = "Media: Mute sound" })
 hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   { locked = true, repeating = true, description = "Media: Mute microphone" })
-hl.bind("XF86MonBrightnessUp",  hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"),                  { locked = true, repeating = true, description = "Media: Brighten screen" })
-hl.bind("XF86MonBrightnessDown",hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"),                  { locked = true, repeating = true, description = "Media: Dim screen" })
+hl.bind("XF86MonBrightnessUp",  hl.dsp.exec_cmd("~/.config/quickshell/scripts/light.sh up"),                  { locked = true, repeating = true, description = "Media: Brighten screen" })
+hl.bind("XF86MonBrightnessDown",hl.dsp.exec_cmd("~/.config/quickshell/scripts/light.sh down"),                  { locked = true, repeating = true, description = "Media: Dim screen" })
+
+hl.bind("XF86KbdBrightnessUp",   hl.dsp.exec_cmd("brightnessctl -q -d '*::kbd_backlight' set 20%+"), { locked = true, repeating = true, description = "Media: Brighten keyboard" })
+hl.bind("XF86KbdBrightnessDown", hl.dsp.exec_cmd("brightnessctl -q -d '*::kbd_backlight' set 20%-"), { locked = true, repeating = true, description = "Media: Dim keyboard" })
+hl.bind("XF86PowerOff", hl.dsp.exec_cmd("qs ipc call session toggle"), { description = "System: Power button" })   -- the shell keeps it from switching off at once
 
 -- Requires playerctl
 hl.bind("XF86AudioNext",  hl.dsp.exec_cmd("playerctl next"),       { locked = true, description = "Media: Next track" })
@@ -392,6 +418,42 @@ hl.window_rule({
     no_focus = true,
 })
 
+-- A film or a game with a controller does not count as "nobody is here"
+hl.window_rule({
+    name  = "awake-in-fullscreen",
+    match = { fullscreen = true },
+    idle_inhibit = "fullscreen",
+})
+
+-- The small video of a browser floats in a corner and follows you to every workspace
+hl.window_rule({
+    name  = "picture-in-picture",
+    match = { title = "^(Picture-in-Picture|Picture in picture)$" },
+    float = true, pin = true, keep_aspect_ratio = true,
+    size  = "monitor_w*0.28 monitor_h*0.28", move = "monitor_w*0.70 monitor_h*0.68",
+})
+
+-- Windows that only ask something float in the middle instead of splitting your work
+hl.window_rule({
+    name  = "dialogs",
+    match = { class = "^(xdg-desktop-portal-gtk|org\\.pulseaudio\\.pavucontrol|nm-connection-editor|blueman-manager|qt[56]ct|org\\.kde\\.polkit.*|zenity)$" },
+    float = true, center = true,
+})
+
+-- The mouse stays inside a game that fills the screen
+hl.window_rule({
+    name  = "game-mouse",
+    match = { content = "game", fullscreen = true },
+    confine_pointer = true,
+})
+
+-- Shows windows to X11 programs that share the screen (Zoom, old Discord); never seen itself
+hl.window_rule({
+    name  = "xwayland-video-bridge",
+    match = { class = "xwaylandvideobridge" },
+    no_initial_focus = true, no_focus = true, no_anim = true, no_blur = true, max_size = { 1, 1 }, opacity = 0.0,
+})
+
 -- Layer rules also return a handle.
 -- layar beku untuk screenshot muncul seketika, tanpa animasi
 hl.layer_rule({
@@ -422,11 +484,11 @@ hl.window_rule({
 ---------------------------
 
 hl.on("hyprland.start", function ()
-    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE QT_PLUGIN_PATH QT_QPA_PLATFORMTHEME")
-    hl.exec_cmd("systemctl --user start hyprpolkitagent")
+    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY PATH XDG_CURRENT_DESKTOP XDG_SESSION_TYPE HYPRLAND_INSTANCE_SIGNATURE QT_PLUGIN_PATH QT_QPA_PLATFORMTHEME XCURSOR_SIZE XCURSOR_THEME; systemctl --user try-restart xdg-desktop-portal-hyprland xdg-desktop-portal")
+    hl.exec_cmd("command -v qs >/dev/null || systemctl --user start hyprpolkitagent")   -- the shell asks for passwords itself; two at once get in each other's way
     hl.exec_cmd("if command -v qs >/dev/null; then ~/.config/quickshell/scripts/run.sh; else waybar; fi") -- starts the shell again if it dies
     -- notifikasi ditangani Ararya Shell; untuk kembali ke mako: hl.exec_cmd("mako")
-    hl.exec_cmd("hypridle")
+    hl.exec_cmd("cd ~/.config/hypr && { [ -e idle-data.conf ] || : > idle-data.conf; }; exec hypridle")
     hl.exec_cmd("nm-applet --indicator")
     hl.exec_cmd("blueman-applet")
 end)
@@ -464,8 +526,8 @@ hl.bind(mainMod .. " + I", hl.dsp.exec_cmd("qs ipc call settings toggle"), { des
 hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("qs ipc call displays toggle"), { description = "System: Displays" })
 hl.bind(mainMod .. " + X", hl.dsp.exec_cmd("qs ipc call session toggle"), { description = "System: Session menu" })
 hl.bind(mainMod .. " + K", hl.dsp.exec_cmd("qs ipc call cheatsheet toggle"), { description = "System: Shortcut list" })
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("loginctl lock-session"), { description = "System: Lock screen" })
-hl.bind("Print", hl.dsp.exec_cmd("grim ~/Pictures/Screenshots/$(date +%Y%m%d-%H%M%S).png"), { description = "System: Screenshot full screen" })
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("pidof -q hypridle && loginctl lock-session || ~/.config/hypr/scripts/lock.sh"), { description = "System: Lock screen" })
+hl.bind("Print", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot-area.sh full"), { description = "System: Screenshot full screen" })
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot-area.sh"), { description = "System: Screenshot area" })
 hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("qs ipc call screenshot record"), { description = "System: Record the screen, or stop" })
 hl.bind(mainMod .. " + SHIFT + D", hl.dsp.exec_cmd("qs ipc call screenshot draw"), { description = "System: Screenshot and draw on it" })

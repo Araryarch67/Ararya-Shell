@@ -3,6 +3,7 @@ import QtQuick.Effects
 import Quickshell
 import qs.config
 import qs.components
+import qs.services
 
 // Frame of the Ararya apps: name and pages on the left, the page on the right.
 // pages: [{ name, icon, badge, body: Component }]
@@ -18,8 +19,10 @@ FloatingWindow {
     property Item item: body.item
     signal quit()
     color: Theme.base
-    implicitWidth: wide; implicitHeight: tall
-    minimumSize: Qt.size(wide, tall); maximumSize: Qt.size(wide, tall)   // a fixed size makes Hyprland float it
+    property size fit: Shell.room(wide, tall)
+    Component.onCompleted: fit = fit       // stays as it opened
+    implicitWidth: fit.width; implicitHeight: fit.height
+    minimumSize: fit; maximumSize: fit   // a fixed size makes Hyprland float it
     onClosed: quit()
 
     FocusScope {

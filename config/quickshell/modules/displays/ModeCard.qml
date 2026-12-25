@@ -34,7 +34,7 @@ Rectangle {
         y: 24; width: 92; height: 40
         // laptop
         Screen { id: lap; x: 0; y: 11; width: 36; height: 24; lit: root.mode !== "external"; num: "1" }
-        Rectangle { x: -4; y: 37; width: 44; height: 3; radius: 1.5; color: lap.lit ? Theme.accent : Theme.dim }
+        Rectangle { x: Displays.laptop ? -4 : 9; y: 37; width: Displays.laptop ? 44 : 18; height: 3; radius: 1.5; color: lap.lit ? Theme.accent : Theme.dim }
         // second screen
         Screen { id: mon; x: 44; y: 0; width: 48; height: 31; lit: root.mode !== "internal"; num: root.mode === "extend" ? "2" : "1" }
         Rectangle { x: 66; y: 31; width: 4; height: 6; color: mon.lit ? Theme.accent : Theme.dim }

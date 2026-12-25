@@ -28,8 +28,9 @@ FloatingWindow {
     property bool naming: false           // a new folder is being named
     title: q.title || (save ? "Save a file" : folders ? "Choose a folder" : q.many ? "Open files" : "Open a file")
     color: Theme.base
-    implicitWidth: 1040; implicitHeight: 690
-    minimumSize: Qt.size(1040, 690); maximumSize: Qt.size(1040, 690)
+    property size fit: Shell.room(1040, 690)
+    implicitWidth: fit.width; implicitHeight: fit.height
+    minimumSize: fit; maximumSize: fit
     onClosed: answer(null)
 
     readonly property var match: {
