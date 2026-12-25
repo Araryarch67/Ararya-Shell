@@ -15,12 +15,12 @@ Column {
     readonly property var apps: nodes.filter(n => n.type === PwNodeType.AudioOutStream)
     readonly property var mic: Pipewire.defaultAudioSource?.audio ?? null
     function clamp(v) { return Math.max(0, Math.min(1, v)); }
-    function label(n) { return n.description || n.nickname || n.name; }
+    function label(n) { return Sys.device(n); }
     PwObjectTracker { objects: root.nodes }
 
     Head {
         title: "Sound"
-        IconButton { icon: "tune"; onClicked: { Shell.close(); Quickshell.execDetached(["pavucontrol"]); } }
+        IconButton { icon: "tune"; onClicked: { Shell.setUp("sound"); } }
     }
     Level {
         icon: Sys.volumeIcon; value: Sys.volume / 100; off: Sys.muted

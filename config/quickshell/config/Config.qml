@@ -16,7 +16,7 @@ Singleton {
         workspaces: 5, pacman: true, showTitle: true, showTray: true, clockIcon: true,
         peek: true, osd: true, toasts: true, dnd: 0, eqOn: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], scheme: "scheme-tonal-spot", wallEffect: "reveal", palette: "wallpaper",
         termFont: "Iosevka Nerd Font", termSize: 12, termOpacity: 1,
-        clip: true, recSound: "system", updCheck: true, saver: "battery", backupAuto: true, nightAuto: false, nightFrom: 18.5, nightTo: 6, nightTemp: 4000,
+        boost: false, idleLock: 10, idleScreen: 0, idleSleep: 0, idleSleepAc: 0, clip: true, recSound: "system", updCheck: true, saver: "battery", backupAuto: true, nightAuto: false, nightFrom: 18.5, nightTo: 6, nightTemp: 4000,
         viz: true, vizStyle: "bars", vizBars: 48, vizMirror: true, vizW: 0.46, vizH: 0.16, vizX: 0.52, vizY: 0.94
     })
     function reset() { for (const k in defaults) adapter[k] = defaults[k]; }
@@ -62,6 +62,11 @@ Singleton {
             property string pickSort: "name"      // name, date, size
             property list<string> emoji: []       // the last ones you used
             property string recSound: "system"    // system, mic, none
+            property bool boost: false            // volume up to 150%
+            property real idleLock: 10            // minutes without anyone, 0 is never
+            property real idleScreen: 0
+            property real idleSleep: 0            // on battery
+            property real idleSleepAc: 0
             property bool updCheck: true
             property string version: ""           // the last version you have seen
             property string saver: "battery"      // use less power: battery, low, always, never

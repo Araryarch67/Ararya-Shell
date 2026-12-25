@@ -281,8 +281,8 @@ FloatingWindow {
             Repeater {
                 model: [
                     { icon: "history", name: "Save before every update", note: "Snapshots to go back to, in Ararya Restore", run: () => { Shell.updatesPage = 1; Shell.updates = true; } },
-                    { icon: "keyboard", name: "Change the buttons", note: "Every shortcut can be yours, in Settings", run: () => { Shell.settingsPage = 4; Shell.settings = true; } },
-                    { icon: "lock", name: "Pick a lock screen", note: "More than 40 themes", run: () => { Shell.settingsPage = 11; Shell.settings = true; } },
+                    { icon: "keyboard", name: "Change the buttons", note: "Every shortcut can be yours, in Settings", run: () => { Shell.setUp("shortcuts"); } },
+                    { icon: "lock", name: "Pick a lock screen", note: "More than 40 themes", run: () => { Shell.setUp("lock"); } },
                     { icon: "stadia_controller", name: "Set up Windows", note: "Ararya Emulator builds a machine from an ISO file", run: () => Shell.emulator = true }]
                 Rectangle {
                     id: way

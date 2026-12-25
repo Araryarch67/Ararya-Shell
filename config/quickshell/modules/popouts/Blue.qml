@@ -23,6 +23,7 @@ Column {
             tone: root.adapter?.discovering ? Theme.accent : Theme.text
             onClicked: root.adapter.discovering = !root.adapter.discovering
         }
+        IconButton { icon: "tune"; onClicked: Shell.setUp("bluetooth") }
         Toggle {
             anchors.verticalCenter: parent.verticalCenter
             visible: !!root.adapter

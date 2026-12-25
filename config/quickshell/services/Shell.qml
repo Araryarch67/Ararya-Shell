@@ -31,7 +31,9 @@ Singleton {
     property var wait: null
     function later(f) { wait = f; pause.restart(); }
     Timer { id: pause; interval: 420 * Config.speed + 60; onTriggered: { const f = root.wait; root.wait = null; if (f) f(); } }
-    property int settingsPage: 0
+    property string settingsPage: "look"
+    readonly property var pageIds: ["look", "bar", "panels", "displays", "shortcuts", "terminal", "colors", "visualizer", "gaming", "hyprland", "apps", "lock", "about"]    // for "settings page 3"
+    function setUp(page) { close(); settingsPage = page; settings = true; }
     property string hyprSection: ""    // category on the Hyprland page
     property bool placing: false       // moving the visualizer by hand
     property bool back: false          // return to Settings afterwards

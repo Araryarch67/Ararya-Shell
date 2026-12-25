@@ -139,6 +139,7 @@ Item {
     }
 
     HoverHandler {
+        parent: root.within      // on us, above everything, it would keep the pointer from all the buttons below
         property point was
         onPointChanged: {
             const p = point.position;

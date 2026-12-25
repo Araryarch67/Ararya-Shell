@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell.Networking
 import qs.config
 import qs.components
+import qs.services
 
 // Satu jaringan Wi-Fi. Kolom password muncul bila jaringannya belum dikenal.
 Column {
@@ -45,7 +46,7 @@ Column {
             if (root.modelData.connected) root.modelData.disconnect();
             else if (root.modelData.known || root.free) root.modelData.connect();
             else if (root.psk) root.asking = !root.asking;
-            else root.problem = "Needs a special login, set it up from the icon at the top right";
+            else Shell.setUp("network");
         }
     }
     Item {

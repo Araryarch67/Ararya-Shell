@@ -147,7 +147,7 @@ FocusScope {
             Quickshell.execDetached({ command: DefaultApps.terminal(e.command), workingDirectory: e.workingDirectory });
         else
             // Java ignores the X11 size and only takes whole numbers
-            Quickshell.execDetached({ command: e.command, workingDirectory: e.workingDirectory,
+            Quickshell.execDetached({ command: Sys.onCard([...e.command]), workingDirectory: e.workingDirectory,
                 environment: { J2D_UISCALE: String(Math.max(1, Math.round(Hyprland.focusedMonitor?.scale ?? 1))) } });
     }
 

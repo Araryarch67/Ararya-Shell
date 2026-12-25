@@ -40,7 +40,7 @@ FocusScope {
             IconButton {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 icon: "tune"
-                onClicked: { Shell.close(); Shell.settingsPage = 3; Shell.settings = true; }
+                onClicked: { Shell.setUp("displays"); }
             }
         }
         Row {

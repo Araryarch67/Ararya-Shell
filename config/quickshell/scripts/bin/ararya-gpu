@@ -1,0 +1,16 @@
+#!/bin/sh
+# Runs a program on one graphics card: ararya-gpu nvidia|main PROGRAM...
+# (Ararya Shell Settings > Drivers writes this into the entry of an app)
+card="$1"; shift
+v=/usr/share/vulkan/icd.d; e=/usr/share/glvnd/egl_vendor.d
+case "$card" in
+    nvidia) export __NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only __GLX_VENDOR_LIBRARY_NAME=nvidia; unset VK_DRIVER_FILES __EGL_VENDOR_LIBRARY_FILENAMES DRI_PRIME ;;
+    second) export DRI_PRIME=1 ;;
+    main)
+        unset __NV_PRIME_RENDER_OFFLOAD __VK_LAYER_NV_optimus DRI_PRIME
+        if [ -e "$e/50_mesa.json" ]; then
+            export __GLX_VENDOR_LIBRARY_NAME=mesa __EGL_VENDOR_LIBRARY_FILENAMES="$e/50_mesa.json"
+            f=$(ls "$v"/*.json 2>/dev/null | grep -v nvidia | paste -sd:); [ -n "$f" ] && export VK_DRIVER_FILES="$f"
+        fi ;;
+esac
+exec "$@"

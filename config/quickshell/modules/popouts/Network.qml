@@ -19,7 +19,7 @@ Column {
 
     Head {
         title: "Internet"
-        IconButton { icon: "tune"; onClicked: { Shell.close(); Quickshell.execDetached(["nm-connection-editor"]); } }
+        IconButton { icon: "tune"; onClicked: { Shell.setUp("network"); } }
         Toggle {
             anchors.verticalCenter: parent.verticalCenter
             visible: !!root.wifi

@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Bluetooth
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
+import qs.config
 
 // Status sistem yang dipakai bar, OSD, dan dashboard
 Singleton {
@@ -15,9 +16,24 @@ Singleton {
     readonly property int volume: Math.round((audio?.volume ?? 0) * 100)
     readonly property bool muted: !audio || audio.muted
     readonly property string volumeIcon: muted || volume === 0 ? "volume_off" : (volume < 34 ? "volume_mute" : (volume < 67 ? "volume_down" : "volume_up"))
-    function changeVolume(step) { if (audio) audio.volume = Math.max(0, Math.min(1, audio.volume + step * 0.05)); }
+    // names people know instead of those of the chips
+    function device(n) {
+        const text = n.description || n.nickname || n.name;
+        if (!/^alsa_(output|input)\.pci/.test(n.name)) return text;
+        const hdmi = /hdmi/i.test(n.name) ? /extra(\d)/.exec(n.name) : null;
+        if (/hdmi/i.test(n.name)) return "Screen or TV (HDMI" + (hdmi ? " " + (Number(hdmi[1]) + 1) : "") + ")";
+        if (/analog/.test(n.name)) return n.isSink ? "Speakers and headphone jack" : "Built-in microphone and jack";
+        return text;
+    }
+    readonly property real loudest: Config.s.boost ? 1.5 : 1
+    function changeVolume(step) { if (audio) audio.volume = Math.max(0, Math.min(loudest, audio.volume + step * 0.05)); }
     function toggleMute() { if (audio) audio.muted = !audio.muted; }
     PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
+
+    // the graphics card for all apps, see scripts/gpu.py
+    property string gpu: "auto"
+    FileView { path: (Quickshell.env("ARARYA_HYPR") || Quickshell.env("HOME") + "/.config/hypr") + "/gpu-data.lua"; printErrors: false; watchChanges: true; onFileChanged: reload(); onLoaded: root.gpu = /^-- mode: (\w+)/m.exec(text())?.[1] ?? "auto"; onLoadFailed: root.gpu = "auto" }
+    function onCard(command) { return gpu === "auto" ? command : [Quickshell.shellPath("scripts/bin/ararya-gpu"), gpu, ...command]; }
 
     // ---- kecerahan
     property int lightNow: 0

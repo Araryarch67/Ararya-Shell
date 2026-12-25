@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# the shell itself stays on the main graphics card
+unset __NV_PRIME_RENDER_OFFLOAD __VK_LAYER_NV_optimus __GLX_VENDOR_LIBRARY_NAME VK_DRIVER_FILES __EGL_VENDOR_LIBRARY_FILENAMES
 # Stops the shell on this screen and starts it again through run.sh.
 [ -n "${WAYLAND_DISPLAY:-}" ] || { echo "No desktop here"; exit 1; }
 mine() { for p in $(pgrep -u "$(id -u)" -x 'qs|quickshell'); do

@@ -82,6 +82,10 @@ hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("QT_PLUGIN_PATH", os.getenv("HOME") .. "/.local/lib/qt6/plugins") -- the "Ararya" Qt style
 hl.env("QT_QPA_PLATFORMTHEME", "qt5ct") -- dikenali qt5ct dan qt6ct
 
+-- The graphics card for all apps, from Ararya Shell Settings > Drivers
+local hasGpu, gpu = pcall(require, "gpu-data")
+if hasGpu and type(gpu) == "table" then for k, v in pairs(gpu) do hl.env(k, v) end end
+
 -- Questions of Hyprland itself ("not responding") are asked by the shell: scripts/bin comes first
 local shellBin = os.getenv("HOME") .. "/.config/quickshell/scripts/bin"
 local path = os.getenv("PATH") or "/usr/local/bin:/usr/bin"

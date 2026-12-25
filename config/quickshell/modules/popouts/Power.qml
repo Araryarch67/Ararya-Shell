@@ -12,7 +12,7 @@ Column {
         const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
         return h > 0 ? `${h} h ${m} min` : `${m} min`;
     }
-    Head { title: "Battery" }
+    Head { title: "Battery"; IconButton { icon: "tune"; onClicked: Shell.setUp("power") } }
     Rectangle {
         width: root.width; height: 92; radius: 20
         color: Theme.card

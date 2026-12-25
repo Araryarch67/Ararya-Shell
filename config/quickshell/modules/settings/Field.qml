@@ -12,6 +12,8 @@ Rectangle {
     property alias echoMode: input.echoMode
     signal accepted(string text)
     readonly property bool navStop: true
+    property alias input: input
+    signal sent()                       // Enter
     function take() { input.forceActiveFocus(Qt.TabFocusReason); }
     implicitWidth: 200; implicitHeight: 34
     radius: 17
@@ -29,6 +31,7 @@ Rectangle {
         color: Theme.text; selectionColor: Theme.accent; selectedTextColor: Theme.accentText
         font { family: Theme.textFont; pixelSize: Theme.px(13); weight: Font.Medium; variableAxes: ({ wght: 500 }) }
         onEditingFinished: if (text !== root.value) root.accepted(text)
+        onAccepted: root.sent()
         Keys.onEscapePressed: { text = root.value; focus = false; }
         onActiveFocusChanged: if (activeFocus) selectAll(); else cursorPosition = 0
     }

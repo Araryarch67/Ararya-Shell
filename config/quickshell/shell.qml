@@ -33,6 +33,7 @@ ShellRoot {
     readonly property var night: Night
     readonly property var updates: Updates
     readonly property var saver: Saver
+    readonly property var idle: Idle
     readonly property var motion: Motion
     readonly property var score: Score
     readonly property var rounds: Focus
@@ -108,8 +109,9 @@ ShellRoot {
     IpcHandler {
         target: "settings"
         function toggle(): void { Shell.settings = !Shell.settings; }
-        function page(n: int): void { Shell.settingsPage = Math.max(0, Math.min(12, n)); Shell.settings = true; }
-        function hyprland(section: string): void { Shell.hyprSection = section; Shell.settingsPage = 9; Shell.settings = true; }
+        function page(n: int): void { Shell.setUp(Shell.pageIds[Math.max(0, Math.min(12, n))]); }
+        function open(name: string): void { Shell.setUp(name); }
+        function hyprland(section: string): void { Shell.hyprSection = section; Shell.settingsPage = "hyprland"; Shell.settings = true; }
     }
     IpcHandler {
         target: "disks"

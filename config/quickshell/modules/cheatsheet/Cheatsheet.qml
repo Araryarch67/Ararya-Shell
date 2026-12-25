@@ -13,8 +13,16 @@ import qs.services
 Scope {
     id: root
     property bool open: false
-    property var groups: []
-    onOpenChanged: if (open) binds.running = true
+    property var all: []
+    property string query: ""
+    // every word has to be in the name, the category or the keys
+    readonly property var groups: {
+        const words = query.toLowerCase().split(/[\s+]+/).filter(w => w);
+        if (!words.length) return all;
+        const fits = (g, r) => { const caps = r.caps.join(" ").toLowerCase().split(" "), text = (g.name + " " + r.desc).toLowerCase(); return words.every(w => text.includes(w) || caps.some(c => w.length > 1 ? c.startsWith(w) : c === w) || /^\d$/.test(w) && caps.some(c => /^\d–\d$/.test(c))); };
+        return all.map(g => ({ name: g.name, rows: g.rows.filter(r => fits(g, r)) })).filter(g => g.rows.length);
+    }
+    onOpenChanged: if (open) { query = ""; binds.running = true; }
     Component.onCompleted: binds.running = true
     property real p: open ? 1 : 0
     Behavior on p { Anim { type: root.open ? Anim.Spatial : Anim.Effects; duration: (root.open ? 480 : 220) * Config.speed } }
@@ -77,7 +85,7 @@ Scope {
     Process {
         id: binds
         command: ["hyprctl", "binds", "-j"]
-        stdout: StdioCollector { onStreamFinished: if (text !== root.read) { root.read = text; root.groups = root.parse(text); } }
+        stdout: StdioCollector { onStreamFinished: if (text !== root.read) { root.read = text; root.all = root.parse(text); } }
     }
 
     LazyLoader {
@@ -99,13 +107,15 @@ Scope {
                 readonly property int count: width > 1000 ? 3 : (width > 660 ? 2 : 1)
                 anchors.centerIn: parent
                 width: Math.min(1200, parent.width - 80)
-                height: Math.min(view.contentHeight + 88, parent.height - 100)
+                height: Math.min(tall + 96, parent.height - 100)
+                property real tall: 0            // stays while you search
+                function fit() { if (!root.query) tall = view.contentHeight; }
+                Component.onCompleted: fit()
                 radius: Theme.radius
                 color: Theme.base
                 border { width: 1; color: Theme.line }
-                focus: true
                 Keys.onPressed: ev => {
-                    if (ev.key === Qt.Key_Escape) root.open = false;
+                    if (ev.key === Qt.Key_Escape) { if (root.query) search.text = ""; else root.open = false; }
                     else if (ev.key === Qt.Key_Down) view.flick(0, -900);
                     else if (ev.key === Qt.Key_Up) view.flick(0, 900);
                     else return;
@@ -123,11 +133,28 @@ Scope {
                     color: Theme.accent
                     font.pixelSize: Theme.px(17); bold: true
                 }
-                Label {
-                    anchors { right: parent.right; rightMargin: 24; verticalCenter: title.verticalCenter }
-                    text: "Esc to close"
-                    color: Theme.dim
-                    font.pixelSize: Theme.px(12)
+                Rectangle {
+                    anchors { right: parent.right; rightMargin: 20; verticalCenter: title.verticalCenter }
+                    width: 320; height: 40; radius: 20; color: Theme.card
+                    border { width: 1.5; color: root.query ? Theme.accent : "transparent" }
+                    Icon { id: glass; x: 14; anchors.verticalCenter: parent.verticalCenter; text: "search"; size: 18; color: Theme.variant }
+                    Label { x: 42; anchors.verticalCenter: parent.verticalCenter; visible: search.text === ""; text: "Search, like screenshot or alt tab"; color: Theme.dim }
+                    TextInput {
+                        id: search
+                        anchors { left: glass.right; leftMargin: 10; right: wipe.left; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                        focus: true; clip: true; selectByMouse: true
+                        color: Theme.text; selectionColor: Theme.accent; selectedTextColor: Theme.accentText
+                        font { family: Theme.textFont; pixelSize: Theme.px(14); weight: Font.Medium; variableAxes: ({ wght: 500 }) }
+                        onTextChanged: { root.query = text.trim(); view.contentY = 0; }
+                        Component.onCompleted: forceActiveFocus()
+                    }
+                    IconButton { id: wipe; anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter } icon: "close"; size: 16; tone: Theme.variant; visible: search.text !== ""; onClicked: search.text = "" }
+                }
+                Column {
+                    visible: root.query !== "" && root.groups.length === 0
+                    anchors.centerIn: parent; spacing: 8
+                    Icon { anchors.horizontalCenter: parent.horizontalCenter; text: "search_off"; size: 40; color: Theme.dim }
+                    Label { text: "No shortcut like that"; color: Theme.dim }
                 }
 
                 Flickable {
@@ -135,6 +162,7 @@ Scope {
                     anchors { top: title.bottom; topMargin: 18; left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 24; rightMargin: 24; bottomMargin: 24 }
                     clip: true
                     contentHeight: cols.implicitHeight
+                    onContentHeightChanged: box.fit()
                     boundsBehavior: Flickable.StopAtBounds
 
                     Row {
@@ -154,7 +182,7 @@ Scope {
                                         id: group
                                         required property var modelData
                                         required property int index
-                                        Enter { of: group; order: 2 + group.index * 2 + col.index; dy: 34; zoom: 0.94; tilt: -40 }
+                                        Enter { of: group; when: root.query === ""; order: 2 + group.index * 2 + col.index; dy: 34; zoom: 0.94; tilt: -40 }
                                         width: col.width
                                         spacing: 6
                                         Label {
