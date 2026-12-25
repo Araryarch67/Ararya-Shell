@@ -1,5 +1,10 @@
 # Changes
 
+## 1.3.1
+
+### Changed
+- The launcher looks in your files only when you start with `/`. Before, a file could be on top when no app matched, and Enter opened it.
+
 ## 1.3.0
 
 ### New

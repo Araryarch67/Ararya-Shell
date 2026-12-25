@@ -77,7 +77,7 @@ FocusScope {
     readonly property string home: Quickshell.env("HOME")
     readonly property string asked: {
         const t = input.text.replace(/^\//, "").trim();
-        return commands || sum || wanted !== "list" || t.length < (deep ? 1 : 3) ? "" : t.toLowerCase();
+        return deep ? t.toLowerCase() : "";        // only when asked for with "/", so that Enter never opens a file by surprise
     }
     property var files: []
     property var known: ({})          // rows keep their identity while you type
@@ -202,11 +202,11 @@ FocusScope {
                 const byName = (a, b) => a.name.localeCompare(b.name);
                 if (q === "") return all.sort(byName);
                 if (root.deep) return root.files;
-                // apps first, then what the shell itself can do, then files
+                // apps first, then what the shell itself can do
                 const more = [...root.actions, ...root.stages].map(e => ({ e, s: root.score(e, q) - 15 })).filter(x => x.s >= 45);
                 const best = all.map(e => ({ e, s: root.score(e, q) })).filter(x => x.s > 0).concat(more)
                     .sort((a, b) => b.s - a.s || byName(a.e, b.e)).map(x => x.e);
-                return [...(root.sum ? [root.sum] : []), ...best, ...root.files.slice(0, 8)];
+                return [...(root.sum ? [root.sum] : []), ...best];
             }
         }
         remove: Transition { Anim { property: "opacity"; to: 0; type: Anim.Effects } }
@@ -273,7 +273,7 @@ FocusScope {
         Column {
             anchors.verticalCenter: parent.verticalCenter
             Label { text: root.walls ? "No wallpapers" : root.deep && input.text.length < 2 ? "Search your files" : "No results"; color: Theme.variant; font { pixelSize: Theme.px(16) } }
-            Label { text: root.walls ? "Add images to ~/Pictures/Wallpapers" : root.deep && input.text.length < 2 ? "Type a part of the name" : "Try another word"; color: Theme.dim }
+            Label { text: root.walls ? "Add images to ~/Pictures/Wallpapers" : root.deep && input.text.length < 2 ? "Type a part of the name" : root.commands || root.deep ? "Try another word" : "Put / in front to look in your files"; color: Theme.dim }
         }
     }
     }
@@ -294,7 +294,7 @@ FocusScope {
             anchors { left: glass.right; leftMargin: 14; verticalCenter: glass.verticalCenter }
             opacity: input.text === "" ? 1 : 0
             Behavior on opacity { Anim { type: Anim.Effects } }
-            text: "Apps, files, sums.  > commands   : emoji   / files"
+            text: "Apps and sums.  > commands   : emoji   / files"
             color: Theme.dim
             font.pixelSize: Theme.px(14)
         }

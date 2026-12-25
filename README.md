@@ -35,7 +35,7 @@ One click changes the colors of the shell and your apps together:
 
 **The shell**
 
-- **Bar, launcher, dashboard**: Pac-Man workspaces, apps, files, sums and commands from one field, media, how busy the computer is, session menu and an audio visualizer.
+- **Bar, launcher, dashboard**: Pac-Man workspaces, apps, sums, commands and (after a `/`) files from one field, media, how busy the computer is, session menu and an audio visualizer.
 - **Notification center** (`Super+A`): what you missed, by app, with buttons and replies that still work, and a do not disturb that ends by itself.
 - **Screen tools**: screenshots, drawing and hiding things on them, copying text out of a picture, a color picker, a screen recorder, and a clipboard history that skips what a password manager marks as secret.
 - **Screen sharing**: when an app wants to see your screen, you pick from live pictures of screens, windows and workspaces, or draw an area.
