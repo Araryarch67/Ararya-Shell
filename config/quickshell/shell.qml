@@ -143,6 +143,10 @@ ShellRoot {
         function toggle(name: string): void { Shell.popout(name); }
     }
     IpcHandler {
+        target: "bar"
+        function theme(side: string): string { if (!["left", "bottom", "right", "top"].includes(side)) return "left, bottom, right or top"; Shell.close(); Config.s.bar = side; return "ok"; }
+    }
+    IpcHandler {
         target: "settings"
         function toggle(): void { Shell.settings = !Shell.settings; }
         function page(n: int): void { Shell.setUp(Shell.pageIds[Math.max(0, Math.min(12, n))]); }
@@ -152,6 +156,7 @@ ShellRoot {
     IpcHandler {
         target: "disks"
         function toggle(): void { Shell.disks = !Shell.disks; }
+        function clean(): void { Shell.diskClean = true; Shell.disks = true; }
     }
     IpcHandler {
         target: "updates"

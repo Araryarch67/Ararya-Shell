@@ -38,9 +38,9 @@ Item {
             Btn { visible: !Web.making; main: true; icon: "open_in_new"; word: "Open"; onClicked: { Qt.openUrlExternally(Web.madeUrl); Web.made = ""; } }
             Btn { visible: Web.making; icon: "visibility"; word: "Show"; onClicked: hall.form(true) }
             IconButton { visible: !Web.making; icon: "close"; onClicked: Web.made = "" } }
-        Ban { visible: Web.ready && !hall.first && hall.d.need.length > 0; icon: "download"; tone: Theme.accent; words: "Your sites need " + hall.d.need.join(", ") + ". A terminal opens and asks for your password"
+        Ban { visible: Web.ready && !hall.first && hall.d.need.length > 0; icon: "download"; tone: Theme.accent; words: "Your sites need " + hall.d.need.join(", ") + "."
             Btn { main: true; icon: "download"; word: "Set it up"; onClicked: Web.setup() } }
-        Ban { visible: Web.ready && hall.d.need.length === 0 && !hall.d.plain; icon: "tag"; tone: Theme.accent; words: "Addresses end in :8480 for now. Finish the setup to lose that. A terminal opens and asks for your password"
+        Ban { visible: Web.ready && hall.d.need.length === 0 && !hall.d.plain; icon: "tag"; tone: Theme.accent; words: "Addresses end in :8480 for now. Finish the setup to lose that."
             Btn { icon: "check"; word: "Finish setup"; onClicked: Web.setup() } }
         Row {
             visible: Web.ready && !hall.first
@@ -99,7 +99,7 @@ Item {
                 Behavior on opacity { Anim { type: Anim.Effects } }
                 sourceComponent: Column {
                     width: opts.width
-                    SetRow { visible: !one.s.ready; title: "Its packages are missing"; note: "This project came without its vendor folder"; Btn { main: true; icon: "download"; word: "composer install"; onClicked: Web.term(["exec", one.s.name, "sh", "-c", "composer install; echo; read -p 'Press Enter to close.' x"]) } }
+                    SetRow { visible: !one.s.ready; title: "Its packages are missing"; note: "This project came without its vendor folder"; Btn { main: true; icon: "download"; word: "composer install"; onClicked: Web.job("Packages of " + one.s.name, ["exec", one.s.name, "composer", "install", "--no-interaction"]) } }
                     Item { width: parent.width; height: 44; Chips { x: 18; y: 2; width: parent.width - 36; value: hall.part; onPicked: v => hall.part = v
                         options: [{ name: "Everyday", value: "daily" }, { name: "Settings", value: "set" }, { name: "Copy or remove", value: "end" }] } }
                     Column {
@@ -112,7 +112,7 @@ Item {
                         SetRow { visible: one.s.kind === "Laravel"; title: "Laravel " + one.s.version; note: "Errors, PHP inside your app, and new tables"
                             Btn { icon: "notes"; word: "Log"; onClicked: hall.log(one.s.name) }
                             Btn { icon: "code"; word: "Tinker"; onClicked: Web.term(["exec", one.s.name, "php", "artisan", "tinker"]) }
-                            Btn { icon: "table_rows"; word: "Migrate"; onClicked: Web.term(["exec", one.s.name, "sh", "-c", "php artisan migrate; echo; read -p 'Press Enter to close.' x"]) } }
+                            Btn { icon: "table_rows"; word: "Migrate"; onClicked: Web.job("Migrating " + one.s.name, ["exec", one.s.name, "php", "artisan", "migrate", "--no-interaction"]) } }
                         SetRow { visible: ["sqlite", "mariadb", "postgresql"].includes(one.s.db) && one.s.dbname !== ""; title: "Database"; note: one.s.db === "sqlite" ? "SQLite, a file inside the project" : `${one.s.dbname}, in ${one.s.db === "mariadb" ? "MariaDB" : "PostgreSQL"}`
                             Btn { icon: "table_rows"; word: "See tables"; onClicked: { Web.peek = { engine: one.s.db, db: one.s.dbname }; hall.tables(); } } }
                         SetRow { visible: one.s.dir !== ""; title: "Files"; note: one.s.short
@@ -134,7 +134,7 @@ Item {
                     SetRow { visible: one.s.dir !== "" && !one.s.app; title: "Web server"; note: "Apache reads .htaccess files"
                         Chips { options: ["Caddy", "Apache", "Nginx"].map(n => ({ name: n, value: n.toLowerCase(), brand: n === "Caddy" ? "" : n })); value: one.s.server; onPicked: v => { if (v !== "caddy" && !hall.d[v]) Web.setup(v); else one.run(["server", one.s.name, v]); } } }
                     SetRow { visible: one.s.dir !== ""; title: "Versions for this site"; note: Object.keys(one.s.tools).length ? Object.keys(one.s.tools).map(k => `${k} ${one.s.tools[k]}`).join(", ") : hall.d.mise ? "Node, Python, Go, Ruby, Java, Bun and more. For example node@22, then Enter" : "Another Node, Python, Go, Ruby or Java than the system has"
-                        Field { visible: hall.d.mise; width: 180; hint: "node@22"; onSent: if (text.trim()) { Web.term(["tool", one.s.name, text.trim()]); text = ""; } }
+                        Field { visible: hall.d.mise; width: 180; hint: "node@22"; onSent: if (text.trim()) { Web.job(text.trim() + " for " + one.s.name, ["tool", one.s.name, text.trim()]); text = ""; } }
                         Btn { visible: !hall.d.mise; icon: "download"; word: "Get mise"; onClicked: Web.setup("mise") } }
                     SetRow { visible: !one.s.app && one.s.dir !== ""; title: "Own rules"; note: "Extra lines for the web server of this site"; Btn { icon: "rule"; word: "Edit"; onClicked: Web.ask(["conf", one.s.server === "nginx" ? "nginx" : "caddy", one.s.name], r => { if (r.file) Quickshell.execDetached(DefaultApps.terminal(["sh", "-c", 'exec "$(command -v nvim || echo "${EDITOR:-vim}")" "$1"', "sh", r.file])); }) } }
                     }

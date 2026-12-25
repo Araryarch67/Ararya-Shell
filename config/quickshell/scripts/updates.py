@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Updates for this computer from Arch, the AUR, Flatpak, programs you build from Git, and firmware; and Arch news since the last update.
   updates.py                          looks everywhere at once (JSON). Changes nothing but what Git knows of a source
-  updates.py install WHAT...          in a terminal: arch, aur, flatpak, firmware, git, git:NAME
+  updates.py install WHAT...          in a terminal, or a job of job.py: arch, aur, flatpak, firmware, git, git:NAME
   updates.py sources                  the programs from Git (JSON)
   updates.py add ADDRESS|FOLDER [NAME]     one more. An address is fetched to ~/.local/src
   updates.py build NAME [COMMAND]     how it is built and installed. It runs when you update it, never before
@@ -14,6 +14,7 @@ HOME = Path.home()
 BOOK = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "ararya/sources.json"
 SRC = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share").parent / "src"
 AUR = os.environ.get("ARARYA_AUR", "https://aur.archlinux.org/rpc/v5/info")
+JOB = "ARARYA_JOB" in os.environ         # in Ararya Updates, not in a terminal
 class Stop(Exception): pass
 
 
@@ -184,14 +185,14 @@ def install(what):
         elif w == "aur":
             if "arch" in bad: print("\n   The AUR is skipped: its packages are built against the newest ones from Arch."); good = False
             elif not helper(): print("\n   Packages from the AUR need yay or paru."); good = False
-            else: good = step("Packages from the AUR", [helper(), "-Sua", "--devel"])
-        elif w == "flatpak": good = step("Apps from Flatpak", ["flatpak", "update"])
+            else: good = step("Packages from the AUR", [helper(), "-Sua", "--devel", *(["--answerclean", "None", "--answerdiff", "All"] if JOB and helper() == "yay" else [])])
+        elif w == "flatpak": good = step("Apps from Flatpak", ["flatpak", "update", *(["-y"] if JOB else [])])
         elif w == "firmware": good = step("Firmware", ["fwupdmgr", "update"])
         elif w == "git": good = all([make(s["name"]) for s in sources() if s.get("waits") and s["build"]])
         elif w.startswith("git:"): good = make(w[4:])
         else: raise Stop("There is: arch, aur, flatpak, firmware, git, git:NAME")
         if not good: bad.append(w)
-    print("\n" + ("Did not finish: " + ", ".join(bad) + ". Read the lines above." if bad else "Done. You can close this window.")); return not bad
+    print("\n" + ("Did not finish: " + ", ".join(bad) + ". Read the lines above." if bad else "Everything is installed" if JOB else "Done. You can close this window.")); return not bad
 
 
 def main():
@@ -201,6 +202,7 @@ def main():
         good = False
         try: good = install(a)
         except KeyboardInterrupt: print("\nStopped.")
+        if JOB: return not good
         run("qs", "ipc", "call", "updates", "again", t=5)
         if sys.stdin.isatty():
             try: input()

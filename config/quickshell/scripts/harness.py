@@ -32,6 +32,8 @@ class Agent:
     models = [{"id": "", "name": "Its own default"}]
     login = []                     # what to open in a terminal to sign in
     own = ""                       # the variable that says where its account is
+    quiet = False                  # signs in through the browser alone, without a terminal
+    def signed(s, env): return False       # an account of its own is there, so a key in the environment does not win over it
     keys = ()                      # keys in the environment that would win over an account
     limits = ""                    # why there are no limits to show
     def path(s): return find(s.bin)
@@ -41,14 +43,19 @@ class Agent:
         e = dict(os.environ)
         if account:
             d = ROOMS / s.id / account; d.mkdir(parents=True, exist_ok=True, mode=0o700); e[s.own] = str(d)
+        if account or s.signed(e):
             for k in s.keys: e.pop(k, None)
         return {k: v for k, v in e.items() if not k.startswith(("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE"))}
-    def signing(s, account): return [s.path(), *s.login]
+    def signing(s, account, way=""): return [s.path(), *s.login]
     def look(s, env, room): return {}      # {in: signed in, who, plan, limits: [{name, used, resets}]}; costs nothing at the provider
 
 class Claude(Agent):
     id, name, bin, site, to = "claude", "Claude Code", "claude", "https://code.claude.com/docs/en/setup", "Anthropic"
     models = Agent.models + [{"id": m, "name": m.title()} for m in ("fable", "opus", "sonnet", "haiku")]
+    # Claude Code signs in by itself, on the page of Anthropic. Nothing of that passes through here
+    quiet = True
+    def signed(s, env): return (Path(env.get("CLAUDE_CONFIG_DIR") or HOME / ".claude") / ".credentials.json").is_file()
+    def signing(s, account, way=""): return [s.path(), "auth", "login", "--console" if way == "key" else "--claudeai"]
     login, own, keys = ["auth", "login"], "CLAUDE_CONFIG_DIR", ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN")
     limits = "Limits are shown for Claude plans. An API key is paid by use."
     def look(s, env, room):
@@ -88,7 +95,7 @@ class OpenCode(Agent):
     login, own = ["auth", "login"], "XDG_DATA_HOME"
     limits = "OpenCode does not tell limits. The page of your provider shows them."
     # the service in the background belongs to the first account
-    def signing(s, account): return [s.path(), *(["--standalone"] if account else []), *s.login]
+    def signing(s, account, way=""): return [s.path(), *(["--standalone"] if account else []), *s.login]
     def look(s, env, room):
         d = load(say([s.path(), "--standalone", "auth", "list", "--format", "json"], env, room), [])
         who = sorted({str(x.get("name") or x.get("integrationID") or x.get("id") or "")[:40] for x in d if isinstance(x, dict)} - {""})

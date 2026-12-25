@@ -66,7 +66,7 @@ Item {
                     Chips { value: root.look; onPicked: v => root.look = v; options: [{ name: "Nothing", value: "" }, ...["React", "Vue", "Livewire", "Svelte"].map(n => ({ name: n, value: n.toLowerCase(), brand: n }))] } }
                 SetRow { visible: root.type === "laravel" || root.type === "git"; title: "Database"; note: root.db === "sqlite" ? "One file inside the project. Good to start with" : "Made for you and written into .env"
                     Chips { value: root.db; onPicked: v => root.db = v; options: [...["SQLite", "MariaDB", "PostgreSQL"].map(n => ({ name: n, value: n.toLowerCase(), brand: n }))] } }
-                SetRow { visible: root.lacks; title: `${root.engine} is not installed yet`; note: "A terminal opens and asks for your password. Come back here after that"; Btn { main: true; icon: "download"; word: "Install"; onClicked: Web.setup(root.needs) } }
+                SetRow { visible: root.lacks; title: `${root.engine} is not installed yet`; note: "It takes a moment, and your password once"; Btn { main: true; icon: "download"; word: "Install"; onClicked: Web.setup(root.needs) } }
                 SetRow { visible: root.type === "laravel"; title: "Track changes with Git"; note: "Starts a repository with a first commit"; Toggle { on: root.git; onToggled: root.git = !root.git } }
             }
             Item {

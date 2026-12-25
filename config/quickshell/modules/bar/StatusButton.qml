@@ -9,6 +9,7 @@ IconButton {
     implicitHeight: 28
     tone: Theme.variant
     property string panel: ""        // opens when you point at it; a click keeps it open
-    onHoveredChanged: if (panel) Shell.point(panel, hovered, mapToItem(null, 0, height / 2).y, QsWindow.window?.screen?.name ?? "")
-    function open(name) { Shell.popout(name, mapToItem(null, 0, height / 2).y); }
+    onHoveredChanged: if (panel) Shell.point(panel, hovered, at(), QsWindow.window?.screen?.name ?? "")
+    function open(name) { Shell.popout(name, at()); }
+    function at() { const p = mapToItem(null, width / 2, height / 2); return Theme.flat ? p.x : p.y; }
 }

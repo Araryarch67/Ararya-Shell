@@ -17,6 +17,7 @@ Singleton {
     signal cheatsheet()
     property bool settings: false      // jendela setelan
     property bool disks: false         // Ararya Disks window
+    property bool diskClean: false     // its page Clean up
     property bool updates: false       // Ararya Updates and Restore
     property int updatesPage: 0
     property bool monitoring: false    // Ararya Monitor

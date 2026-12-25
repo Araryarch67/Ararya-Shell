@@ -52,6 +52,8 @@ jobs:
         run: |
           sudo -iu rara bash /tmp/tests/updates.sh
           sudo -iu rara bash /tmp/tests/mcp.sh
+          sudo -iu rara bash /tmp/tests/job.sh
+          sudo -iu rara bash /tmp/tests/dev.sh
       - name: Android, with a stand-in for Google
         if: ${{ !cancelled() }}
         timeout-minutes: 3

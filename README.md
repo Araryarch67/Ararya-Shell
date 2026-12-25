@@ -35,7 +35,7 @@ One click changes the colors of the shell and your apps together:
 
 **The shell**
 
-- **Bar, launcher, dashboard**: Pac-Man workspaces, apps, sums, commands and (after a `/`) files from one field, media, how busy the computer is, session menu and an audio visualizer.
+- **Bar, launcher, dashboard**: the bar on any side of the screen, Pac-Man workspaces, apps, sums, commands and (after a `/`) files from one field, media, how busy the computer is, session menu and an audio visualizer.
 - **Screen edges and touchpad**: hover the right side for sound and light, pull it for the power buttons, pull again for the notifications, or scroll there for the volume. Swipe up with 3 fingers for all workspaces and with 4 for the launcher.
 - **Notification center** (`Super+Shift+A`, or pull the power buttons): a sidebar as high as the screen with what you missed, by app, with buttons and replies that still work, and a do not disturb that ends by itself.
 - **Screen tools**: screenshots, drawing and hiding things on them, copying text out of a picture, a color picker, a screen recorder, and a clipboard history that skips what a password manager marks as secret.
@@ -64,13 +64,13 @@ Press `Super+H` for every Ararya app, the quick tools and all settings in one wi
 | App | What it does |
 | --- | --- |
 | **Settings** | Everything about the computer and the shell without editing files: Wi-Fi, Bluetooth, sound, screens, drivers, colors, mouse cursor, shortcuts, and a Check-up that repairs common problems. |
-| **Updates** (`Super+U`) | Updates from Arch, the AUR, Flatpak, programs you build from Git, and firmware, new versions of the shell, and Arch news to read first. |
+| **Updates** (`Super+U`) | Updates from Arch, the AUR, Flatpak, programs you build from Git, and firmware, without a terminal, new versions of the shell, and Arch news to read first. |
 | **Monitor** (`Ctrl+Shift+Esc`) | Every processor core, memory, graphics card, disk, network and sensor. Shows which app uses them and can stop it. |
-| **Disks** | Create, format, merge and grow partitions, and see how healthy a disk is. Changes wait in a plan and only run after you confirm. |
+| **Disks** | Create, format, merge and grow partitions, and see how healthy a disk is. Changes wait in a plan and only run after you confirm. Clean up empties caches and removes old packages and crash reports with one button. |
 | **Fonts** (`Super+Shift+F`) | See, install and remove fonts, and choose the ones for the desktop and the terminal. |
 | **Game** (`Super+Shift+G`) | Your games in one place: Steam, Lutris, Epic, GOG and Amazon through Heroic, Windows programs you add, and your own PlayStation discs through emulators. Installs Proton (GE, DW, CachyOS), turns on GameMode and MangoHud per game, and sets up Vulkan with one button. |
 | **Emulator** (`Super+G`) | Windows or Linux in a window with QEMU, from an ISO file you bring, and Android with the Play Store and adb, which it downloads from Google. Keeps states to go back to, shares a folder, sets up virt-manager, and can hand a second graphics card to the machine. |
-| **Assistant** (`Super+/`) | Describe what does not work. Google Gemini, or the Claude Code, OpenCode, Codex or Gemini CLI you already have, reads the logs, finds the cause and offers repairs as buttons. Nothing runs until you press one. |
+| **Assistant** (`Super+/`) | Describe what does not work. Google Gemini, or the Claude Code, OpenCode, Codex or Gemini CLI you already have, reads the logs, finds the cause and offers repairs as buttons. Nothing runs until you press one. Conversations can be searched, pinned, renamed, saved and cleared, and `/` lists commands. |
 | **Dev** (`Super+C`) | A local web server for Laravel, PHP and other projects: every folder in `~/Sites` gets its own address such as `blog.localhost`. New sites with Laravel starter kits, WordPress and more, PHP versions, HTTPS, databases, caught mail, queues and sharing. Also dev servers and their ports, recent projects, and a clean-up for `node_modules`, Rust and Flutter builds, and package caches. |
 | **Backup** | Your home folder, encrypted, on an external disk every day. Uses restic. |
 | **Restore** | On btrfs, a snapshot of the system before every update that you can go back to. |

@@ -102,7 +102,7 @@ FloatingWindow {
         Flickable {
             id: view
             x: 224; y: 68
-            width: parent.width - x - 16; height: parent.height - y
+            width: parent.width - x - 16; height: parent.height - y - (strip.height > 1 ? strip.height + 28 : 0)
             clip: true
             contentHeight: page.height + 24
             boundsBehavior: Flickable.StopAtBounds
@@ -119,6 +119,7 @@ FloatingWindow {
                 Connections { target: Shell; function onHyprSectionChanged() { view.contentY = 0; } }
             }
         }
+        JobStrip { id: strip; anchors { left: view.left; right: view.right; bottom: parent.bottom; bottomMargin: 16; rightMargin: 8 } }
         Navigator { id: nav }
     }
 }

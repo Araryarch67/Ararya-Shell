@@ -4,6 +4,7 @@ import Quickshell
 import qs.config
 import qs.components
 import qs.services
+import qs.modules.settings
 
 // Frame of the Ararya apps: name and pages on the left, the page on the right.
 // pages: [{ name, icon, badge, body: Component }]
@@ -84,7 +85,7 @@ FloatingWindow {
         Row { id: slot; anchors { right: parent.right; rightMargin: 24; verticalCenter: titled.verticalCenter } spacing: 8 }
         Loader {
             id: body
-            x: 230; y: 70; width: parent.width - x - 24; height: parent.height - y - 20
+            x: 230; y: 70; width: parent.width - x - 24; height: parent.height - y - 20 - (strip.height > 1 ? strip.height + 12 : 0)
             focus: true
             sourceComponent: win.pages[win.page]?.body ?? null
             layer.enabled: enter.running && enter.p < 0.9
@@ -93,6 +94,7 @@ FloatingWindow {
             Enter { id: enter; of: body; when: false; zoom: 1 }
             Enter { id: name; of: titled; when: false; dx: -24; dy: 0; zoom: 1 }
         }
+        JobStrip { id: strip; anchors { left: body.left; right: body.right; bottom: parent.bottom; bottomMargin: 20 } }
         Navigator { id: nav }
     }
 }

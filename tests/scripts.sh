@@ -13,6 +13,21 @@ head -c 3000000 /dev/urandom > "$HOME/work/app/node_modules/a/big"; head -c 3000
 [ "$(python3 -I "$S/clean.py" list | val 'len(d)')" = 1 ] && ok "finds only the real one" || no "list"
 python3 -I "$S/clean.py" remove "$HOME/work/plain/node_modules" "$HOME/work" | grep -q '"freed": 0' && [ -e "$HOME/work/plain/node_modules/mine" ] && ok "refuses the others" || no "refuse"
 
+echo "== sweep"
+C=$HOME/.cache; mkdir -p "$C/thumbnails/large" "$C/my_work" "$C/quickshell" "$HOME/.config/Chat/Cache/Cache_Data" "$HOME/.config/Chat/Code Cache" "$HOME/.local/share/Trash/files" "$HOME/keep"
+for f in "$C/thumbnails/large/a" "$HOME/.config/Chat/Cache/Cache_Data/b" "$HOME/keep/mine" "$C/quickshell/q"; do head -c 3000000 /dev/urandom > "$f"; done; head -c 30000000 /dev/urandom > "$C/my_work/film"; echo hi > "$HOME/.config/Chat/settings"; echo old > "$HOME/.local/share/Trash/files/old"
+ln -s "$HOME/keep" "$C/thumbnails/link"; ln -s "$HOME/keep" "$C/yay"
+w() { SWEEP_ROOT=$T/none/ python3 -I "$S/sweep.py" "$@"; }
+w list | val 'sorted((i["id"], i["safe"]) for i in d["items"] if not i["root"])' | grep -qF "[('app:Chat', True), ('cache:my_work', False), ('cache:thumbnails', True), ('trash', False)]" && ok "what makes itself again is safe, a folder it does not know is not" || no "list"
+(cd "$C/my_work" && exec sleep 20) & P=$!; sleep .3; w remove cache:my_work | val 'd["freed"] == 0 and "in use by sleep" in d["error"]' | grep -q True && [ -e "$C/my_work/film" ] && ok "what is in use stays" || no "used"; kill $P
+w remove cache:thumbnails app:Chat cache:yay cache:../keep /etc | val 'd["freed"] > 5e6 and not d["error"]' | grep -q True && [ -d "$C/thumbnails" ] && [ ! -e "$C/thumbnails/large" ] && [ -e "$HOME/keep/mine" ] && [ -e "$HOME/.config/Chat/settings" ] && [ -e "$C/my_work/film" ] && [ -e "$HOME/.local/share/Trash/files/old" ] && ok "only what was named goes, and links are not followed" || no "remove"
+printf '#!/bin/sh\necho "$@" >> "%s/asked"\n' "$T" > "$T/bin/sudo"; chmod +x "$T/bin/sudo"; PATH=$T/bin:$PATH w system crashes nonsense; grep -qx "find $T/none/var/lib/systemd/coredump -xdev -type f -delete" "$T/asked" && [ "$(wc -l < "$T/asked")" = 1 ] && ok "the system's part, only what is known" || no "system"
+rm -rf "$C" "$HOME/.config/Chat" "$HOME/.local/share/Trash" "$HOME/keep" "$T/bin/sudo"
+
+if command -v matugen >/dev/null && command -v ffmpeg >/dev/null; then
+    echo "== color styles"; ffmpeg -v error -f lavfi -i color=c=0x3366aa:s=64x64 -frames:v 1 "$T/blue.png"
+    python3 -I "$S/palette.py" styles "$T/blue.png" | val 'len(d) >= 8 and len({c[2] for c in d.values()}) >= 5' | grep -q True && ok "every style has colors of its own" || no "styles"
+fi
 echo "== backup"
 cat > "$T/bin/lsblk" <<X
 #!/bin/sh

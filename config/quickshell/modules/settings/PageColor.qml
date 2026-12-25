@@ -51,6 +51,18 @@ Column {
         }
     }
     Group {
+        title: Wallpapers.fixed ? "Colors from wallpaper, instead of the theme above" : "Colors from wallpaper"
+        StyleCards { width: parent.width }
+        Row {
+            visible: !Wallpapers.fixed
+            leftPadding: 18; topPadding: 6; bottomPadding: 12; spacing: 8
+            Repeater {
+                model: [Theme.accent, Theme.selected, Theme.variant, Theme.dim, Theme.surface, Theme.critical]
+                Rectangle { required property color modelData; width: 34; height: 34; radius: 17; color: modelData; Behavior on color { CAnim {} } }
+            }
+        }
+    }
+    Group {
         title: "Firefox"
         SetToggle { title: "In the style of the shell"; note: "Round tabs and these colors. Start Firefox again to see it"; key: "firefox" }
         SetToggle { visible: Config.s.firefox; title: "Only browsing"; note: "No widgets, news, ads, VPN offers or usage reports. Sync, translation and the chatbot in the sidebar stay. Website names are looked up at Cloudflare, encrypted"; key: "firefoxClean" }
@@ -62,22 +74,6 @@ Column {
                 spacing: 10
                 Btn { visible: root.gemini === "old"; main: true; icon: "update"; word: "Update"; onClicked: root.setGemini("on") }
                 Toggle { anchors.verticalCenter: parent.verticalCenter; on: root.gemini === "on" || root.gemini === "old"; onToggled: root.setGemini(on ? "off" : "on") }
-            }
-        }
-    }
-    Group {
-        title: "Colors from wallpaper"
-        visible: !Wallpapers.fixed
-        SetChoice {
-            title: "Color style"; key: "scheme"
-            options: [{ name: "Soft", value: "scheme-tonal-spot" }, { name: "Neutral", value: "scheme-neutral" }, { name: "Vivid", value: "scheme-vibrant" }, { name: "Faithful", value: "scheme-content" }, { name: "Mono", value: "scheme-monochrome" }]
-            onPicked: Wallpapers.recolor()
-        }
-        Row {
-            leftPadding: 18; topPadding: 6; bottomPadding: 12; spacing: 8
-            Repeater {
-                model: [Theme.accent, Theme.selected, Theme.variant, Theme.dim, Theme.surface, Theme.critical]
-                Rectangle { required property color modelData; width: 34; height: 34; radius: 17; color: modelData; Behavior on color { CAnim {} } }
             }
         }
     }

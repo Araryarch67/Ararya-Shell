@@ -18,14 +18,15 @@ Rectangle {
         return [...SystemTray.items.values].map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).map(x => x.t);
     }
     readonly property int hidden: Math.max(0, sorted.length - most)
-    implicitWidth: Theme.barInner
-    implicitHeight: list.implicitHeight + 12
-    radius: width / 2
+    implicitWidth: Theme.flat ? list.implicitWidth + 12 : Theme.barInner
+    implicitHeight: Theme.flat ? Theme.barInner : list.implicitHeight + 12
+    radius: Theme.barInner / 2
+    Behavior on implicitWidth { Anim {} }
     color: Theme.card
     Behavior on implicitHeight { Anim {} }
-    Column {
+    Strip {
         id: list
-        anchors { top: parent.top; topMargin: 6; horizontalCenter: parent.horizontalCenter }
+        anchors.centerIn: parent
         Repeater {
             model: ScriptModel { values: root.sorted.slice(0, root.most) }
             Item {
@@ -52,7 +53,7 @@ Rectangle {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: mouse => {
                         if (tray.modelData.hasMenu && (mouse.button === Qt.RightButton || tray.modelData.onlyMenu)) {
-                            const p = tray.mapToItem(null, tray.width + 16, 0);
+                            const p = tray.mapToItem(null, ({ left: tray.width + 16, right: -16 })[Theme.bar] ?? 0, ({ top: tray.height + 16, bottom: -16 })[Theme.bar] ?? 0);
                             tray.modelData.display(root.window, p.x, p.y);
                         } else {
                             tray.modelData.activate();
@@ -71,7 +72,7 @@ Rectangle {
                 Behavior on radius { Anim { type: Anim.FastSpatial } }
                 Behavior on color { CAnim {} }
                 Label { anchors.centerIn: parent; text: "+" + root.hidden; bold: true; color: more.on ? Theme.accentText : Theme.variant; font.pixelSize: Theme.px(11) }
-                StateLayer { radius: parent.radius; tint: more.on ? Theme.accentText : Theme.text; onClicked: Shell.popout("tray", more.mapToItem(null, 0, more.height / 2).y) }
+                StateLayer { radius: parent.radius; tint: more.on ? Theme.accentText : Theme.text; onClicked: { const p = more.mapToItem(null, more.width / 2, more.height / 2); Shell.popout("tray", Theme.flat ? p.x : p.y); } }
             }
         }
     }

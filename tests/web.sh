@@ -103,6 +103,10 @@ if [ "${1:-}" = laravel ]; then
     c http://first-app.localhost:8480/ | grep -qi laravel && ok "a new Laravel app answers" || no "Laravel does not answer"
     w run first-app queue | grep -q done && [ "$(j 'x["first-app"]["running"]')" = "['queue']" ] && ok "its queue runs" || no "queue"
     (cd "$HOME/Sites/first-app" && w artisan about) | grep -qi "laravel version" && ok "artisan" || no "artisan"
+    if ! git -C "$HOME/Sites/first-app" rev-parse -q --verify HEAD > /dev/null; then       # Git knows no name here, as on a new computer
+        w workspace first-app new-look > "$T/out" 2>&1 || true; grep -q "Commit something" "$T/out" && [ ! -e "$HOME/Sites/first-app-new-look" ] && ok "no copy of a project without a commit" || no "workspace without a commit"
+        git -C "$HOME/Sites/first-app" -c user.name=T -c user.email=t@example.test commit -qm one
+    fi
     w workspace first-app new-look > "$T/out"; c http://first-app-new-look.localhost:8480/ | grep -qi laravel && ok "a workspace on another branch" || no "workspace"
     w new Press --kit wordpress > "$T/out"; [ ! -x /usr/bin/mariadbd ] || { c -L http://press.localhost:8480/ | grep -qi wordpress && ok "WordPress" || no "WordPress"; }
 fi

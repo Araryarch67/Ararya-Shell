@@ -24,13 +24,13 @@ Column {
     function go() { if (look.running) return; old = rows; rows = []; look.running = true; }
     function repair(r) {
         failed = "";
-        if (r.install) { Quickshell.execDetached(DefaultApps.terminal(["sh", "-c", 'echo "Installs: $*"; echo; sudo pacman -S --needed "$@"; echo; printf "Press Enter to close "; read -r _', "sh", ...r.install.split(" ")])); later.start(); return; }
+        if (r.install) { Jobs.install(r.name ?? "What was missing", r.install.split(" "), "checkup"); return; }
         fixing = r.id;
         mend.command = ["python3", "-I", script, "fix", r.id];
         mend.running = true;
     }
     Component.onCompleted: go()
-    Timer { id: later; interval: 15000; onTriggered: root.go() }
+    Connections { target: Jobs; function onEnded(j) { if (j.tag === "checkup") root.go(); } }
     Process {
         id: look
         command: ["setpriv", "--pdeathsig", "TERM", "python3", "-I", root.script, "look"]

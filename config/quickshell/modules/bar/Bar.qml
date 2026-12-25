@@ -13,7 +13,7 @@ Item {
     required property var window
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
-    // scroll: separuh atas volume, separuh bawah kecerahan
+    // scroll: separuh pertama volume, separuh kedua kecerahan
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
@@ -23,35 +23,36 @@ Item {
             if (Math.abs(acc) < 120) return;
             const step = acc > 0 ? 1 : -1;
             acc = 0;
-            if (wheel.y < height / 2) Sys.changeVolume(step);
+            if (Theme.flat ? wheel.x < width / 2 : wheel.y < height / 2) Sys.changeVolume(step);
             else Sys.setLight(Sys.light / 100 + step * 0.05);
         }
     }
 
-    Column {
+    Strip {
         id: top
-        anchors { top: parent.top; topMargin: 16; horizontalCenter: parent.horizontalCenter }
+        x: Theme.flat ? 16 : (parent.width - width) / 2; y: Theme.flat ? (parent.height - height) / 2 : 16
         spacing: 12
         IconButton {
-            anchors.horizontalCenter: parent.horizontalCenter
             tone: Theme.accent
             onClicked: Shell.launcher("")
             Logo { anchors.centerIn: parent; size: 19 }
         }
-        Loader { source: Config.s.pacman ? "Workspaces.qml" : "Numbers.qml" }
+        Turned { Loader { source: Config.s.pacman ? "Workspaces.qml" : "Numbers.qml" } }
     }
 
-    ActiveWindow {
+    Turned {
+        id: title
         visible: Config.s.showTitle
-        readonly property real room: bottom.y - (top.y + top.height)
-        maxHeight: room - 24
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: top.y + top.height + (room - height) / 2
+        readonly property real start: Theme.flat ? top.x + top.width : top.y + top.height
+        readonly property real room: (Theme.flat ? bottom.x : bottom.y) - start
+        x: Theme.flat ? start + (room - width) / 2 : (parent.width - width) / 2
+        y: Theme.flat ? (parent.height - height) / 2 : start + (room - height) / 2
+        ActiveWindow { maxHeight: Math.min(title.room - 24, Theme.flat ? 620 : 9999) }
     }
 
-    Column {
+    Strip {
         id: bottom
-        anchors { bottom: parent.bottom; bottomMargin: 16; horizontalCenter: parent.horizontalCenter }
+        x: Theme.flat ? parent.width - width - 16 : (parent.width - width) / 2; y: Theme.flat ? (parent.height - height) / 2 : parent.height - height - 16
         spacing: 12
 
         Extras {}
@@ -60,37 +61,35 @@ Item {
 
         // jam
         Item {
-            implicitWidth: Theme.barInner
-            implicitHeight: clockCol.implicitHeight + 8
-            Column {
+            implicitWidth: Theme.flat ? clockCol.implicitWidth + 20 : Theme.barInner
+            implicitHeight: Theme.flat ? Theme.barInner : clockCol.implicitHeight + 8
+            Strip {
                 id: clockCol
                 anchors.centerIn: parent
-                spacing: 4
-                Icon { visible: Config.s.clockIcon; anchors.horizontalCenter: parent.horizontalCenter; text: "calendar_month"; color: Theme.accent }
+                spacing: Theme.flat ? 7 : 4
+                Icon { visible: Config.s.clockIcon; text: "calendar_month"; color: Theme.accent }
                 Label {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: Sys.hours(clock.date) + "\n" + Qt.formatDateTime(clock.date, "mm")
+                    text: Sys.hours(clock.date) + (Theme.flat ? ":" : "\n") + Qt.formatDateTime(clock.date, "mm")
                     lineHeight: 0.92
                     color: Theme.accent
                     bold: true; font { pixelSize: Theme.px(14) }
                 }
             }
-            StateLayer { radius: width / 2; tint: Theme.accent; onClicked: Shell.toggle("dashboard") }
+            StateLayer { radius: Math.min(width, height) / 2; tint: Theme.accent; onClicked: Shell.toggle("dashboard") }
         }
 
         // status
         Rectangle {
-            implicitWidth: Theme.barInner
-            implicitHeight: icons.implicitHeight + 16
-            radius: width / 2
+            implicitWidth: Theme.flat ? icons.implicitWidth + 16 : Theme.barInner
+            implicitHeight: Theme.flat ? Theme.barInner : icons.implicitHeight + 16
+            radius: Theme.barInner / 2
             color: Theme.card
             Behavior on color { CAnim {} }
-            Column {
+            Strip {
                 id: icons
                 anchors.centerIn: parent
                 StatusButton {
                     id: bell
-                    anchors.horizontalCenter: parent.horizontalCenter
                     icon: Notifs.dnd ? "notifications_off" : "notifications"
                     tone: Shell.open === "notifs" ? Theme.accent : Notifs.dnd ? Theme.dim : Theme.variant
                     onClicked: mouse => mouse.button === Qt.RightButton ? Notifs.quiet(Notifs.dnd ? 0 : -1) : Shell.toggle("notifs")
@@ -113,21 +112,18 @@ Item {
                     }
                 }
                 StatusButton {
-                    anchors.horizontalCenter: parent.horizontalCenter
                     icon: ""
                     VolumeIcon { anchors.centerIn: parent; level: Sys.volume / 100; muted: Sys.muted }
                     panel: "audio"
                     onClicked: mouse => mouse.button === Qt.RightButton ? Sys.toggleMute() : open("audio")
                 }
                 StatusButton {
-                    anchors.horizontalCenter: parent.horizontalCenter
                     icon: Sys.netIcon
                     tone: Sys.net === "" ? Theme.critical : (Sys.vpn ? Theme.accent : Theme.variant)
                     panel: "network"
                     onClicked: open("network")
                 }
                 StatusButton {
-                    anchors.horizontalCenter: parent.horizontalCenter
                     icon: Sys.btIcon
                     tone: Sys.btUsed ? Theme.accent : Theme.variant
                     panel: "bluetooth"
@@ -143,12 +139,9 @@ Item {
             }
         }
 
-        Column {
-            anchors.horizontalCenter: parent.horizontalCenter
-            IconButton {
-                icon: "power_settings_new"; size: 20; tone: Theme.critical
-                onClicked: Shell.toggle("session")
-            }
+        IconButton {
+            icon: "power_settings_new"; size: 20; tone: Theme.critical
+            onClicked: Shell.toggle("session")
         }
     }
 }

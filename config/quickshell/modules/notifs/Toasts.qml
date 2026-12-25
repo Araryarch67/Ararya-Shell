@@ -19,8 +19,8 @@ Item {
     Rectangle {
         id: panel
         visible: root.shown
-        x: root.width - Theme.frame - width
-        y: Theme.frame
+        x: root.width - Theme.edgeR - width
+        y: Theme.edgeT
         width: list.width + 16
         height: root.full * root.open
         color: Theme.base
@@ -41,11 +41,11 @@ Item {
     Corner {
         size: Math.min(Theme.radius, panel.height)
         rotation: 90
-        x: panel.x - size; y: Theme.frame
+        x: panel.x - size; y: Theme.edgeT
     }
     Corner {
         size: Math.min(Theme.radius, panel.height)
         rotation: 90
-        x: root.width - Theme.frame - size; y: panel.y + panel.height
+        x: root.width - Theme.edgeR - size; y: panel.y + panel.height
     }
 }

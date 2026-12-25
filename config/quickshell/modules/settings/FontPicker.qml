@@ -66,7 +66,7 @@ Column {
                 anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter }
                 icon: offer.here ? "refresh" : "download"; word: offer.here ? "Restart" : "Install"
                 onClicked: {
-                    if (!offer.here) { Quickshell.execDetached(DefaultApps.terminal(["bash", "-c", 'sudo pacman -S --needed "$1"; echo; read -r -p "Press Enter to close" _', "bash", offer.modelData.pack])); return; }
+                    if (!offer.here) { Jobs.install("Font " + offer.modelData.name, [offer.modelData.pack]); return; }
                     Config.s[root.key] = offer.modelData.family;
                     Quickshell.execDetached(["sh", "-c", 'sleep 1; exec bash "$1"', "sh", Quickshell.shellPath("scripts/restart.sh")]);
                 }

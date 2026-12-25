@@ -36,7 +36,7 @@ Rectangle {
             readonly property int wsId: root.page + index + 1
             readonly property bool active: root.activeId === wsId
             readonly property bool used: (Hyprland.workspaces.values.find(w => w.id === wsId)?.toplevels.values.length ?? 0) > 0
-            x: 4; y: 4 + index * 32; width: 32; height: 32
+            x: 4; y: 4 + index * 32; width: 32; height: 32; rotation: Theme.upright
             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
             text: wsId
             bold: active

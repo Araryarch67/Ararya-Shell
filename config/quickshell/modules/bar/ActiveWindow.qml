@@ -25,15 +25,16 @@ Item {
     }
     implicitWidth: Theme.barInner
     implicitHeight: 24 + 8 + (one.current ? one : two).length
+    width: implicitWidth; height: implicitHeight
 
     Rectangle {
         anchors { fill: parent; topMargin: -8; bottomMargin: -10 }
         radius: width / 2
         color: Shell.open === "window" ? Theme.selected : "transparent"
         Behavior on color { CAnim {} }
-        StateLayer { tint: Theme.accent; onClicked: Shell.popout("window", root.mapToItem(null, 0, root.height / 2).y) }
+        StateLayer { tint: Theme.accent; onClicked: { const p = root.mapToItem(null, root.width / 2, root.height / 2); Shell.popout("window", Theme.flat ? p.x : p.y); } }
     }
-    Icon { id: icon; anchors.horizontalCenter: parent.horizontalCenter; height: 24; text: root.glyph; color: Theme.accent }
+    Icon { id: icon; anchors.horizontalCenter: parent.horizontalCenter; width: 24; height: 24; horizontalAlignment: Text.AlignHCenter; rotation: Theme.upright; text: root.glyph; color: Theme.accent }
 
     component Title: Label {
         id: t

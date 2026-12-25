@@ -16,6 +16,17 @@
 - **AI in Ararya Dev**: ask at the top of the window, or press Explain it at a log or an error. Ararya Assistant looks at your sites and shows a button for what it would do.
 - **Every Ararya app over MCP**, for the assistant and for agents such as Claude Code (`ararya mcp`): games, machines, disks, phone, fonts, backups, updates, sites. Reading is free. Anything it wants to do needs your yes, with a button or a notification, and nothing on its list deletes your files.
 - **Ararya Updates looks at the AUR, Flatpak, firmware and programs you build from Git.** Update all does them in the right order, or pick one. For a program from Git you see the new commits, and it is pulled and built with the command you wrote down.
+- **Installing and updating without a terminal**, in every app. The window shows how far it is, questions become buttons, and you give your password once, in the shell's own dialog. It goes on when you close the window, and tells you when it is done. Before something from the AUR is built you see what it would run.
+- **Sign in to Claude Code from Ararya Assistant** with your Claude account, in the browser. No API key.
+- **Move a project to the Trash** from Ararya Dev. It first says what is not committed or on no server.
+- **Four bar themes**: the bar on the left, at the bottom, on the right or at the top, in Settings, Bar. Its panels, the frame and the notifications follow.
+- **Clean up in Ararya Disks**: caches, old packages, crash reports and old logs, with their size. Clean all takes only what makes itself again. The Trash, Steam shaders, packages nothing needs and folders it does not know are yours to pick, and what a running program uses is left alone.
+- **More than a chat in Ararya Assistant.**
+  - Clear a conversation, or all but the pinned ones, and take it back with Undo. Rename, pin, search, copy and save them as a file.
+  - Change an earlier question or ask it again, copy an answer, and go on with one click.
+  - Add a text file or what you copied, also by dropping it on the window. Passwords and names are taken out as always.
+  - Type `/` for commands such as `/clear`, `/checkup` or `/space`. Choose how long answers are, and write down what it should know about you.
+- **Ten color styles from your wallpaper**: tonal spot, vibrant, expressive, fidelity, content, fruit salad, rainbow, neutral, monochrome and smart. Each card shows its real colors, in Settings, Colors.
 - **Android in Ararya Emulator**: Google's own emulator with the Play Store, as Android 16, 14 or 11. adb works as soon as it runs, and apps made for ARM phones run too. Install an APK with a button, choose phone or tablet, and keep states to go back to.
 - **The setup leaves a healthy computer**: it turns on Bluetooth, the clock from the internet, power modes, compressed memory and weekly SSD care, installs processor fixes and missing fonts, and ends with the check-up. Asks first, or `--ready` for a yes.
 - `ararya doctor fix` repairs what the check-up finds, and asks before each one.
@@ -23,6 +34,7 @@
 ### Fixed
 - Steam games are shown there with their own name and icon.
 - Games are never blurred or dimmed, whatever you choose for other windows.
+- The window panel shows its title when no window is active.
 - Ararya Updates said it covered the AUR and firmware, but only looked at Arch.
 - Repairing Bluetooth or the power modes in Check-up said it worked when their package was missing.
 - Check-up called services broken that were only over, or that the shell replaces.

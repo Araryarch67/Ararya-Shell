@@ -4,7 +4,7 @@ import qs.config
 import qs.components
 import qs.services
 
-// Panel di sebelah bar, sejajar ikon yang diklik (pola popout caelestia-shell, GPL-3.0)
+// Panel di sebelah bar, sejajar ikon yang diklik, di sisi mana pun bar berada (pola popout caelestia-shell, GPL-3.0)
 Item {
     id: root
     property string wanted: ""       // nama panel, kosong bila tertutup
@@ -18,7 +18,8 @@ Item {
     readonly property real slide: Config.calm ? 0 : offsetScale
     readonly property real veil: Config.calm ? 1 - Math.min(1, offsetScale) : 1
     readonly property int tail: 40
-    readonly property real corner: Math.max(0, Math.min(Theme.radius * (1 + 1.4 * Math.max(0, 1 - spread)), panel.x + panel.width - Theme.barWidth))
+    readonly property real corner: Math.max(0, Math.min(Theme.radius * (1 + 1.4 * Math.max(0, 1 - spread)), depth))
+    readonly property real depth: ({ left: panel.x + panel.width - Theme.edgeL, right: width - Theme.edgeR - panel.x, top: panel.y + panel.height - Theme.edgeT, bottom: height - Theme.edgeB - panel.y })[Theme.bar]
     anchors.fill: parent
     Behavior on offsetScale { Anim { type: Config.calm ? Anim.Effects : Anim.Spatial } }
     property real spread: open || Config.calm ? 1 : 0        // the height follows a little behind the slide
@@ -42,7 +43,7 @@ Item {
         property bool animate: false
         property real bodyW: w
         property real bodyH: h
-        property real mid: Shell.popAt > 0 ? Shell.popAt : root.height * 0.8
+        property real mid: Shell.popAt > 0 ? Shell.popAt : (Theme.flat ? root.width : root.height) * 0.8
         Behavior on bodyW { enabled: panel.animate; Anim {} }
         Behavior on bodyH { enabled: panel.animate; Anim {} }
         Behavior on mid { enabled: panel.animate; Anim {} }
@@ -50,23 +51,26 @@ Item {
         visible: root.shown
         opacity: root.veil
         color: Theme.base
-        width: bodyW + root.tail
-        height: bodyH * (0.4 + 0.6 * root.spread)
-        x: Theme.barWidth - root.tail - (bodyW + 4) * root.slide
-        y: Math.max(lim, Math.min(root.height - lim - height, mid - height / 2))
-        topRightRadius: Theme.radius
-        bottomRightRadius: Theme.radius
+        readonly property real neck: 0.4 + 0.6 * root.spread
+        width: Theme.flat ? bodyW * neck : bodyW + root.tail
+        height: Theme.flat ? bodyH + root.tail : bodyH * neck
+        x: Theme.bar === "left" ? Theme.edgeL - root.tail - (bodyW + 4) * root.slide : Theme.bar === "right" ? root.width - Theme.edgeR - bodyW + (bodyW + 4) * root.slide : Math.max(lim, Math.min(root.width - lim - width, mid - width / 2))
+        y: Theme.bar === "top" ? Theme.edgeT - root.tail - (bodyH + 4) * root.slide : Theme.bar === "bottom" ? root.height - Theme.edgeB - bodyH + (bodyH + 4) * root.slide : Math.max(lim, Math.min(root.height - lim - height, mid - height / 2))
+        topLeftRadius: Theme.bar === "right" || Theme.bar === "bottom" ? Theme.radius : 0
+        topRightRadius: Theme.bar === "left" || Theme.bar === "bottom" ? Theme.radius : 0
+        bottomLeftRadius: Theme.bar === "right" || Theme.bar === "top" ? Theme.radius : 0
+        bottomRightRadius: Theme.bar === "left" || Theme.bar === "top" ? Theme.radius : 0
         MouseArea { anchors.fill: parent }
         HoverHandler { id: over }
         PointHandler { id: press }
         Item {
-            x: root.tail
-            width: panel.bodyW; height: panel.height
+            x: Theme.bar === "left" ? root.tail : 0; y: Theme.bar === "top" ? root.tail : 0
+            width: Theme.flat ? panel.width : panel.bodyW; height: Theme.flat ? panel.bodyH : panel.height
             clip: true
             opacity: 1 - root.offsetScale
             Loader {
                 id: loader
-                x: 16; y: 16 + (panel.height - panel.bodyH) / 2
+                x: 16 + (Theme.flat ? (panel.width - panel.bodyW) / 2 : 0); y: 16 + (Theme.flat ? 0 : (panel.height - panel.bodyH) / 2)
                 layer.enabled: root.slide > 0.01 || root.spread < 0.97
                 layer.effect: MultiEffect { blurEnabled: true; blurMax: 40; blur: Math.max(0, Math.min(1, 1.2 * (1 - root.spread))) }
                 focus: true
@@ -79,13 +83,24 @@ Item {
             }
             Navigator { id: nav; within: loader }
         }
-        Cascade { id: cascade; dx: -26; dy: 0 }
+        Cascade { id: cascade; dx: ({ left: -26, right: 26 })[Theme.bar] ?? 0; dy: ({ top: -26, bottom: 26 })[Theme.bar] ?? 0 }
         Timer { id: settle; interval: 60; onTriggered: panel.animate = true }
         Connections {
             target: root
             function onShownChanged() { if (!root.shown) panel.animate = false; }
         }
     }
-    Corner { opacity: root.veil; size: root.shown ? root.corner : 0; rotation: 270; x: Theme.barWidth; y: panel.y - size }
-    Corner { opacity: root.veil; size: root.shown ? root.corner : 0; rotation: 0; x: Theme.barWidth; y: panel.y + panel.height }
+    // before and after it, along the bar
+    Corner {
+        opacity: root.veil; size: root.shown ? root.corner : 0
+        rotation: ({ left: 270, right: 180, top: 90, bottom: 180 })[Theme.bar]
+        x: Theme.bar === "left" ? Theme.edgeL : Theme.bar === "right" ? root.width - Theme.edgeR - size : panel.x - size
+        y: Theme.bar === "top" ? Theme.edgeT : Theme.bar === "bottom" ? root.height - Theme.edgeB - size : panel.y - size
+    }
+    Corner {
+        opacity: root.veil; size: root.shown ? root.corner : 0
+        rotation: ({ left: 0, right: 90, top: 0, bottom: 270 })[Theme.bar]
+        x: Theme.bar === "left" ? Theme.edgeL : Theme.bar === "right" ? root.width - Theme.edgeR - size : panel.x + panel.width
+        y: Theme.bar === "top" ? Theme.edgeT : Theme.bar === "bottom" ? root.height - Theme.edgeB - size : panel.y + panel.height
+    }
 }

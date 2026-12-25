@@ -698,6 +698,7 @@ def workspace(n, branch, copy=True):
     c = load(); s = site(c, n); src = Path(s["dir"]); b = branch.strip()
     if not b or run("git", "check-ref-format", "--branch", b)[0] or b.startswith("-"): raise Stop("That is not a name for a branch")
     if not (src / ".git").exists(): raise Stop("This site is not in Git yet")
+    if run("git", "-C", src, "rev-parse", "--verify", "--quiet", "HEAD")[0]: raise Stop("Commit something in this project first. The copy starts from your last commit")
     name = clean(f"{s['name']}-{b}"); p = src.parent / name
     if p.exists() or name in found(c): raise Stop("That one is there already")
     e = around(s["php"], c) if s["php"] else dict(os.environ); known = run("git", "-C", src, "rev-parse", "--verify", "--quiet", "refs/heads/" + b)[0] == 0

@@ -14,7 +14,7 @@ Column {
     Label { width: parent.width; bottomPadding: 6; wrapMode: Text.WordWrap; color: Theme.dim; font.pixelSize: Theme.px(14); text: "Your web projects, each at its own address on this computer. Nobody else can open them, unless you share one" }
     Repeater {
         model: [
-            { title: "Set it up, once", note: Web.data.need.length ? `Installs ${Web.data.need.join(", ")}. A terminal opens, shows the list and asks for your password` : "Done" },
+            { title: "Set it up, once", note: Web.data.need.length ? `Installs ${Web.data.need.join(", ")}. You give your password once` : "Done" },
             { title: "Make your first site", note: "A new Laravel app, WordPress and more, or a web project you already have" },
             { title: "Open it in the browser", note: "A site called blog is at blog.localhost. Change the code, and the page follows" }]
         Rectangle {
@@ -39,7 +39,7 @@ Column {
             Row {
                 id: does
                 anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter } spacing: 8
-                Btn { visible: step.now && step.index === 0; implicitHeight: 42; radius: 21; main: true; icon: Web.hint ? "hourglass_top" : "download"; word: Web.hint ? "In the terminal" : "Set it up"; onClicked: if (!Web.hint) Web.setup() }
+                Btn { visible: step.now && step.index === 0; implicitHeight: 42; radius: 21; main: true; icon: Web.busyBelow ? "hourglass_top" : "download"; word: Web.busyBelow ? "Working" : "Set it up"; onClicked: if (!Web.busyBelow) Web.setup() }
                 Btn { visible: step.now && step.index === 1; implicitHeight: 42; radius: 21; icon: "folder_open"; word: "Add a folder"; onClicked: root.add() }
                 Btn { visible: step.now && step.index === 1; implicitHeight: 42; radius: 21; main: true; icon: "add"; word: "New site"; onClicked: root.make() }
             }

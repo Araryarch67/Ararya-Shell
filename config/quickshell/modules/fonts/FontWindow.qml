@@ -201,7 +201,7 @@ AppWindow {
                         onClicked: if (big.sure) { big.sure = false; win.run(big.f.family, "remove", big.f.family); } else { big.sure = true; calm.restart(); }
                         Timer { id: calm; interval: 4000; onTriggered: big.sure = false }
                     }
-                    Btn { implicitHeight: 40; radius: 20; visible: !big.f.own && big.f.packs.length > 0 && !big.used; icon: "delete"; word: "Remove package"; onClicked: Quickshell.execDetached(DefaultApps.terminal(["sudo", "pacman", "-Rs", ...big.f.packs])) }
+                    Btn { implicitHeight: 40; radius: 20; visible: !big.f.own && big.f.packs.length > 0 && !big.used; icon: "delete"; word: "Remove package"; onClicked: Jobs.run("Removing " + big.f.family, ["sudo", "pacman", "-Rs", "--", ...big.f.packs], { only: ["pacman"] }) }
                     Btn { implicitHeight: 40; radius: 20; icon: "folder_open"; word: "Files"; onClicked: Quickshell.execDetached(["gio", "open", big.f.files[0].replace(/\/[^/]*$/, "")]) }
                 }
                 Label { visible: !big.f.own && big.f.packs.length > 0; text: { const n = win.fonts.filter(x => x.packs.some(p => big.f.packs.includes(p))).length; return big.used ? "In use by the shell. Choose another one before you delete it." : n > 1 ? `The package brings ${n} families. They go together.` : "Pacman asks for your password and shows what goes."; } color: Theme.dim; font.pixelSize: Theme.px(12); width: parent.width; elide: Text.ElideRight }
@@ -289,12 +289,12 @@ AppWindow {
                             anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
                             enabled: !item.here && !work.running
                             main: !item.here; icon: item.here ? "check" : win.busy === item.modelData.family ? "hourglass_top" : "download"; word: item.here ? "Installed" : win.busy === item.modelData.family ? "Getting it" : "Install"
-                            onClicked: if (item.pack) { Quickshell.execDetached(DefaultApps.terminal(["sudo", "pacman", "-S", "--needed", item.modelData.pack])); later.restart(); } else win.run(item.modelData.family, "get", item.modelData.family)
+                            onClicked: if (item.pack) Jobs.install(item.modelData.family, [item.modelData.pack]); else win.run(item.modelData.family, "get", item.modelData.family)
                         }
                     }
                 }
             }
-            Timer { id: later; interval: 5000; repeat: true; property int n: 0; onRunningChanged: n = 0; onTriggered: { list.running = true; if (++n > 40) stop(); } }
+            Connections { target: Jobs; function onEnded(j) { list.running = true; } }
             Label { anchors.centerIn: parent; visible: page1.rows.length === 0; text: book.running || nerds.running ? "Opening the catalogue" : win.shelf.length === 0 && !page1.nerd ? win.trouble : "Nothing with that name"; color: Theme.dim }
         }
     }

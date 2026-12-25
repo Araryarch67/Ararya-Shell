@@ -28,8 +28,8 @@ Item {
     readonly property bool shown: offsetScale < 0.999
     readonly property real slide: Config.calm ? 0 : offsetScale      // with less motion it fades in place
     readonly property real veil: Config.calm ? 1 - Math.min(1, offsetScale) : 1
-    readonly property real depth: side ? width - Theme.frame - inset - panel.x
-        : (edge === "top" ? panel.y + panel.height - Theme.frame : height - Theme.frame - panel.y)
+    readonly property real depth: side ? width - Theme.edgeR - inset - panel.x
+        : (edge === "top" ? panel.y + panel.height - Theme.edgeT : height - Theme.edgeB - panel.y)
     property real spread: open || Config.calm ? 1 : 0        // follows a little behind the slide
     readonly property real neck: 0.42 + 0.58 * spread
     readonly property real corner: Math.max(0, Math.min(Theme.radius * (1 + 1.4 * Math.max(0, 1 - spread)), depth))
@@ -54,17 +54,17 @@ Item {
         Behavior on color { CAnim {} }
 
         width: root.side ? bodyW + root.tail : bodyW * root.neck
-        height: root.tall ? root.height - 2 * Theme.frame : root.side ? bodyH * root.neck : bodyH + root.tail
+        height: root.tall ? root.height - Theme.edgeT - Theme.edgeB : root.side ? bodyH * root.neck : bodyH + root.tail
         property real bodyW: w
         property real bodyH: h
         Behavior on bodyW { enabled: panel.animate; Anim {} }
         Behavior on bodyH { enabled: panel.animate; Anim {} }
 
-        x: root.side ? root.width - Theme.frame - bodyW + (bodyW + Theme.frame) * root.slide - root.inset - tug
-            : Theme.barWidth + (root.width - Theme.barWidth - Theme.frame - width) / 2
-        y: root.side ? (root.low ? root.height - Theme.frame - height : (root.height - height) / 2)
-            : (root.edge === "top" ? Theme.frame - root.tail - (bodyH + Theme.frame) * root.slide + tug
-                : root.height - Theme.frame - bodyH + (bodyH + Theme.frame) * root.slide - tug)
+        x: root.side ? root.width - Theme.edgeR - bodyW + (bodyW + Theme.edgeR) * root.slide - root.inset - tug
+            : Theme.edgeL + (root.width - Theme.edgeL - Theme.edgeR - width) / 2
+        y: root.side ? (root.low ? root.height - Theme.edgeB - height : root.tall ? Theme.edgeT : Theme.edgeT + (root.height - Theme.edgeT - Theme.edgeB - height) / 2)
+            : (root.edge === "top" ? Theme.edgeT - root.tail - (bodyH + Theme.edgeT) * root.slide + tug
+                : root.height - Theme.edgeB - bodyH + (bodyH + Theme.edgeB) * root.slide - tug)
 
         topLeftRadius: root.edge === "top" || root.tall ? 0 : Theme.radius
         topRightRadius: root.edge === "bottom" ? Theme.radius : 0
@@ -129,14 +129,14 @@ Item {
         opacity: root.veil
         size: root.shown ? root.corner : 0
         rotation: root.edge === "top" || root.tall ? 90 : 180
-        x: root.tall ? panel.x - size : root.side ? root.width - Theme.frame - root.inset - size : panel.x - size
-        y: root.tall ? Theme.frame : root.side ? panel.y - size : (root.edge === "top" ? Theme.frame : root.height - Theme.frame - size)
+        x: root.tall ? panel.x - size : root.side ? root.width - Theme.edgeR - root.inset - size : panel.x - size
+        y: root.tall ? Theme.edgeT : root.side ? panel.y - size : (root.edge === "top" ? Theme.edgeT : root.height - Theme.edgeB - size)
     }
     Corner {
         opacity: root.veil
         size: root.shown ? root.corner : 0
         rotation: root.edge === "top" ? 0 : (root.edge === "bottom" ? 270 : root.low || root.tall ? 180 : 90)
-        x: root.low || root.tall ? panel.x - size : root.side ? root.width - Theme.frame - root.inset - size : panel.x + panel.width
-        y: root.low || root.tall ? root.height - Theme.frame - size : root.side ? panel.y + panel.height : (root.edge === "top" ? Theme.frame : root.height - Theme.frame - size)
+        x: root.low || root.tall ? panel.x - size : root.side ? root.width - Theme.edgeR - root.inset - size : panel.x + panel.width
+        y: root.low || root.tall ? root.height - Theme.edgeB - size : root.side ? panel.y + panel.height : (root.edge === "top" ? Theme.edgeT : root.height - Theme.edgeB - size)
     }
 }

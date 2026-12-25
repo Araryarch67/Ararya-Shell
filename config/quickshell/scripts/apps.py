@@ -33,13 +33,15 @@ def machines():
 def disks():
     d = script("disks.py", "list"); return [some(x, "path", "name", "table", "bus", "removable") | {"size": big(x["size"] * 512), "parts": [{k: v for k, v in p.items() if k not in ("uuid", "partuuid", "serial")} for p in x["parts"]]} for x in d["disks"]]
 def junk(): return [some(x, "name", "what", "short", "used", "back") | {"size": big(x["size"])} for x in script("clean.py", "list")]
+def space():
+    d = script("sweep.py", "list"); return {"free": big(d["free"]), "total": big(d["total"]), "can_go": [some(i, "name", "what", "short", "safe", "used") | {"size": big(i["size"])} for i in d["items"]]}
 def updates():
     d = script("updates.py", t=120); return some(d, "error", "restart", "version", "download") | {"updates": [some(u, "name", "old", "new", "from", "to") if isinstance(u, dict) else u for u in d["updates"]][:150], "news": [n.get("title", "") if isinstance(n, dict) else n for n in d["news"]][:5]}
 def backup():
     d = script("backup.py", "state"); return some(d, "restic", "set", "last", "size") | {"backups": len(d["items"])}
 def looks(): return {"theme": shell("theme", "get"), "night_light": shell("night", "get"), "wallpaper": Path(shell("wallpaper", "get") or "-").name, "displays": shell("displays", "get"), "unread_notifications": shell("notifs", "unread")}
 READS = {"game": games, "emulator": machines, "disks": disks, "phone": lambda: [some(p, "id", "name", "type", "paired", "near", "battery", "charging") for p in script("phone.py", "list")["list"]],
-    "fonts": lambda: script("fonts.py", "defaults"), "backup": backup, "restore": lambda: script("restore.py", "list"), "clean_up": junk, "open_ports": lambda: [some(s, "port", "app", "cmd", "project", "open") for s in script("dev.py", "servers")["servers"]],
+    "fonts": lambda: script("fonts.py", "defaults"), "backup": backup, "restore": lambda: script("restore.py", "list"), "clean_up": junk, "disk_space": space, "open_ports": lambda: [some(s, "port", "app", "cmd", "project", "open") for s in script("dev.py", "servers")["servers"]],
     "updates": updates, "look": looks}
 def read(name):
     if name not in READS: return "There is no such app. There is: " + ", ".join(READS)

@@ -44,6 +44,7 @@ Rectangle {
                 y: root.mid(ws.index) - height / 2
                 width: 18; height: 18
                 body: ws.hypr?.urgent ? Theme.critical : Theme.variant
+                rotation: Theme.upright
                 look: Math.sign(pac.at - root.mid(ws.index))
                 scale: ws.used && !ws.active && Math.abs(pac.at - root.mid(ws.index)) > 15 ? 1 : 0
                 opacity: scale > 0.01 ? 1 : 0

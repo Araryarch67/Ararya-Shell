@@ -19,6 +19,7 @@ Singleton {
     readonly property bool busy: job.running
     function set(v) { Config.s.phone = v; if (v) refresh(); else { list = []; run("off"); } }
     function refresh() { ask.running = true; }
+    Connections { target: Jobs; function onEnded(j) { if (j.tag === "packages") root.refresh(); } }
     function run(what, args = []) {
         if (job.running) return;
         error = ""; note = "";

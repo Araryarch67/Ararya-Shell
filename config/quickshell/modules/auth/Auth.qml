@@ -6,6 +6,7 @@ import Quickshell.Services.Polkit
 import Quickshell.Wayland
 import qs.config
 import qs.components
+import qs.services
 
 // Asks for the password when an app needs administrator rights (polkit agent).
 // hyprpolkitagent stays as the reserve: it steps aside while the shell runs and
@@ -46,7 +47,7 @@ Scope {
     property string action: ""
     property string who: ""
     onActiveChanged: {
-        if (active) { message = flow.message; action = flow.actionId; who = flow.selectedIdentity?.displayName || flow.selectedIdentity?.name || Quickshell.env("USER"); passed = false; wrong = false; busy = false; open = true; }
+        if (active) { message = flow.message + (Jobs.asking && /python3/.test(flow.message) ? `\n\nFor: ${Jobs.asking.title}` : ""); action = flow.actionId; who = flow.selectedIdentity?.displayName || flow.selectedIdentity?.name || Quickshell.env("USER"); passed = false; wrong = false; busy = false; open = true; }
         else { busy = false; if (passed) bye.start(); else open = false; }
     }
     Timer { id: bye; interval: 420 * Config.speed; onTriggered: root.open = false }

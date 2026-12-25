@@ -4,7 +4,7 @@
 set -uo pipefail
 from=${ARARYA_REPO:-https://github.com/Araryarch67/Ararya-Shell}
 want=${1:-}
-hold() { [ -n "${ARARYA_CLI:-}" ] || { echo "Press Enter to close this window."; read -r _; }; }      # in your own terminal nothing closes
+hold() { [ -n "${ARARYA_CLI:-}${ARARYA_JOB:-}" ] || { echo "Press Enter to close this window."; read -r _; }; }      # in your own terminal nothing closes
 stop() { echo; echo "$1"; echo "Your shell was not updated. ${ARARYA_CLI:+Read the lines above.}"; hold; exit 1; }
 [[ $want =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "That is not a version: $want"
 say() { printf '\033[1;36m::\033[0m %s\n' "$*"; }

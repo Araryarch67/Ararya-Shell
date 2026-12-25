@@ -22,6 +22,7 @@ Singleton {
     readonly property string script: Quickshell.shellPath("scripts/backup.py")
     function size(b) { return Updates.size(b); }
     function refresh() { ask.running = true; }
+    Connections { target: Jobs; function onEnded(j) { if (j.tag === "packages") root.refresh(); } }
     function run() {
         if (busy || !data.set) return;
         error = ""; part = 0; tidy = false; result = {};

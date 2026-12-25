@@ -65,7 +65,7 @@ AppWindow {
                         anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } spacing: 8
                         IconButton { id: again; anchors.verticalCenter: parent.verticalCenter; implicitWidth: 42; implicitHeight: 42; color: Theme.surface; icon: "refresh"; size: 20; enabled: !Updates.busy; onClicked: Updates.check()
                             RotationAnimation on rotation { running: Updates.busy; from: 0; to: 360; duration: 900; loops: Animation.Infinite; onRunningChanged: if (!running) Qt.callLater(() => again.rotation = 0) } }
-                        Btn { visible: Updates.count > 0; implicitHeight: 42; radius: 21; main: true; icon: "download"; word: up.at ? "Update these" : Updates.here.length > 1 ? "Update all" : "Update"; enabled: up.able.length > 0; opacity: enabled ? 1 : 0.45; onClicked: Updates.install(up.able.map(k => k.id)) }
+                        Btn { visible: Updates.count > 0; implicitHeight: 42; radius: 21; main: true; icon: "download"; word: up.at ? "Update these" : Updates.here.length > 1 ? "Update all" : "Update"; enabled: up.able.length > 0 && !Jobs.has("updates"); opacity: enabled ? 1 : 0.45; onClicked: Updates.install(up.able.map(k => k.id)) }
                     }
                 }
                 Banner { visible: Updates.next !== ""; icon: "auto_awesome"; words: `Ararya Shell ${Updates.next} is out`; Btn { word: "Look"; onClicked: win.page = 3 } }
@@ -187,7 +187,7 @@ AppWindow {
                 Row {
                     anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } spacing: 8
                     Btn { implicitHeight: 42; radius: 21; icon: "open_in_new"; word: "GitHub"; onClicked: Qt.openUrlExternally("https://github.com/Araryarch67/Ararya-Shell/releases") }
-                    Btn { visible: Updates.next !== ""; implicitHeight: 42; radius: 21; main: true; icon: "download"; word: "Update"; onClicked: Updates.installShell() }
+                    Btn { visible: Updates.next !== ""; implicitHeight: 42; radius: 21; main: true; icon: "download"; word: "Update"; enabled: !Jobs.has("updates"); opacity: enabled ? 1 : 0.45; onClicked: Updates.installShell() }
                 }
             }
             ListView {

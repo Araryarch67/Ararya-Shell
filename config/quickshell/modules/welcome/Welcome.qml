@@ -314,10 +314,11 @@ FloatingWindow {
                 Row {
                     spacing: 10
                     Btn { implicitHeight: 44; radius: 22; main: !win.music_; icon: win.music_ ? "play_arrow" : "download"; word: win.music_ ? "Open Riflay" : "Get Riflay"
-                        onClicked: Quickshell.execDetached(win.music_ ? ["riflay"] : DefaultApps.terminal([win.riflay, "install"])) }
+                        onClicked: if (win.music_) Quickshell.execDetached(["riflay"]); else Jobs.run("Riflay", [win.riflay, "install"], { only: ["pacman"] }) }
                     Btn { implicitHeight: 44; radius: 22; icon: "open_in_new"; word: "Read about it"; onClicked: Quickshell.execDetached(["xdg-open", "https://github.com/Araryarch67/Riflay"]) }
                 }
-                Label { width: parent.width; wrapMode: Text.WordWrap; text: win.music_ ? "It is installed, and in the launcher" : "About 45 MB from GitHub. A terminal shows every step and asks first"; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                Label { width: parent.width; wrapMode: Text.WordWrap; text: win.music_ ? "It is installed, and in the launcher" : "About 45 MB from GitHub. You see every step below"; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                JobStrip { width: parent.width }
             }
         }
     }

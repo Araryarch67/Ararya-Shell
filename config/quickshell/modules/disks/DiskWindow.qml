@@ -16,7 +16,7 @@ FloatingWindow {
     implicitWidth: fit.width; implicitHeight: fit.height
     minimumSize: fit; maximumSize: fit
     onClosed: Shell.disks = false
-    Component.onCompleted: Disks.refresh()
+    Component.onCompleted: { Disks.refresh(); Cleaner.refresh(); }
     Timer { running: !Disks.running; interval: 3000; repeat: true; onTriggered: Disks.refresh() }
 
     property string chosen: ""
@@ -25,6 +25,7 @@ FloatingWindow {
     property string label: ""
     property real amount: 0            // sectors for a new partition
     property bool review: false
+    property bool tidy: Shell.diskClean     // the page Clean up
     readonly property var disk: Disks.disk
     readonly property var part: Disks.view.find(p => p.key === chosen) ?? null
     readonly property bool lone: disk?.table !== "gpt"
@@ -69,7 +70,7 @@ FloatingWindow {
                     id: one
                     required property var modelData
                     required property int index
-                    readonly property bool on: modelData.path === Disks.path
+                    readonly property bool on: !win.tidy && modelData.path === Disks.path
                     Enter { of: one; order: one.index; dx: -30; dy: 0; zoom: 1 }
                     width: 196; height: 64; radius: on ? 24 : 16
                     color: on ? Theme.selected : Theme.card
@@ -80,13 +81,30 @@ FloatingWindow {
                         Label { width: parent.width; elide: Text.ElideRight; text: one.modelData.name; bold: one.on; color: one.on ? Theme.selectedText : Theme.text }
                         Label { text: Disks.human(one.modelData.size); color: one.on ? Theme.selectedText : Theme.dim; font.pixelSize: Theme.px(12) }
                     }
-                    StateLayer { navFirst: one.on; onClicked: { win.chosen = ""; Disks.pick(one.modelData.path); } }
+                    StateLayer { navFirst: one.on; onClicked: { Shell.diskClean = false; win.chosen = ""; Disks.pick(one.modelData.path); } }
                 }
             }
         }
 
+        Rectangle {
+            id: broom
+            anchors { left: parent.left; leftMargin: 14; bottom: parent.bottom; bottomMargin: 20 }
+            width: 196; height: 64; radius: win.tidy ? 24 : 16; color: win.tidy ? Theme.selected : Theme.card
+            Behavior on radius { Anim { type: Anim.FastSpatial } }
+            Behavior on color { CAnim {} }
+            Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; text: "cleaning_services"; size: 22; filled: win.tidy; color: win.tidy ? Theme.selectedText : Theme.variant }
+            Column {
+                x: 48; width: parent.width - 60; anchors.verticalCenter: parent.verticalCenter
+                Label { text: "Clean up"; bold: win.tidy; color: win.tidy ? Theme.selectedText : Theme.text }
+                Label { visible: Cleaner.safe.length > 0; text: `${Cleaner.human(Cleaner.sum(Cleaner.safe))} can go`; color: win.tidy ? Theme.selectedText : Theme.dim; font.pixelSize: Theme.px(12) }
+            }
+            StateLayer { navFirst: win.tidy; onClicked: { win.chosen = ""; Shell.diskClean = true; } }
+        }
+        Loader { active: win.tidy; x: main.x; y: main.y; width: main.width; height: main.height; sourceComponent: CleanPage {} }
+
         Item {
             id: main
+            visible: !win.tidy
             x: 230; y: 22; width: parent.width - x - 24; height: parent.height - y - 20
             layer.enabled: sheet.p > 0
             layer.effect: MultiEffect { blurEnabled: true; blurMax: 32; blur: sheet.p }

@@ -17,8 +17,9 @@ Singleton {
     property var virt: ({ installed: false, ready: false, group: false, steps: [] })
     function refresh() { ask.running = true; }
     function look() { virtual.running = true; }
-    // packages and services: in a terminal, where pacman and sudo can ask
-    function setup(what) { Quickshell.execDetached(DefaultApps.terminal(["python3", "-I", Quickshell.shellPath("scripts/virt.py"), what])); }
+    // packages and services, in the background
+    function setup(what) { Jobs.run(({ setup: "Setting up virt-manager", off: "Turning virt-manager off", machines: "What machines need" })[what] ?? "Who may manage machines", ["python3", "-I", Quickshell.shellPath("scripts/virt.py"), what], { tag: "emu", only: ["pacman", "systemctl", "virsh", "gpasswd"] }); }
+    Connections { target: Jobs; function onEnded(j) { if (j.tag === "emu") { root.refresh(); root.look(); } } }
     function run(cmd, name, more) {
         if (busy) return;
         error = ""; doing = name; what = cmd;

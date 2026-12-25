@@ -13,7 +13,7 @@ Singleton {
     readonly property real speed: calm ? 0 : fade                        // everything that moves
     readonly property var defaults: ({
         font: "Space Grotesk", fontScale: 1, radius: 25, frame: 10, speed: 1, calm: false,
-        workspaces: 5, pacman: true, showTitle: true, showTray: true, trayPins: [], clockIcon: true, clock12: false,
+        bar: "left", workspaces: 5, pacman: true, showTitle: true, showTray: true, trayPins: [], clockIcon: true, clock12: false,
         peek: true, peekQuick: true, peekSide: true, sideKeys: true, peekBar: true, lyrics: false, osd: true, toasts: true, dnd: 0, eqOn: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], scheme: "scheme-tonal-spot", wallEffect: "reveal", wallMotion: true, wallBattery: true, palette: "wallpaper",
         termFont: "Iosevka Nerd Font", termSize: 12, termOpacity: 1,
         boost: false, idleLock: 10, idleScreen: 0, idleSleep: 0, idleSleepAc: 0, clip: true, recSound: "system", updCheck: true, saver: "battery", backupAuto: true, nightAuto: false, nightFrom: 18.5, nightTo: 6, nightTemp: 4000,
@@ -36,6 +36,7 @@ Singleton {
             property real speed: 1
             property bool calm: false            // reduce motion: fade instead of moving
             property int workspaces: 5
+            property string bar: "left"          // left, bottom, right, top
             property bool pacman: true
             property bool showTitle: true
             property bool showTray: true

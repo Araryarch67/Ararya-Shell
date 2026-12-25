@@ -120,7 +120,7 @@ PanelWindow {
         edge: "right"; tall: true
         open: win.notes
         onPulled: Config.s.sideKeys = true
-        content: Center { room: win.height - 2 * Theme.frame - 2 * Theme.padding }
+        content: Center { room: win.height - Theme.edgeT - Theme.edgeB - 2 * Theme.padding }
     }
     Drawer {
         id: quick
@@ -136,44 +136,52 @@ PanelWindow {
         id: toasts
         anchors.fill: parent
         active: Hyprland.focusedMonitor?.name === win.screen?.name
-        sourceComponent: Toasts { allowed: !dash.shown && !center.shown }
+        sourceComponent: Toasts { allowed: !dash.shown && !center.shown && !(pop.shown && (Theme.bar === "top" || Theme.bar === "right" && pop.panel.y < 260)) }
     }
 
     // ---- bingkai
-    Rectangle { id: barBox; width: Theme.barWidth; height: parent.height; color: Theme.base }
-    Rectangle { x: Theme.barWidth; width: parent.width; height: Theme.frame; color: Theme.base }
-    Rectangle { x: Theme.barWidth; y: parent.height - height; width: parent.width; height: Theme.frame; color: Theme.base }
-    Rectangle { x: parent.width - width; width: Theme.frame; height: parent.height; color: Theme.base }
-    Corner { x: Theme.barWidth; y: Theme.frame }
-    Corner { x: win.width - Theme.frame - size; y: Theme.frame; rotation: 90 }
-    Corner { x: win.width - Theme.frame - size; y: win.height - Theme.frame - size; rotation: 180 }
-    Corner { x: Theme.barWidth; y: win.height - Theme.frame - size; rotation: 270 }
+    Item { id: barBox; x: Theme.bar === "right" ? win.width - width : 0; y: Theme.bar === "bottom" ? win.height - height : 0; width: Theme.flat ? win.width : Theme.barWidth; height: Theme.flat ? Theme.barWidth : win.height }
+    Rectangle { width: Theme.edgeL; height: parent.height; color: Theme.base }
+    Rectangle { x: parent.width - width; width: Theme.edgeR; height: parent.height; color: Theme.base }
+    Rectangle { width: parent.width; height: Theme.edgeT; color: Theme.base }
+    Rectangle { y: parent.height - height; width: parent.width; height: Theme.edgeB; color: Theme.base }
+    Corner { x: Theme.edgeL; y: Theme.edgeT }
+    Corner { x: win.width - Theme.edgeR - size; y: Theme.edgeT; rotation: 90 }
+    Corner { x: win.width - Theme.edgeR - size; y: win.height - Theme.edgeB - size; rotation: 180 }
+    Corner { x: Theme.edgeL; y: win.height - Theme.edgeB - size; rotation: 270 }
 
     Bar { anchors.fill: barBox; window: win }
 
     // ---- the edges of the screen: hover, scroll, or drag into the screen
-    readonly property real span: width - Theme.barWidth
+    // where the bar is there are none: its buttons do the same, and a strip would be in their way
+    readonly property int topH: Theme.bar === "top" ? 0 : Theme.frame
+    readonly property int footH: Theme.bar === "bottom" ? 0 : Theme.frame
+    readonly property int sideW: Theme.bar === "right" ? 0 : Theme.frame
+    readonly property real endX: Theme.bar === "right" ? width - Theme.barWidth : width
+    readonly property real startY: Theme.bar === "top" ? Theme.barWidth : 0
+    readonly property real endY: Theme.bar === "bottom" ? height - Theme.barWidth : height
+    readonly property real span: width - Theme.edgeL - Theme.edgeR
     function here_(name) { Shell.show(name, false, screen.name); }
     // the right edge: every pull brings the next one, power, then the notifications
     // one long pull brings all of them
     function all() { Config.s.sideKeys = true; here_("notifs"); }
     function pull(first) { if (notes) Config.s.sideKeys = true; else here_(open === "session" ? "notifs" : first); }
     // top, middle: the dashboard
-    Edge { id: strip; x: Theme.barWidth + (win.span - width) / 2; width: 420; height: Theme.frame; turned: true; onDragged: win.here_("dashboard") }
+    Edge { id: strip; x: Theme.edgeL + (win.span - width) / 2; width: 420; height: win.topH; turned: true; onDragged: win.here_("dashboard") }
     // top, left of it: scroll to another workspace
-    Edge { id: spaces; x: Theme.barWidth; width: strip.x - x - 10; height: Theme.frame; onScrolled: s => Hyprland.dispatch(`hl.dsp.focus({ workspace = "r${s > 0 ? "-1" : "+1"}" })`) }
+    Edge { id: spaces; x: Theme.edgeL; width: strip.x - x - 10; height: win.topH; onScrolled: s => Hyprland.dispatch(`hl.dsp.focus({ workspace = "r${s > 0 ? "-1" : "+1"}" })`) }
     // bottom, middle: drag or scroll up for the launcher
-    Edge { id: up; x: Theme.barWidth + (win.span - width) / 2; y: win.height - height; width: Math.min(420, win.span * 0.3); height: Theme.frame; onDragged: Shell.launcher(""); onScrolled: s => { if (s > 0 && Shell.open === "") Shell.launcher(""); } }
+    Edge { id: up; x: Theme.edgeL + (win.span - width) / 2; y: win.height - height; width: Math.min(420, win.span * 0.3); height: win.footH; onDragged: Shell.launcher(""); onScrolled: s => { if (s > 0 && Shell.open === "") Shell.launcher(""); } }
     // top right corner: drag for what came in
-    Edge { id: nookC; x: win.width - width; width: 260; height: Theme.frame; turned: true; onDragged: win.here_("notifs") }
-    Edge { id: nookD; x: win.width - width; width: Theme.frame; height: 150; upright: true; onDragged: win.pull("notifs") }
+    Edge { id: nookC; x: win.endX - width; width: 260; height: win.topH; turned: true; onDragged: win.here_("notifs") }
+    Edge { id: nookD; x: win.width - width; y: win.startY; width: win.sideW; height: 150; upright: true; onDragged: win.pull("notifs") }
     // right, middle: sound and light on hover, power when you pull, the notifications when you pull again
-    Edge { id: side; x: win.width - width; y: (win.height - height) / 2; width: Theme.frame; height: Math.min(440, win.height * 0.46); upright: true; onDragged: win.pull("session"); onHeld: win.all(); onScrolled: s => { if (!win.modal) Sys.changeVolume(s); } }
+    Edge { id: side; x: win.width - width; y: (win.height - height) / 2; width: win.sideW; height: Math.min(440, win.height * 0.46); upright: true; onDragged: win.pull("session"); onHeld: win.all(); onScrolled: s => { if (!win.modal) Sys.changeVolume(s); } }
     // right, above that: scroll for the brightness
-    Edge { id: dim; x: win.width - width; y: nookD.height; width: Theme.frame; height: Math.max(0, side.y - y); upright: true; onDragged: win.pull("session"); onHeld: win.all(); onScrolled: s => { if (!win.modal) Sys.setLight(Sys.light / 100 + s * 0.05); } }
+    Edge { id: dim; x: win.width - width; y: nookD.y + nookD.height; width: win.sideW; height: Math.max(0, side.y - y); upright: true; onDragged: win.pull("session"); onHeld: win.all(); onScrolled: s => { if (!win.modal) Sys.setLight(Sys.light / 100 + s * 0.05); } }
     // the lower right, both edges: the switches
-    Edge { id: nookA; x: win.width - width; y: win.height - height; width: Math.max(150, win.width - up.x - up.width - 30); height: Theme.frame; onDragged: win.here_("quick") }
-    Edge { id: nookB; x: win.width - width; y: side.y + side.height; width: Theme.frame; height: win.height - y; upright: true; onDragged: win.pull("quick") }
+    Edge { id: nookA; x: win.endX - width; y: win.height - height; width: Math.max(150, win.endX - up.x - up.width - 30); height: win.footH; onDragged: win.here_("quick") }
+    Edge { id: nookB; x: win.width - width; y: side.y + side.height; width: win.sideW; height: win.endY - y; upright: true; onDragged: win.pull("quick") }
 
     property bool reached: false
     readonly property bool reaching: side.hovered || dim.hovered || reached && osdDrawer.hovered

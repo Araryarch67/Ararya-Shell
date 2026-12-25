@@ -33,7 +33,7 @@ AppWindow {
     Component.onCompleted: Web.refresh()
     Timer { running: win.page < 4; interval: 4000; repeat: true; onTriggered: if (!Web.busy) Web.refresh() }
     mood: page < 4 ? (Web.error ? "worry" : Web.busy || Web.making ? "work" : Web.data.on ? "happy" : "idle") : page === 6 ? (sweep.running ? "work" : freed > 0 ? "happy" : "idle") : mine.length ? "work" : "idle"
-    says: page < 4 ? (Web.hint ? Web.hint : Web.error ? "That did not work. The reason is up there." : Web.making ? "Building! Mind the bricks." : Web.ready && Web.data.need.length ? "I need a few tools first. Start with step 1."
+    says: page < 4 ? (Web.busyBelow ? "I am on it! Look down there." : Web.error ? "That did not work. The reason is up there." : Web.making ? "Building! Mind the bricks." : Web.ready && Web.data.need.length ? "I need a few tools first. Start with step 1."
             : [fresh ? "A new machine? Pick a front and give it a name." : "Every folder is a machine, and every machine has its own door.", "The engine room. Only start what you need.", "Letters that never leave the arcade.", "Knobs and dials. The defaults are good."][page])
         : page === 6 ? (sweep.running ? "Sweeping. Mind the dust!" : look.running && !junk.length ? "Looking behind the machines" : freed > 0 ? `Swept away ${human(freed)}. Look at all that room!` : junk.length ? `There is ${human(junk.reduce((n, j) => n + j.size, 0))} of packages and builds back here. All of it can be made again.` : "Not a speck of dust.")
         : page === 5 ? "Pick a project and I turn on the light at the workbench." : mine.length ? `${mine.length === 1 ? "One server is" : mine.length + " servers are"} humming on the workbench.` : "The workbench is clear. Start a dev server and it shows up here."
@@ -118,13 +118,47 @@ AppWindow {
             }
         }
     }
+    property var going: null               // a project on its way to the Trash: what the list knows, and what would be lost
+    property string wrong: ""
+    property string away: ""
+    function part(p) { wrong = ""; away = ""; going = { p: p, a: null }; Web.look2(["about", p.dir], a => { if (win.going?.p.dir !== p.dir) return; if (a.error) { win.wrong = a.error; win.going = null; } else win.going = { p: p, a: a }; }); }
+    function lost(a) {
+        const n = (c, w) => c + " " + w + (c === 1 ? "" : "s"), l = [];
+        if (a.changed) l.push(n(a.changed, "file") + " with changes you did not commit");
+        if (a.only) l.push(n(a.only, "commit") + (a.remote ? " that " + (a.only === 1 ? "is" : "are") + " on no server" : ", and there is no copy on a server"));
+        if (a.stash) l.push(n(a.stash, "stash").replace("stashs", "stashes"));
+        if (a.copies) l.push(n(a.copies, "worktree") + " elsewhere that " + (a.copies === 1 ? "needs" : "need") + " it");
+        if (!a.git) l.push("no Git, so this folder is the only copy I know of");
+        return l;
+    }
     Component {
         id: work
         Item {
+            Rectangle {
+                id: bye
+                readonly property var g: win.going
+                readonly property var l: g?.a ? win.lost(g.a) : []
+                readonly property bool runs: (g?.a?.runs.length ?? 0) > 0
+                anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
+                visible: !!g || win.wrong !== "" || win.away !== ""; height: visible ? Math.max(74, facts.implicitHeight + 32) : 0; radius: 24; color: Theme.selected
+                Column {
+                    id: facts
+                    anchors { left: parent.left; leftMargin: 22; right: ways.left; rightMargin: 14; verticalCenter: parent.verticalCenter } spacing: 4
+                    Label { width: parent.width; elide: Text.ElideRight; bold: true; color: Theme.selectedText; text: bye.g ? `Move ${bye.g.p.name} to the Trash?` : win.wrong ? "That did not work" : win.away + " is in the Trash" }
+                    Label { width: parent.width; wrapMode: Text.Wrap; color: Theme.selectedText; opacity: 0.85; font.pixelSize: Theme.px(12)
+                        text: !bye.g ? (win.wrong || "You can take it back from there") : !bye.g.a ? "Looking at what is in it" : bye.runs ? "Still running in it: " + bye.g.a.runs.join(", ") + (Web.data.sites.some(s => s.dir === bye.g.p.dir) ? ". It is stopped first" : ". Stop that first, under Open ports") : (bye.l.length ? "Goes with it: " + bye.l.join(", ") + ". " : "Everything is committed and on a server. ") + (bye.g.a.size < 1e6 ? "Less than 1 MB" : win.human(bye.g.a.size)) + ". Its database stays" }
+                }
+                Row {
+                    id: ways
+                    anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } spacing: 8
+                    Btn { implicitHeight: 38; radius: 19; word: bye.g ? "Keep it" : "Close"; onClicked: { win.going = null; win.wrong = ""; win.away = ""; } }
+                    HoldButton { visible: !!bye.g?.a; implicitHeight: 38; icon: "delete"; word: "Hold to move"; onHeld: { fill = 0; const p = bye.g.p; win.going = null; Web.look2(["trash", p.dir], r => { if (r.error) win.wrong = r.error; else { win.away = p.name; win.projects = win.projects.filter(x => x.dir !== p.dir); } full.running = true; Web.refresh(); }); } }
+                }
+            }
             Field { id: find; width: parent.width; implicitHeight: 40; radius: 20; hint: "Search projects" }
             ListView {
                 id: shelf
-                anchors { top: find.bottom; topMargin: 12; bottom: parent.bottom; left: parent.left; right: parent.right }
+                anchors { top: find.bottom; topMargin: 12; bottom: bye.visible ? bye.top : parent.bottom; bottomMargin: bye.visible ? 12 : 0; left: parent.left; right: parent.right }
                 clip: true; spacing: 8; boundsBehavior: Flickable.StopAtBounds
                 model: win.projects.filter(p => (p.name + p.kind).toLowerCase().includes(find.text.trim().toLowerCase()))
                 delegate: Rectangle {
@@ -144,6 +178,7 @@ AppWindow {
                         anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } spacing: 6
                         IconButton { implicitWidth: 38; implicitHeight: 38; color: Theme.surface; icon: "terminal"; onClicked: win.term(job.modelData.dir, [Quickshell.env("SHELL") || "sh"]) }
                         IconButton { implicitWidth: 38; implicitHeight: 38; color: Theme.surface; icon: "folder_open"; onClicked: Quickshell.execDetached(["xdg-open", job.modelData.dir]) }
+                        IconButton { implicitWidth: 38; implicitHeight: 38; color: Theme.surface; icon: "delete"; onClicked: win.part(job.modelData) }
                         Btn { visible: job.modelData.web && !Web.data.sites.some(s => s.dir === job.modelData.dir); implicitHeight: 38; radius: 19; icon: "language"; word: "Add to Sites"; onClicked: { Web.run(["link", job.modelData.name, job.modelData.dir]); win.page = 0; } }
                         Btn { implicitHeight: 38; radius: 19; main: true; icon: "edit"; word: "Edit"; onClicked: { win.term(job.modelData.dir, ["sh", "-c", 'command -v nvim >/dev/null && exec nvim . || exec "${EDITOR:-vim}" .']); win.quit(); } }
                     }

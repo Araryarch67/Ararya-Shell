@@ -35,7 +35,7 @@ AppWindow {
                     visible: !win.d.restic
                     width: parent.width; height: 74; radius: 24; color: Theme.card
                     Label { x: 22; anchors.verticalCenter: parent.verticalCenter; text: "Backups need the package restic" }
-                    Btn { anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } main: true; icon: "download"; word: "Install"; onClicked: Quickshell.execDetached(DefaultApps.terminal(["sudo", "pacman", "-S", "--needed", "restic"])) }
+                    Btn { anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } main: true; icon: "download"; word: "Install"; onClicked: Jobs.install("restic, for backups", ["restic"]) }
                 }
                 Label { text: "Where should they go?"; bold: true; color: Theme.accent }
                 Repeater {

@@ -39,6 +39,7 @@ AppWindow {
 
     function reply(text, f) { try { const r = JSON.parse(text.trim().split("\n").pop()); if (r.error) win.trouble = r.error; else f(r); } catch (e) { win.trouble = "Stopped unexpectedly"; } }
     function cmd(...a) { return ["python3", "-I", script, ...a]; }
+    Connections { target: Jobs; function onEnded(j) { look.running = true; look2.running = true; } }
     Process { id: look; running: true; command: win.cmd("state"); stdout: StdioCollector { onStreamFinished: win.reply(text, r => { win.known = true; if (JSON.stringify(r) !== JSON.stringify(win.info)) win.info = r; }) } }
     Timer { interval: 4000; repeat: true; running: true; onTriggered: if (!saver.running) look.running = true }
     Process { id: catalog; command: win.cmd("catalog"); stdout: StdioCollector { onStreamFinished: win.reply(text, r => win.shelf = r.sources) } }
@@ -257,11 +258,11 @@ AppWindow {
     component Shop: SetRow {
         id: shopRow
         property bool have
-        property var get: []
+        property var get: []            // [helper for the AUR or nothing, package]
         property var go: []
         property int games: 0
         Label { visible: shopRow.games > 0; anchors.verticalCenter: parent.verticalCenter; text: shopRow.games === 1 ? "1 game" : `${shopRow.games} games`; color: Theme.dim }
-        Btn { anchors.verticalCenter: parent.verticalCenter; visible: shopRow.have || shopRow.get.length > 0; main: !shopRow.have; icon: shopRow.have ? "open_in_new" : "download"; word: shopRow.have ? "Open" : "Install"; onClicked: Quickshell.execDetached(shopRow.have ? shopRow.go : DefaultApps.terminal(shopRow.get)) }
+        Btn { anchors.verticalCenter: parent.verticalCenter; visible: shopRow.have || shopRow.get.length > 0; main: !shopRow.have; icon: shopRow.have ? "open_in_new" : "download"; word: shopRow.have ? "Open" : "Install"; onClicked: if (shopRow.have) Quickshell.execDetached(shopRow.go); else if (shopRow.get[0]) Jobs.aur(shopRow.title, shopRow.get[0], shopRow.get[1]); else Jobs.install(shopRow.title, [shopRow.get[1]]) }
     }
     Component {
         id: shopsPage
@@ -272,9 +273,9 @@ AppWindow {
             id: mall
             Group {
                 title: "Shops"
-                Shop { title: "Steam"; note: "Sign in there. What you install shows up here"; have: !!mall.have.steam; get: ["sudo", "pacman", "-S", "--needed", "steam"]; go: ["steam"]; games: mall.many("Steam") }
-                Shop { title: "Epic Games, GOG and Amazon"; note: have ? "Through Heroic. Sign in there, and what you install shows up here" : mall.aur ? "Through Heroic, which comes from the AUR. You see what is installed before it starts" : "Through Heroic. It is in the AUR, so you need yay or paru first"; have: !!mall.have.heroic; get: mall.aur ? [mall.aur, "-S", "--needed", "heroic-games-launcher-bin"] : []; go: ["heroic"]; games: mall.many("Epic", "GOG", "Amazon", "Heroic") }
-                Shop { title: "Battle.net, EA, Ubisoft, Humble and more"; note: "Through Lutris, which has an installer for each"; have: !!mall.have.lutris; get: ["sudo", "pacman", "-S", "--needed", "lutris"]; go: ["lutris"]; games: mall.many("Lutris") }
+                Shop { title: "Steam"; note: "Sign in there. What you install shows up here"; have: !!mall.have.steam; get: ["", "steam"]; go: ["steam"]; games: mall.many("Steam") }
+                Shop { title: "Epic Games, GOG and Amazon"; note: have ? "Through Heroic. Sign in there, and what you install shows up here" : mall.aur ? "Through Heroic, which comes from the AUR. You see what is installed before it starts" : "Through Heroic. It is in the AUR, so you need yay or paru first"; have: !!mall.have.heroic; get: mall.aur ? [mall.aur, "heroic-games-launcher-bin"] : []; go: ["heroic"]; games: mall.many("Epic", "GOG", "Amazon", "Heroic") }
+                Shop { title: "Battle.net, EA, Ubisoft, Humble and more"; note: "Through Lutris, which has an installer for each"; have: !!mall.have.lutris; get: ["", "lutris"]; go: ["lutris"]; games: mall.many("Lutris") }
             }
             Group {
                 title: "PlayStation"
@@ -294,7 +295,7 @@ AppWindow {
                         title: modelData.name
                         note: [modelData.emulator, !have && !modelData.repo && !mall.aur ? "in the AUR, so you need yay or paru first" : !have && !modelData.repo ? "from the AUR" : "", !have || modelData.set ? "" : modelData.firmware ? "needs the firmware that Sony offers, under File in there" : "needs the BIOS of your own console"].filter(x => x).join("  \u00b7  ")
                         have: modelData.open !== ""; go: [modelData.open]; games: mall.many(modelData.name)
-                        get: modelData.repo ? ["sudo", "pacman", "-S", "--needed", modelData.repo] : mall.aur ? [mall.aur, "-S", "--needed", modelData.aur] : []
+                        get: modelData.repo ? ["", modelData.repo] : mall.aur ? [mall.aur, modelData.aur] : []
                         Btn { anchors.verticalCenter: parent.verticalCenter; visible: console_.have && console_.modelData.bios !== "" && !console_.modelData.set; icon: "folder_open"; word: "BIOS folder"; onClicked: Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && gio open "$1"', "sh", console_.modelData.bios]) }
                     }
                 }
@@ -376,7 +377,7 @@ AppWindow {
                     note: !tune.gm.have ? "See Tools" : tune.gm.active ? "A game is using it" : "Starts with each game you turn it on for"
                     Icon { visible: !!tune.gm.have; anchors.verticalCenter: parent.verticalCenter; text: tune.gm.active ? "bolt" : "check_circle"; size: 24; color: Theme.accent }
                 }
-                SetRow { visible: !!tune.gm.have && !tune.gm.member; title: "Your account may not speed things up yet"; note: "Adds you to the group gamemode. It counts after you log in again"; Btn { anchors.verticalCenter: parent.verticalCenter; main: true; icon: "group_add"; word: "Fix"; onClicked: Quickshell.execDetached(DefaultApps.terminal(["sh", "-c", 'sudo usermod -aG gamemode "$USER" && echo "Done. Log in again."; read -rp "Press Enter to close " _'])) } }
+                SetRow { visible: !!tune.gm.have && !tune.gm.member; title: "Your account may not speed things up yet"; note: "Adds you to the group gamemode. It counts after you log in again"; Btn { anchors.verticalCenter: parent.verticalCenter; main: true; icon: "group_add"; word: "Fix"; onClicked: Jobs.run("GameMode", ["sh", "-c", "sudo usermod -aG gamemode \"$(id -un)\" && echo Done. Log in again."], { only: ["usermod"] }) } }
                 Switch { visible: !!tune.gm.have; title: "Processor at full speed"; note: "More frames, more heat and a shorter battery"; on: !!tune.gm.speed; onFlipped: tune.mode("speed", !on) }
                 Switch { visible: !!tune.gm.have; title: "Games go first"; note: "Other programs wait when the processor is full"; on: !!tune.gm.first; onFlipped: tune.mode("first", !on) }
                 Switch { visible: !!tune.gm.have; title: "Keep the screen on"; note: "Also when you only use a controller"; on: !!tune.gm.awake; onFlipped: tune.mode("awake", !on) }

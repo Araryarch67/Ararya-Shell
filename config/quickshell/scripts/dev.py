@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Servers that listen on this computer and recent projects (JSON). Changes nothing."""
+"""Servers that listen on this computer and recent projects (JSON).
+  dev.py [servers]
+  dev.py about FOLDER    what would be lost with a project
+  dev.py trash FOLDER    moves a project to the Trash. Databases stay"""
 import json, os, re, subprocess, sys
 from pathlib import Path
 sys.dont_write_bytecode = True
@@ -57,4 +60,32 @@ def projects():
     return sorted(out, key=lambda p: -p["time"])[:40]
 
 
+def project(at):
+    """Only a real project below your home, never something that holds others."""
+    p = Path(at)
+    if not p.is_absolute() or p.is_symlink() or not p.is_dir() or p.resolve() != p or HOME not in p.parents or any(x.startswith(".") for x in p.relative_to(HOME).parts): raise ValueError("That is not a project in your home folder")
+    if not ((p / ".git").exists() or (p / "package.json").exists() or (p / "composer.json").exists()): raise ValueError("That is not a project")
+    return p
+def about(p):
+    git = lambda *a: subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", str(p), *a], capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL).stdout.splitlines()
+    size = subprocess.run(["du", "-sb", str(p)], capture_output=True, text=True).stdout.split()
+    has = (p / ".git").exists(); trees = [l[9:] for l in git("worktree", "list", "--porcelain") if l.startswith("worktree ")] if has else []
+    return {"git": has, "changed": len(git("status", "--porcelain")) if has else 0, "only": int((git("rev-list", "--count", "--branches", "--not", "--remotes") or ["0"])[0]) if has else 0, "stash": len(git("stash", "list")) if has else 0,
+            "remote": bool(git("remote")) if has else False, "copies": max(0, len(trees) - 1) if trees and trees[0] == str(p) else 0, "size": int(size[0]) if size else 0,
+            "runs": [f"{s['app']} on {s['port']}" for s in servers() if s["dir"] and (Path(s["dir"]) == p or p in Path(s["dir"]).parents)]}
+def trash(p):
+    import web
+    s = next((s for s in web.found(web.load()).values() if s["dir"] and Path(s["dir"]).resolve() == p), None)
+    if s: web.onoff(False, s["name"])
+    if r := about(p)["runs"]: raise ValueError("Still running in it: " + ", ".join(r) + ". Stop that first, under Open ports")
+    if s and not s["linked"]: web.remove(s["name"]); return
+    r = subprocess.run(["gio", "trash", str(p)], capture_output=True, text=True)
+    if r.returncode: raise ValueError("It could not be moved to the Trash: " + r.stderr.strip()[:200])
+    if s: web.remove(s["name"])                # and off the list of sites
+
+
+if sys.argv[1:2] in (["about"], ["trash"]) and len(sys.argv) == 3:
+    try: p = project(sys.argv[2]); print(json.dumps(about(p) if sys.argv[1] == "about" else trash(p) or {"done": True}))
+    except Exception as e: print(json.dumps({"error": str(e) or "That did not work"}))
+    sys.exit()
 print(json.dumps({"servers": servers()} if sys.argv[1:] == ["servers"] else {"servers": servers(), "projects": projects()}))

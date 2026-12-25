@@ -46,7 +46,7 @@ Flickable {
             SetRow { title: "Start when you log in"; note: "The web server, and the services that were on"; Toggle { on: root.d.auto; onToggled: Web.run(["set", JSON.stringify({ auto: !on })]) } }
             SetRow { title: "Trust the certificate"; note: root.d.trusted ? "Browsers accept HTTPS on your sites" : "For HTTPS without a warning. It can only vouch for names that end in .localhost"; Btn { icon: root.d.trusted ? "undo" : "verified_user"; word: root.d.trusted ? "Stop trusting" : "Trust"; onClicked: Web.trust(!root.d.trusted) } }
             SetRow { title: "Share sites"; note: root.d.tunnel ? "Through a Cloudflare tunnel, with a switch on each site" : "Needs cloudflared. A site gets a public link while its switch is on"; Btn { visible: !root.d.tunnel; icon: "download"; word: "Install"; onClicked: Web.setup("share") } Icon { visible: root.d.tunnel; text: "check_circle"; filled: true; size: 22; color: Theme.accent } }
-            SetRow { visible: root.d.plain; title: "Take it all back"; note: "Closes ports 80 and 443 and stops everything. Sites and databases stay"; Btn { icon: "power_settings_new"; word: "Undo setup"; onClicked: Web.term(["off", "--wait"]) } }
+            SetRow { visible: root.d.plain; title: "Take it all back"; note: "Closes ports 80 and 443 and stops everything. Sites and databases stay"; Btn { icon: "power_settings_new"; word: "Undo setup"; onClicked: Web.job("Undoing the setup", ["off"]) } }
         }
         Group {
             title: "For an AI"

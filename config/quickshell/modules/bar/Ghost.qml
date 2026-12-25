@@ -26,10 +26,11 @@ Item {
             width: 4; height: 5; radius: 2
             color: Theme.card
             Rectangle {
-                x: 1; y: 1.5 + root.look * 1.5
+                x: 1 + (Theme.flat ? root.look : 0); y: 1.5 + (Theme.flat ? 0 : root.look * 1.5)
                 width: 2; height: 2; radius: 1
                 color: root.body
                 Behavior on y { Anim { type: Anim.Effects } }
+                Behavior on x { Anim { type: Anim.Effects } }
             }
         }
     }

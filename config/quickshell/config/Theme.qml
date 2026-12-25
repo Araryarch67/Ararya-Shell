@@ -48,6 +48,14 @@ Singleton {
     // ukuran
     readonly property int barInner: 40
     readonly property int barWidth: 60
+    readonly property string bar: ["bottom", "right", "top"].includes(Config.s.bar) ? Config.s.bar : "left"      // the side it is on
+    readonly property bool flat: bar === "top" || bar === "bottom"
+    readonly property int upright: flat ? 90 : 0
+    // how far the bar or the frame reaches in from each side
+    readonly property int edgeL: bar === "left" ? barWidth : frame
+    readonly property int edgeR: bar === "right" ? barWidth : frame
+    readonly property int edgeT: bar === "top" ? barWidth : frame
+    readonly property int edgeB: bar === "bottom" ? barWidth : frame
     readonly property int frame: Config.s.frame
     readonly property int radius: Config.s.radius      // sudut bingkai dan panel
     readonly property int radiusSmall: 6

@@ -15,7 +15,7 @@ Singleton {
     readonly property string next: data.releases.find(r => newer(r.version, version))?.version ?? ""
     function newer(a, b) { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > (y[i] ?? 0); return false; }
     FileView { id: own; path: Quickshell.shellPath("VERSION"); blockLoading: true; watchChanges: true; onFileChanged: reload() }
-    function installShell() { if (next) Quickshell.execDetached(DefaultApps.terminal(["bash", Quickshell.shellPath("scripts/shell-update.sh"), next])); }
+    function installShell() { if (next) Jobs.run("Ararya Shell " + next, ["bash", Quickshell.shellPath("scripts/shell-update.sh"), next], { tag: "updates" }); }
     // after an update, say so once
     Timer { running: true; interval: 4000; onTriggered: {
         const was = Config.s.version;
@@ -36,8 +36,13 @@ Singleton {
     readonly property var kinds: [{ id: "arch", name: "Arch" }, { id: "aur", name: "AUR" }, { id: "flatpak", name: "Flatpak" }, { id: "git", name: "Git" }, { id: "firmware", name: "Firmware" }]
     readonly property var here: kinds.filter(k => data.updates.some(u => u.from === k.id))
     readonly property string script: Quickshell.shellPath("scripts/updates.py")
-    // in a terminal of its own, so it goes on whatever happens to the shell
-    function install(what) { Quickshell.execDetached(DefaultApps.terminal(["python3", "-I", script, "install", ...(what ?? here.map(k => k.id).filter(k => k !== "firmware"))])); }
+    // what you build from Git is a job of its own: its command may want more than pacman
+    function install(what) {
+        const all = what ?? here.map(k => k.id).filter(k => k !== "firmware"), git = all.filter(k => k.startsWith("git")), rest = all.filter(k => !k.startsWith("git"));
+        if (rest.length) Jobs.run(rest.length === 1 && rest[0] === "firmware" ? "Firmware" : "Updates", ["python3", "-I", script, "install", ...rest], { tag: "updates", only: ["pacman"] });
+        if (git.length) Jobs.run(git.length === 1 && git[0] !== "git" ? "Building " + git[0].slice(4) : "Programs from Git", ["python3", "-I", script, "install", ...git], { tag: "updates" });
+    }
+    Connections { target: Jobs; function onEnded(j) { if (j.tag === "updates" || j.tag === "packages") root.check(); } }
 
     // programs you build from Git
     property string wrong: ""

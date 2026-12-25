@@ -394,7 +394,7 @@ AppWindow {
                     SetRow { title: "Turn it off"; note: "Stops the service and its network. Machines and packages stay"; Btn { visible: room.v.ready; icon: "power_settings_new"; word: "Turn off"; onClicked: Emu.setup("off") } }
                 }
                 Label { width: parent.width; wrapMode: Text.WordWrap; color: Theme.dim; font.pixelSize: Theme.px(12)
-                    text: room.v.installed ? "To see a machine of yours there, open its settings on the Machines page and press \"Show it there\". Run it in one place at a time." : "A terminal opens. pacman shows what it installs and asks for your password there." }
+                    text: room.v.installed ? "To see a machine of yours there, open its settings on the Machines page and press \"Show it there\". Run it in one place at a time." : "You see below what is installed, and give your password once." }
             }
         }
     }

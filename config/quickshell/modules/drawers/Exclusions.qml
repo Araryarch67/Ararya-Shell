@@ -15,8 +15,8 @@ Scope {
         mask: Region {}
         WlrLayershell.namespace: "ararya-zone"
     }
-    Zone { anchors.left: true; exclusiveZone: Theme.barWidth }
-    Zone { anchors.right: true; exclusiveZone: Theme.frame }
-    Zone { anchors.top: true; exclusiveZone: Theme.frame }
-    Zone { anchors.bottom: true; exclusiveZone: Theme.frame }
+    Zone { anchors.left: true; exclusiveZone: Theme.edgeL }
+    Zone { anchors.right: true; exclusiveZone: Theme.edgeR }
+    Zone { anchors.top: true; exclusiveZone: Theme.edgeT }
+    Zone { anchors.bottom: true; exclusiveZone: Theme.edgeB }
 }

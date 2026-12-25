@@ -49,19 +49,19 @@ Column {
         command: [root.script, "check"]
         stdout: StdioCollector { onStreamFinished: root.checks = text.trim().split("\n").filter(l => l.includes("|")).map(l => { const [ok, title, note, easy] = l.split("|"); return { ok: ok === "1", title, note, easy: easy === "1" }; }) }
     }
-    // the install runs in a terminal, so keep looking while this page is open
+    // packages also come from elsewhere, so keep looking while this page is open
     Timer { running: true; interval: 4000; repeat: true; onTriggered: look.running = true }
 
     Group {
         SetRow {
             title: !root.loaded || !root.checks.length ? "Checking" : root.todo ? "Not ready yet" : root.off ? "Almost ready" : "Ready for games"
-            note: root.todo ? `${root.missing ? root.missing + " packages are missing. " : ""}One button does the rest. A terminal shows every step first and asks for your password` : root.off ? "Look at the line below that is not right" : "Vulkan answers, and everything below is installed"
+            note: root.todo ? `${root.missing ? root.missing + " packages are missing. " : ""}One button does the rest. You see every step first` : root.off ? "Look at the line below that is not right" : "Vulkan answers, and everything below is installed"
             Rectangle {
                 visible: root.loaded && root.todo > 0
                 width: word.implicitWidth + 36; height: 38; radius: 19
                 color: Theme.accent
                 Label { id: word; anchors.centerIn: parent; text: "Set it all up"; bold: true; color: Theme.accentText }
-                StateLayer { tint: Theme.accentText; onClicked: Quickshell.execDetached(DefaultApps.terminal([root.script, "install"])) }
+                StateLayer { tint: Theme.accentText; onClicked: Jobs.run("Everything for games", [root.script, "install"], { only: ["pacman", "cp", "sed", "tee", "usermod", "sysctl", "modprobe"] }) }
             }
             Icon { visible: root.loaded && root.checks.length > 0 && root.off === 0 && root.missing === 0; text: "check_circle"; size: 24; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
         }

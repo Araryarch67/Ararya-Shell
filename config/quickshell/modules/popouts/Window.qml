@@ -6,7 +6,7 @@ import Quickshell.Io
 import qs.config
 import qs.components
 import qs.services
-import qs.modules.overview
+import qs.modules.overview as Over      // it has a Head of its own
 
 // Everything about one window: what it is, how it stands, where it goes
 Item {
@@ -160,7 +160,7 @@ Item {
                     Head { title: "Window"; IconButton { icon: "content_copy"; onClicked: Quickshell.clipboardText = `class: ${root.app}\ntitle: ${root.target.title}\nsize: ${root.o.size}\nposition: ${root.o.at}\npid: ${root.o.pid}\naddress: 0x${root.address}` } IconButton { icon: "tune"; onClicked: Shell.setUp("window_rules") } }
                     Rectangle {
                         width: parent.width; height: 224; radius: 20; color: Theme.card
-                        Preview {
+                        Over.Preview {
                             id: live
                             anchors.centerIn: parent
                             readonly property real fit: sourceSize.width > 0 ? Math.min((parent.width - 20) / sourceSize.width, (parent.height - 20) / sourceSize.height) : 0

@@ -22,13 +22,13 @@ Singleton {
         const j = line[0]; line = line.slice(1); doing = j.about;
         work.command = ["python3", "-I", script, ...j.args]; work.running = true;
     }
-    // these ask for the password, or are for typing
+    // for typing
     function term(args) { Quickshell.execDetached(DefaultApps.terminal(["python3", "-I", script, ...args])); }
-    function setup(what) { term(["setup", what ?? "", "--wait"]); note(); }
-    function trust(on) { term([on ? "trust" : "untrust", "--wait"]); note(); }
-    property string hint: ""           // what goes on in another window
-    function note() { hint = "Go on in the terminal that opened. It shows what it does and asks for your password."; calm.restart(); }
-    Timer { id: calm; interval: 40000; onTriggered: root.hint = "" }
+    function job(title, args) { error = ""; Jobs.run(title, ["python3", "-I", script, ...args], { tag: "web", only: ["pacman", "tee", "systemctl", "trust", "rm"] }); }
+    function setup(what) { job(what ? "Ararya Dev: " + what : "Setting up Ararya Dev", ["setup", ...(what ? [what] : [])]); }
+    function trust(on) { job(on ? "Trusting your certificate" : "Taking the certificate back", [on ? "trust" : "untrust"]); }
+    readonly property bool busyBelow: Jobs.has("web")          // the strip at the foot shows it
+    Connections { target: Jobs; function onEnded(j) { if (j.tag === "web") root.refresh(); } }
     property var peek: null            // a database to show on the Services page: { engine, db }
     Process { id: look; command: ["python3", "-I", root.script, "state"]; stdout: StdioCollector { onStreamFinished: { try { const d = JSON.parse(text); if (d.error) root.error = d.error; else { root.data = d; root.ready = true; } } catch (e) {} } } }
     Process {
@@ -59,6 +59,7 @@ Singleton {
     }
 
     // longer answers: a log, a mail, a table
+    function look2(args, then) { asker.createObject(root, { command: ["python3", "-I", Quickshell.shellPath("scripts/dev.py"), ...args], then: then, running: true }); }      // projects
     function ask(args, then) { asker.createObject(root, { command: ["python3", "-I", script, ...args.map(String)], then: then, running: true }); }
     Component {
         id: asker
