@@ -38,6 +38,11 @@ ShellRoot {
     readonly property var updates: Updates
     readonly property var saver: Saver
     readonly property var idle: Idle
+    // Pairing needs a helper that answers codes. It only runs while the Bluetooth page is open, and a minute longer
+    readonly property bool pairing: Shell.open === "bluetooth" || Shell.settings && Shell.settingsPage === "bluetooth"
+    onPairingChanged: if (pairing) { unpair.stop(); helper.running = true; } else unpair.restart()
+    Timer { id: unpair; interval: 60000; onTriggered: helper.running = false }
+    Process { id: helper; command: ["setpriv", "--pdeathsig", "TERM", "blueman-applet"] }
     // the power button opens the session menu (hyprland.lua) instead of switching off at once
     Process { running: true; command: ["setpriv", "--pdeathsig", "TERM", "systemd-inhibit", "--what=handle-power-key", "--who=Ararya Shell", "--why=The power button opens a menu", "--mode=block", "sleep", "infinity"] }
     readonly property var motion: Motion

@@ -489,8 +489,8 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("if command -v qs >/dev/null; then ~/.config/quickshell/scripts/run.sh; else waybar; fi") -- starts the shell again if it dies
     -- notifikasi ditangani Ararya Shell; untuk kembali ke mako: hl.exec_cmd("mako")
     hl.exec_cmd("cd ~/.config/hypr && { [ -e idle-data.conf ] || : > idle-data.conf; }; exec hypridle")
-    hl.exec_cmd("nm-applet --indicator")
-    hl.exec_cmd("blueman-applet")
+    -- Wi-Fi and Bluetooth are in the shell, so their tray programs only run when there is no shell
+    hl.exec_cmd("command -v qs >/dev/null || { nm-applet --indicator & blueman-applet; }")
 end)
 
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal), { description = "Apps: Terminal" })

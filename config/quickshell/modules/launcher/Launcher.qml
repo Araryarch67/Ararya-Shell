@@ -141,14 +141,14 @@ FocusScope {
     function launch(e) {
         if (!e) return;
         if (e.run) { e.run(); return; }
-        if (e.path) { Shell.close(); Quickshell.execDetached(["xdg-open", e.path]); return; }
+        if (e.path) { Shell.close(); Quickshell.execDetached({ command: ["xdg-open", e.path], environment: { MALLOC_CONF: null } }); return; }
         Shell.close();
         if (e.runInTerminal)
-            Quickshell.execDetached({ command: DefaultApps.terminal(e.command), workingDirectory: e.workingDirectory });
+            Quickshell.execDetached({ command: DefaultApps.terminal(e.command), workingDirectory: e.workingDirectory, environment: { MALLOC_CONF: null } });
         else
             // Java ignores the X11 size and only takes whole numbers
             Quickshell.execDetached({ command: Sys.onCard([...e.command]), workingDirectory: e.workingDirectory,
-                environment: { J2D_UISCALE: String(Math.max(1, Math.round(Hyprland.focusedMonitor?.scale ?? 1))) } });
+                environment: { MALLOC_CONF: null, J2D_UISCALE: String(Math.max(1, Math.round(Hyprland.focusedMonitor?.scale ?? 1))) } });
     }
 
     Item {
