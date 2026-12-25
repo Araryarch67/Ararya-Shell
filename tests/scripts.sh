@@ -24,6 +24,15 @@ w remove cache:thumbnails app:Chat cache:yay cache:../keep /etc | val 'd["freed"
 printf '#!/bin/sh\necho "$@" >> "%s/asked"\n' "$T" > "$T/bin/sudo"; chmod +x "$T/bin/sudo"; PATH=$T/bin:$PATH w system crashes nonsense; grep -qx "find $T/none/var/lib/systemd/coredump -xdev -type f -delete" "$T/asked" && [ "$(wc -l < "$T/asked")" = 1 ] && ok "the system's part, only what is known" || no "system"
 rm -rf "$C" "$HOME/.config/Chat" "$HOME/.local/share/Trash" "$HOME/keep" "$T/bin/sudo"
 
+if [ -d "$S/../modules/apps" ]; then
+    echo "== windows"; python3 -I - "$S/../modules" <<'P' && ok "no app window hides a property of the frame around it" || no "a window hides a property of AppWindow"
+import glob, re, sys
+top = lambda f: set(re.findall(r"^    (?:(?:readonly|required|default) )*property \S+ (\w+)|^    function (\w+)", open(f).read(), re.M))
+names = lambda f: {a or b for a, b in top(f)}
+base = names(sys.argv[1] + "/apps/AppWindow.qml"); bad = {f: names(f) & base for f in glob.glob(sys.argv[1] + "/*/*Window.qml") if re.search(r"^AppWindow \{", open(f).read(), re.M)}
+bad = {f: n for f, n in bad.items() if n}; print(*bad.items(), sep="\n") if bad else None; sys.exit(bool(bad) or not base)
+P
+fi
 if command -v matugen >/dev/null && command -v ffmpeg >/dev/null; then
     echo "== color styles"; ffmpeg -v error -f lavfi -i color=c=0x3366aa:s=64x64 -frames:v 1 "$T/blue.png"
     python3 -I "$S/palette.py" styles "$T/blue.png" | val 'len(d) >= 8 and len({c[2] for c in d.values()}) >= 5' | grep -q True && ok "every style has colors of its own" || no "styles"
