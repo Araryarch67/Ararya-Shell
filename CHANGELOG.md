@@ -1,5 +1,10 @@
 # Changes
 
+## 1.5.1
+
+### New
+- **Games have no border**, round corners or shadow, so only the game is there. This goes for Steam, Minecraft, gamescope and Windows games from Lutris, Heroic or Wine.
+
 ## 1.5.0
 
 ### New
