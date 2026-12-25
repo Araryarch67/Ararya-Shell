@@ -4,6 +4,7 @@
 
 ### New
 - **btop and htop in the colors of the shell.** They follow your wallpaper or theme, and btop changes while it is open.
+- **Games have a thin border** in the color of your theme. In full screen there is still nothing around them.
 - The README has a video of everything, new pictures and a clearer order.
 
 ## 1.5.2
