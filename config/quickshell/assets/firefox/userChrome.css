@@ -1,0 +1,96 @@
+@import url("tokens.css");
+@import url("clean.css");
+/* Ararya Shell for Firefox: the frame. A theme from addons.mozilla.org keeps its own colors, the shapes stay ours. */
+:root { --ar-base: Field; --ar-card: color-mix(in srgb, Menu 55%, Field); --ar-high: Menu; --ar-text: MenuText; }
+
+:root:is([theme-in-app], :not([lwtheme])) {
+  --toolbox-background-color: var(--ar-base) !important;
+  --toolbox-background-color-inactive: var(--ar-base) !important;
+  --toolbox-text-color: var(--ar-text) !important;
+  --toolbox-text-color-inactive: var(--ar-dim) !important;
+  --toolbox-background-image: none !important;
+  --toolbar-background-color: transparent !important;
+  --toolbar-text-color: var(--ar-text) !important;
+  --toolbar-field-background-color: var(--ar-card) !important;
+  --toolbar-field-background-color-focus: var(--ar-card) !important;
+  --toolbar-field-color: var(--ar-text) !important;
+  --toolbar-field-color-focus: var(--ar-text) !important;
+  --toolbar-field-border-color: transparent !important;
+  --toolbar-field-border-color-focus: var(--ar-accent) !important;
+  --toolbarbutton-icon-fill: var(--ar-text) !important;
+  --toolbarbutton-icon-fill-attention: var(--ar-accent) !important;
+  --toolbarbutton-background-color-hover: var(--ar-hover) !important;
+  --toolbarbutton-background-color-active: var(--ar-press) !important;
+  --urlbarview-background-color-selected: var(--ar-tonal) !important;
+  --urlbarview-background-color-hover: var(--ar-hover) !important;
+  --urlbar-box-background-color: var(--ar-hover) !important;
+  --urlbar-box-background-color-hover: var(--ar-press) !important;
+  --chrome-content-separator-color: transparent !important;
+  --tabs-navbar-separator-style: none !important;
+  --tab-background-color: transparent !important;
+  --tab-background-color-hover: var(--ar-hover) !important;
+  --tab-background-color-selected: var(--ar-tonal) !important;
+  --tab-text-color: var(--ar-dim) !important;
+  --tab-text-color-hover: var(--ar-text) !important;
+  --tab-text-color-selected: var(--ar-text) !important;
+  --tab-border-color-selected-leading: transparent !important;
+  --tab-border-color-selected-trailing: transparent !important;
+  --tab-icon-fill-loading: var(--ar-accent) !important;
+  --sidebar-background-color: var(--ar-base) !important;
+  --sidebar-text-color: var(--ar-text) !important;
+  --tabpanel-background-color: var(--ar-base) !important;
+}
+
+/* letters */
+:root, menupopup, panel, tooltip, .urlbar-input, .tab-label { font-family: "%FONT%", system-ui, sans-serif !important; }
+
+/* shapes */
+:root {
+  --tab-min-height: 34px !important;
+  --tab-border-radius: 17px !important;
+  --tab-box-shadow-selected: none !important;
+  --toolbarbutton-border-radius: 18px !important;
+  --urlbar-border-radius: 22px !important;
+  --panel-border-radius: 20px !important;
+  --panel-menuitem-border-radius: 14px !important;
+}
+.tab-background { transition: background-color 180ms ease, border-radius 350ms var(--ar-spring), scale 350ms var(--ar-spring) !important; }
+.tabbrowser-tab:active:not([selected]) .tab-background { scale: 0.96; border-radius: 11px !important; }
+.tab-label-container { font-weight: 500; }
+.tab-close-button { border-radius: 50% !important; opacity: 0; transition: opacity 150ms ease !important; }
+.tabbrowser-tab:is(:hover, [selected]) .tab-close-button, .tab-close-button:focus-visible { opacity: 1; }
+.toolbarbutton-1 > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack, .toolbarbutton-text) { transition: background-color 160ms ease, scale 350ms var(--ar-spring) !important; }
+.toolbarbutton-1:active:not([disabled]) > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) { scale: 0.88; }
+
+/* the tiling desktop closes and moves windows itself */
+.titlebar-buttonbox-container, .titlebar-spacer { display: none !important; }
+
+/* the page is a card in the frame, like windows in the shell */
+:root:not([inDOMFullscreen], [inFullscreen], [chromehidden~="toolbar"]) #tabbrowser-tabpanels > :not(.split-view-panel) .browserContainer {
+  margin: 0 8px 8px !important; border: 0 !important; border-radius: 18px !important; overflow: clip !important;
+}
+:root:not([inDOMFullscreen]) #tabbrowser-tabbox:is([sidebar-shown], [sidebar-panel-open]):not([sidebar-positionend]) .browserContainer { margin-inline-start: 0 !important; }
+#tabbrowser-tabpanels { background: transparent !important; }
+#nav-bar { padding-block: 2px 6px !important; border: 0 !important; }
+#PersonalToolbar { padding: 0 8px 6px !important; }
+#PersonalToolbar .bookmark-item { border-radius: 14px !important; padding: 4px 10px !important; }
+
+/* menus and panels */
+menupopup:not([type="arrow"])::part(content), panel::part(content), menupopup::part(content) { border-radius: 20px !important; border-color: var(--ar-line) !important; }
+menupopup > :is(menuitem, menu) { border-radius: 14px !important; }
+
+/* what the address bar opens */
+.urlbarView-row, .urlbarView-row-inner { border-radius: 16px !important; }
+
+/* find in page: a pill in the corner */
+findbar {
+  position: relative; margin: 0 16px 16px auto !important; padding: 4px 8px !important; width: fit-content; max-width: calc(100% - 32px);
+  border: 0 !important; border-radius: 24px !important; background: var(--ar-high) !important; color: var(--ar-text) !important;
+}
+.findbar-textbox { border-radius: 16px !important; border-color: transparent !important; background: var(--ar-hover) !important; }
+
+/* the address of a link */
+#statuspanel-label { margin: 0 0 14px 14px !important; padding: 5px 14px !important; border: 0 !important; border-radius: 14px !important; background: var(--ar-high) !important; color: var(--ar-text) !important; }
+#statuspanel[mirror] #statuspanel-label { margin: 0 14px 14px 0 !important; }
+
+@media (prefers-reduced-motion) { .tab-background, .toolbarbutton-1 > * { transition: none !important; } }

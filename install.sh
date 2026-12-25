@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Installs Ararya Shell on Arch Linux for the user who runs it.
-#   ./install.sh                 packages, files, first colors
-#   ./install.sh --emulator      the same, with QEMU for Ararya Emulator
+#   ./install.sh                 opens a window that asks what you want. On a console it can open one too
+#   ./install.sh --text          the same without a window: packages, files, first colors
+#   ./install.sh --emulator      as text, with QEMU for Ararya Emulator
 #   ./install.sh --no-packages   only files and colors
 # Files it replaces are moved to ~/.local/share/ararya/backup-<time> first. It remembers what it installed: the next time,
 # a config file that you changed stays yours, and a new version of it is put next to it as <name>.new.
@@ -14,23 +15,101 @@ say() { printf '\033[1;36m::\033[0m %s\n' "$*"; }
 packages=(
     hyprland hyprlock hypridle hyprpolkitagent quickshell matugen xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
     qt6-multimedia qt6-multimedia-ffmpeg qt6-5compat qt6-svg qt6-wayland qt5-wayland qt5ct qt6ct breeze
-    kitty neovim ripgrep lazygit nodejs npm tree-sitter-cli jq unzip dolphin ark ffmpegthumbs kio-extras fastfetch vim firefox
+    kitty neovim ripgrep lazygit nodejs npm tree-sitter-cli jq unzip dolphin ark ffmpegthumbs kio-extras fastfetch vim
     pipewire wireplumber pipewire-pulse pavucontrol networkmanager network-manager-applet bluez blueman upower power-profiles-daemon brightnessctl
     fd grim slurp wl-clipboard wf-recorder hyprsunset tesseract tesseract-data-eng pacman-contrib pciutils libnotify xdg-utils udisks2 python-gobject alsa-utils restic kdeconnect sshfs dosfstools efibootmgr python gcc pkgconf qt6-base
     adw-gtk-theme tela-circle-icon-theme-standard ttf-material-symbols-variable ttf-iosevka-nerd ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji
 )
+videos=(firefox vlc)      # the browser on Super+B, and the player
 # for Ararya Emulator; about 150 MB, so it is a choice
 machines=(qemu-system-x86 qemu-ui-gtk qemu-ui-opengl qemu-audio-pipewire qemu-hw-display-virtio-vga qemu-hw-display-virtio-vga-gl qemu-hw-display-virtio-gpu qemu-hw-display-virtio-gpu-gl qemu-hw-usb-host edk2-ovmf swtpm)
 
 [ "$EUID" -ne 0 ] || { echo "Run this as your normal user, not as root."; exit 1; }
-if [ "${1:-}" != "--no-packages" ]; then
-    command -v pacman >/dev/null || { echo "This installer needs Arch Linux or a distribution based on it."; exit 1; }
-    if [ "${1:-}" = "--emulator" ]; then packages+=("${machines[@]}"); fi
-    mapfile -t missing < <(pacman -T "${packages[@]}")
-    if [ ${#missing[@]} -gt 0 ]; then
-        say "Installing what is missing. pacman shows the list and asks first."
-        sudo pacman -S --needed "${missing[@]}"
+window="" getpkg=1 emulator="" apps=1 fox=1 vim=auto pickcolor="" walls=() room=""
+if [ $# -eq 0 ] && [ -t 0 ] && [ -t 1 ] && [ -z "${ARARYA_UPDATE:-}" ]; then window=auto; fi
+for arg in "$@"; do
+    case $arg in
+        --window) window=yes;; --text) window="";; --no-packages) getpkg="";; --emulator) emulator=1;;
+        *) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2;;
+    esac
+done
+[ -z "$getpkg" ] || command -v pacman >/dev/null || { echo "This installer needs Arch Linux or a distribution based on it."; exit 1; }
+if [ "$window" = auto ] && [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
+    read -rp "Open the installer in a window? It needs the small program cage for that. [Y/n] " answer
+    case $answer in [nN]*) window="";; esac
+fi
+
+# pacman, after the window or the person at the terminal agreed
+get() {
+    local missing; mapfile -t missing < <(pacman -T "$@")
+    [ ${#missing[@]} -gt 0 ] || return 0
+    if [ -n "$room" ]; then sudo pacman -S --needed --noconfirm --noprogressbar "${missing[@]}"
+    else say "Installing what is missing. pacman shows the list and asks first."; sudo pacman -S --needed "${missing[@]}"; fi
+}
+size() { local missing; mapfile -t missing < <(pacman -T "$@"); [ ${#missing[@]} -gt 0 ] || { echo 0; return; }; pacman -Sp --print-format %s "${missing[@]}" 2>/dev/null | awk '{n+=$1} END {print n+0}'; }
+
+if [ -n "$window" ]; then
+    show=()
+    if [ -n "$getpkg" ]; then
+        need=(quickshell ttf-material-symbols-variable noto-fonts qt6-wayland qt6-svg python)
+        [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || need+=(cage)
+        [ -z "$(pacman -T "${need[@]}")" ] || say "The window itself needs a few packages first."
+        get "${need[@]}"
     fi
+    [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || show=(cage --)
+    command -v quickshell >/dev/null || { echo "The window needs quickshell. Use ./install.sh --text"; exit 1; }
+    room=$(mktemp -d); cp -r "$here/config/quickshell" "$room/shell"; cp "$here/config/matugen/templates/quickshell.json" "$room/colors.template"
+    python3 -I "$room/shell/scripts/palette.py" one everblush "$room/colors.template" "$room/shell/colors.json"
+    printf '{ "palette": "everblush" }\n' > "$room/shell/settings.json"; : > "$room/progress"
+    own=""; if [ -e "$conf/nvim/init.lua" ] && ! grep -qF " $conf/nvim/init.lua" "${XDG_STATE_HOME:-$HOME/.local/state}/ararya/installed" 2>/dev/null; then own=own; fi
+    count=0 down=0 extra=0
+    if [ -n "$getpkg" ]; then
+        say "Looking up what is needed"
+        count=$(pacman -T "${packages[@]}" "${videos[@]}" | wc -l || true); down=$(size "${packages[@]}" "${videos[@]}"); extra=$(size "${machines[@]}")
+    fi
+    [ -e "$conf/quickshell/modules/drawers/Drawers.qml" ] && again=true || again=false
+    [ -d "$conf/hypr" ] && hypr=true || hypr=false
+    printf '{"missing":%s,"down":%s,"emulator":%s,"nvim":"%s","again":%s,"hypr":%s,"free":%s}\n' "$count" "$down" "$extra" "$own" "$again" "$hypr" "$(df -B1 --output=avail "$HOME" | tail -1)" > "$room/info.json"
+    if [ $((count + extra)) -gt 0 ]; then
+        say "pacman needs your password once, here. The window opens after that."
+        sudo -v
+        while sudo -n true 2>/dev/null && kill -0 $$ 2>/dev/null; do sleep 50; done & awake=$!
+    fi
+    ARARYA_INSTALLER=$room QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland;xcb}" "${show[@]}" quickshell -p "$room/shell/installer.qml" > "$room/window.log" 2>&1 & shown=$!
+    ended() {
+        local code=$?
+        trap - EXIT
+        exec 1>&3 2>&4
+        if [ $code -eq 0 ]; then echo "@done" >> "$room/progress"; say "Done. Log out and choose Hyprland."
+        else echo "@fail It stopped before it was done" >> "$room/progress"; cp "$room/progress" "$HOME/ararya-install.log" 2>/dev/null; say "It stopped. What happened is in $HOME/ararya-install.log"; fi
+        wait "$shown" 2>/dev/null || true
+        [ -z "${awake:-}" ] || kill "$awake" 2>/dev/null || true
+        rm -rf "$room"; exit $code
+    }
+    exec 3>&1 4>&2
+    while [ ! -e "$room/answers" ]; do
+        if ! kill -0 "$shown" 2>/dev/null; then
+            [ -z "${awake:-}" ] || kill "$awake" 2>/dev/null || true
+            if grep -qE "Failed to load configuration|could not connect|Failed to create" "$room/window.log"; then tail -5 "$room/window.log"; echo "The window could not open. Use ./install.sh --text"; rm -rf "$room"; exit 1; fi
+            rm -rf "$room"; echo "Nothing was changed."; exit 0
+        fi
+        sleep 0.3
+    done
+    trap ended EXIT; trap 'exit 130' INT TERM
+    read -r vim apps fox emulator pickcolor < <(python3 -Ic 'import json,sys
+a=json.load(open(sys.argv[1])); b=lambda k,y,n: y if a.get(k) else n
+print(b("nvim","yes","no"), b("apps",1,0), b("firefox",1,0), b("emulator",1,0), a.get("theme") or "everblush")' "$room/answers")
+    mapfile -t walls < <(python3 -Ic 'import json,sys; [print(w["path"]) for w in json.load(open(sys.argv[1])).get("walls", [])]' "$room/answers")
+    say "Installing. The window shows how far it is."
+    exec >> "$room/progress" 2>&1
+fi
+step() { [ -z "$room" ] || echo "@step $*"; }
+if [ "$apps" = 0 ]; then apps=""; fi; if [ "$fox" = 0 ]; then fox=""; fi; if [ "$emulator" = 0 ]; then emulator=""; fi
+if [ -n "$getpkg" ]; then
+    step 4 Fetching packages
+    [ -z "$apps" ] || packages+=("${videos[@]}")
+    [ -z "$emulator" ] || packages+=("${machines[@]}")
+    get "${packages[@]}"
 fi
 
 # what we installed last time: checksum and file
@@ -60,12 +139,17 @@ if [ -d "$conf/quickshell" ] && [ ! -e "$conf/quickshell/modules/drawers/Drawers
     say "Moving your other Quickshell setup to $backup"
     mkdir -p "$backup/.config"; mv "$conf/quickshell" "$backup/.config/quickshell"
 fi
+step 72 Copying files
 say "Copying files"
 for d in quickshell hypr ararya-lock matugen kitty fastfetch gtk-3.0 gtk-4.0 xdg-desktop-portal; do tree "$here/config/$d" "$conf/$d"; done
 tree "$here/data" "$data"
-# Neovim: only when there is no other setup
+# Neovim: only when there is no other setup, or when you chose ours in the window
 vi="$conf/nvim/init.lua"
-if [ ! -e "$vi" ] || [ -n "${before[$vi]:-}" ] || cmp -s "$vi" "$here/config/nvim/init.lua"; then
+if [ "$vim" = yes ] && [ -e "$vi" ] && [ -z "${before[$vi]:-}" ] && ! cmp -s "$vi" "$here/config/nvim/init.lua"; then
+    mkdir -p "$backup/.config"; mv "$conf/nvim" "$backup/.config/nvim"
+fi
+if [ "$vim" = no ]; then :
+elif [ ! -e "$vi" ] || [ -n "${before[$vi]:-}" ] || cmp -s "$vi" "$here/config/nvim/init.lua"; then
     while IFS= read -r -d "" f; do
         case $f in ./lua/themes/matugen.lua|./lazy-lock.json) [ -e "$conf/nvim/$f" ] && continue; mkdir -p "$(dirname "$conf/nvim/$f")"; cp "$here/config/nvim/$f" "$conf/nvim/$f";; *) put "$here/config/nvim/$f" "$conf/nvim/${f#./}";; esac
     done < <(cd "$here/config/nvim" && find . -type f -print0)
@@ -79,6 +163,7 @@ fi
 for f in "$conf/dolphinrc" "$conf/qt6ct/qt6ct.conf" "$conf/qt5ct/qt5ct.conf" "$data/user-places.xbel" "$conf/kdeglobals"; do
     [ ! -e "$f" ] || { mkdir -p "$backup/$(dirname "${f#"$HOME"/}")"; cp -a "$f" "$backup/${f#"$HOME"/}"; }
 done
+step 78 Building the Qt style
 say "Building the Qt style"
 "$here/qtstyle/build.sh" || echo "   That did not work; Qt apps use Breeze instead."
 python3 -W ignore "$here/tools/qt-look.py" "$HOME"
@@ -111,13 +196,39 @@ if [ "${before[$portals]:-}" != "${now[$portals]:-}" ] && ! pw-dump 2>/dev/null 
     systemctl --user try-restart xdg-desktop-portal 2>/dev/null || true
 fi
 
+step 84 Setting the lights
 say "Setting the colors"
 settings="$conf/quickshell/settings.json"
-[ -e "$settings" ] || printf '{ "palette": "everblush", "welcome": true }\n' > "$settings"
+if [ -n "$pickcolor" ]; then
+    python3 -Ic 'import json,sys,os
+f=sys.argv[1]; d=json.load(open(f)) if os.path.exists(f) else {"welcome": True}
+d["palette"]=sys.argv[2]; d["firefox"]=d["firefoxClean"]=sys.argv[3]=="1"
+open(f+".part","w").write(json.dumps(d, indent=4)); os.replace(f+".part", f)' "$settings" "$pickcolor" "$fox"
+fi
+[ -e "$settings" ] || printf '{ "palette": "everblush", "welcome": true, "firefox": true, "firefoxClean": true }\n' > "$settings"
 theme=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("palette", "wallpaper"))' "$settings")
 if [ "$theme" != wallpaper ] || [ ! -e "$conf/quickshell/colors.json" ]; then
     [ "$theme" != wallpaper ] || theme=everblush
     python3 "$conf/quickshell/scripts/palette.py" apply "$theme"
+fi
+if python3 -Ic 'import json,sys; sys.exit(not json.load(open(sys.argv[1])).get("firefox"))' "$settings"; then
+    python3 -I "$conf/quickshell/scripts/firefox.py" on "$(python3 -Ic 'import json,sys; print(json.load(open(sys.argv[1])).get("font", "Space Grotesk"))' "$settings")" "$(python3 -Ic 'import json,sys; print("clean" if json.load(open(sys.argv[1])).get("firefoxClean") else "all")' "$settings")" >/dev/null || echo "   Firefox keeps its own look."
+fi
+if [ -n "$apps" ] && [ -z "${ARARYA_UPDATE:-}" ]; then
+    # only where nothing else was chosen before
+    defaults="$conf/mimeapps.list"; touch "$defaults"
+    if command -v firefox >/dev/null && ! grep -q "^x-scheme-handler/https=" "$defaults"; then xdg-mime default firefox.desktop x-scheme-handler/http x-scheme-handler/https text/html || true; fi
+    if command -v vlc >/dev/null; then for t in video/mp4 video/x-matroska video/webm video/quicktime video/x-msvideo; do grep -q "^$t=" "$defaults" || xdg-mime default vlc.desktop "$t" || true; done; fi
+fi
+if [ ${#walls[@]} -gt 0 ]; then
+    step 90 Hanging the posters
+    python3 -I "$conf/quickshell/scripts/walls.py" get "${walls[@]}" | python3 -Iuc 'import json,sys
+at=0
+for l in sys.stdin:
+    d=json.loads(l)
+    if d.get("total") and d["got"]*100//d["total"]>at and sys.argv[1]:
+        at=d["got"]*100//d["total"]; print("@step", 90+at//11, "Hanging the posters,", at, "percent")
+    if d.get("done"): print(len(d["files"]), "wallpapers are in Pictures/Wallpapers.", d.get("error",""))' "$room" || echo "   The wallpapers did not arrive. There are more in Settings."
 fi
 [ ! -d "$backup" ] || say "Your old files are in $backup"
 if [ ${#kept[@]} -gt 0 ]; then

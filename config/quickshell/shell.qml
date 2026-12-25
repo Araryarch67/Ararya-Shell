@@ -26,6 +26,7 @@ import qs.modules.screenshot
 import qs.modules.settings
 import qs.modules.share
 import qs.modules.updates
+import qs.modules.walls
 import qs.modules.visualizer
 import qs.modules.welcome
 
@@ -69,6 +70,7 @@ ShellRoot {
     LazyLoader { active: Shell.updates; UpdateWindow {} }
     LazyLoader { active: Shell.monitoring; MonitorWindow {} }
     LazyLoader { active: Shell.hub; HubWindow {} }
+    LazyLoader { active: Shell.walls; WallWindow {} }
     LazyLoader { active: Shell.dev; DevWindow {} }
     LazyLoader { active: Shell.fonts; FontWindow {} }
     LazyLoader { active: Shell.emulator; EmuWindow {} }
@@ -90,6 +92,7 @@ ShellRoot {
         function toggle(): void { Shell.launcher(">wallpaper "); }
         function set(path: string): void { Wallpapers.apply(path); }
         function get(): string { return Wallpapers.current; }
+        function more(): void { Shell.wallsPage = 1; Shell.walls = true; }
     }
     IpcHandler {
         target: "dashboard"

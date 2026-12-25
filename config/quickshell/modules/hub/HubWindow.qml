@@ -30,6 +30,7 @@ FloatingWindow {
     ]
     readonly property var tools: [
         { name: "Wallpaper", icon: "wallpaper", find: "background picture", go: () => Shell.launcher(">wallpaper ") },
+        { name: "More wallpapers", icon: "travel_explore", find: "download bank jakoolit", go: () => { Shell.wallsPage = 1; Shell.walls = true; } },
         { name: "Screenshot", icon: "screenshot_region", find: "capture area", go: () => Shell.shot("area") },
         { name: "Record", icon: "videocam", find: "video screen", go: () => Shell.shot("record") },
         { name: "Text from screen", icon: "document_scanner", find: "ocr copy", go: () => Shell.shot("text") },
@@ -46,7 +47,9 @@ FloatingWindow {
     readonly property var foundTools: q === "" ? tools : tools.filter(hit)
     readonly property var foundPages: q === "" ? [] : Pages.list.filter(hit)
     function start(x) { if (!x.stay) Shell.hub = false; const f = x.go; if (x.stay) f(); else Shell.later(f); }
-    function first() { if (foundApps.length) start(foundApps[0]); else if (foundPages.length) start({ go: () => Shell.setUp(foundPages[0].id) }); else if (foundTools.length) start(foundTools[0]); }
+    // the window is gone by then, so it takes the name along
+    function page(id) { const shell = Shell; shell.hub = false; shell.later(() => shell.setUp(id)); }
+    function first() { if (foundApps.length) start(foundApps[0]); else if (foundPages.length) page(foundPages[0].id); else if (foundTools.length) start(foundTools[0]); }
     readonly property string hello: { const h = new Date().getHours(); return h < 5 ? "Still up?" : h < 11 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; }
 
     FocusScope {
@@ -111,7 +114,7 @@ FloatingWindow {
                     width: parent.width; spacing: 10
                     Repeater {
                         model: win.foundPages
-                        Btn { required property var modelData; implicitHeight: 44; radius: 22; color: Theme.card; icon: modelData.icon; word: modelData.name; onClicked: win.start({ go: () => Shell.setUp(modelData.id) }) }
+                        Btn { required property var modelData; implicitHeight: 44; radius: 22; color: Theme.card; icon: modelData.icon; word: modelData.name; onClicked: win.page(modelData.id) }
                     }
                 }
                 Label { visible: win.foundTools.length > 0; leftPadding: 6; text: "Tools"; color: Theme.accent; bold: true }

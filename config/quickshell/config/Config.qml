@@ -81,6 +81,8 @@ Singleton {
             property bool viz: true              // desktop visualizer
             property string vizStyle: "bars"
             property int vizBars: 48
+            property bool firefox: false         // our look in Firefox, scripts/firefox.py
+            property bool firefoxClean: false    // and without what is not browsing
             property bool vizMirror: true
             property real vizW: 0.46             // size and place, as fractions of the screen
             property real vizH: 0.16
@@ -94,7 +96,7 @@ Singleton {
     readonly property string kitty: `# Dibuat oleh Ararya Shell Settings\nfont_family ${adapter.termFont}\nfont_size ${adapter.termSize.toFixed(1)}\nbackground_opacity ${adapter.termOpacity.toFixed(2)}\n`
     property bool ready: false
     Component.onCompleted: ready = true
-    onKittyChanged: if (ready) term.restart()
+    onKittyChanged: if (ready && !Quickshell.env("ARARYA_INSTALLER")) term.restart()
     Timer {
         id: term
         interval: 400

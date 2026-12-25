@@ -43,6 +43,11 @@ Column {
         }
     }
     Group {
+        title: "Firefox"
+        SetToggle { title: "In the style of the shell"; note: "Round tabs and these colors. Start Firefox again to see it"; key: "firefox" }
+        SetToggle { visible: Config.s.firefox; title: "Only browsing"; note: "No widgets, news, ads, VPN offers or usage reports. Sync, translation and the chatbot in the sidebar stay. Website names are looked up at Cloudflare, encrypted"; key: "firefoxClean" }
+    }
+    Group {
         title: "Colors from wallpaper"
         visible: !Wallpapers.fixed
         SetChoice {
@@ -86,7 +91,8 @@ Column {
                 }
             }
         }
-        SetRow { title: "Add wallpapers"; note: "Put images in ~/Pictures/Wallpapers"
+        SetRow { title: "Add wallpapers"; note: "Download some, or put images in Pictures/Wallpapers"
+            Btn { icon: "travel_explore"; word: "Get more"; onClicked: { Shell.wallsPage = 1; Shell.walls = true; } }
             IconButton { icon: "refresh"; onClicked: Wallpapers.refresh() }
         }
     }

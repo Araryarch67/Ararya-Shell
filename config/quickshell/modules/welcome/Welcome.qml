@@ -215,7 +215,9 @@ FloatingWindow {
                 Rectangle { anchors { fill: frame; margins: -4 } visible: pic.on; radius: 31; color: "transparent"; border { width: 3; color: Theme.accent } }
                 MouseArea { readonly property bool navStop: true; readonly property int navRadius: 22; function press() { clicked(null); } anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Wallpapers.apply(pic.modelData) }
             }
-            Label { visible: wall.count === 0; anchors.centerIn: parent; horizontalAlignment: Text.AlignHCenter; text: "No pictures yet\nPut some in Pictures/Wallpapers"; color: Theme.dim }
+            Label { visible: wall.count === 0; anchors.centerIn: parent; horizontalAlignment: Text.AlignHCenter; text: "No pictures yet"; color: Theme.dim }
+            footer: Item { width: wall.width; height: 74; Btn { anchors.centerIn: parent; implicitHeight: 44; radius: 22; icon: "travel_explore"; word: "Choose more to download"; onClicked: { Shell.wallsPage = 1; Shell.walls = true; } } }
+            Connections { target: Shell; function onWallsChanged() { Wallpapers.refresh(); } }
         }
     }
     Component {

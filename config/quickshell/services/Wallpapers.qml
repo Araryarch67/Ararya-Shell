@@ -45,6 +45,13 @@ Singleton {
         }
     }
 
+    // Firefox: new profiles get the look at the next start of the shell
+    readonly property string fox: (Config.s.firefox ? "on " : "off") + (Config.s.firefox ? Config.s.font + Config.s.firefoxClean : "")
+    property bool foxKnown: false
+    onFoxChanged: { if (foxKnown) foxSoon.restart(); }
+    Component.onCompleted: { foxKnown = true; if (Config.s.firefox) foxSoon.restart(); }
+    Timer { id: foxSoon; interval: 1500; onTriggered: Quickshell.execDetached(["python3", "-I", Quickshell.shellPath("scripts/firefox.py"), ...(Config.s.firefox ? ["on", Config.s.font, Config.s.firefoxClean ? "clean" : "all"] : ["off"])]) }
+
     Process {
         id: scan
         running: true
@@ -55,6 +62,7 @@ Singleton {
                 const all = text.split("\n").filter(f => f !== "").sort((a, b) => a.localeCompare(b));
                 const mine = all.filter(f => f.startsWith(root.folder + "/"));
                 root.files = mine.concat(all.filter(f => f.startsWith("/usr/share/hypr/wall")));
+                if (!state.path && root.files.length) root.apply(root.files[0]);     // the first night
             }
         }
     }

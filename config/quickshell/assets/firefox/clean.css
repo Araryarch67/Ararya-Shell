@@ -1,0 +1,7 @@
+/* Only what you need for browsing. Everything put away here is still in the menu or on a shortcut. */
+#firefox-view-button, #share-button, #ipprotection-button, #visual-search-button, .urlbar-page-action#pageAction-urlbar-share { display: none !important; }
+#tabbrowser-tabs:not([overflow]) ~ #alltabs-button, #TabsToolbar:not(:has(#tabbrowser-tabs[overflow])) #alltabs-button { display: none !important; }
+/* no empty bookmarks bar with a hint in it */
+#PersonalToolbar:not(:has(.bookmark-item)) { display: none !important; }
+/* the main menu without advertising */
+#appMenu-fxa-sign-in-promo, #PanelUI-fxa-menu-message, #appMenu-fxa-signed-out-row, #appMenu-whatsnew-button { display: none !important; }

@@ -1,0 +1,76 @@
+/* Ararya Shell for Firefox: its own pages. Websites are left alone. The first part is tokens.css, which cannot be imported in here. */
+@-moz-document url-prefix("about:"), url-prefix("chrome://browser/content/"), url-prefix("chrome://mozapps/content/"), url-prefix("chrome://global/content/") {
+:root, :host { --ar-base: color-mix(in srgb, -moz-dialog 90%, black); --ar-card: color-mix(in srgb, -moz-dialogtext 4%, -moz-dialog); --ar-high: color-mix(in srgb, -moz-dialogtext 10%, -moz-dialog); --ar-text: -moz-dialogtext; }
+@media (prefers-color-scheme: light) { :root, :host { --ar-base: color-mix(in srgb, -moz-dialog 70%, white); } }
+/* Ararya Shell for Firefox. The colors are those of the GTK theme, so they change together with the rest of the desktop.
+   Set by userChrome.css and userContent.css: --ar-base, --ar-card, --ar-high, --ar-text */
+:root, :host {
+  --ar-accent: SelectedItem;
+  --ar-on: SelectedItemText;
+  --ar-dim: color-mix(in srgb, var(--ar-text) 62%, transparent);
+  --ar-line: color-mix(in srgb, var(--ar-text) 11%, transparent);
+  --ar-hover: color-mix(in srgb, var(--ar-text) 9%, transparent);
+  --ar-press: color-mix(in srgb, var(--ar-text) 16%, transparent);
+  --ar-tonal: color-mix(in srgb, var(--ar-accent) 26%, var(--ar-card));
+  --ar-spring: cubic-bezier(0.38, 1.21, 0.22, 1);
+}
+:root:is([theme-in-app], :not([lwtheme])), :host {
+  --color-accent-primary: var(--ar-accent) !important;
+  --color-accent-primary-hover: color-mix(in srgb, var(--ar-accent) 88%, var(--ar-text)) !important;
+  --color-accent-primary-active: color-mix(in srgb, var(--ar-accent) 76%, var(--ar-text)) !important;
+  --focus-outline-color: var(--ar-accent) !important;
+  --link-color: var(--ar-accent) !important;
+  --link-color-hover: var(--color-accent-primary-hover) !important;
+  --text-color: var(--ar-text) !important;
+  --text-color-deemphasized: var(--ar-dim) !important;
+  --border-color: var(--ar-line) !important;
+  --border-color-deemphasized: var(--ar-line) !important;
+  --background-color-canvas: var(--ar-base) !important;
+  --background-color-box: var(--ar-card) !important;
+  --background-color-box-info: var(--ar-card) !important;
+  --card-background-color: var(--ar-card) !important;
+  --card-border-color: transparent !important;
+  --card-border-radius: 20px !important;
+  --card-box-shadow: none !important;
+  --button-text-color: var(--ar-text) !important;
+  --button-background-color: var(--ar-hover) !important;
+  --button-background-color-hover: var(--ar-press) !important;
+  --button-background-color-active: color-mix(in srgb, var(--ar-text) 22%, transparent) !important;
+  --button-background-color-ghost: transparent !important;
+  --button-background-color-ghost-hover: var(--ar-hover) !important;
+  --button-background-color-ghost-active: var(--ar-press) !important;
+  --button-background-color-muted: var(--ar-hover) !important;
+  --button-background-color-muted-hover: var(--ar-press) !important;
+  --button-background-color-primary-disabled: var(--ar-press) !important;
+  --button-text-color-primary: var(--ar-on) !important;
+  --button-text-color-primary-hover: var(--ar-on) !important;
+  --button-text-color-primary-active: var(--ar-on) !important;
+  --button-border-color: transparent !important;
+  --button-border-color-hover: transparent !important;
+  --button-border-color-active: transparent !important;
+  --button-border-radius: 18px !important;
+  --input-text-background-color: var(--ar-card) !important;
+  --input-text-border-color: transparent !important;
+  --border-radius-small: 10px !important;
+  --border-radius-medium: 16px !important;
+  --border-radius-large: 22px !important;
+  --panel-background-color: var(--ar-high) !important;
+  --panel-text-color: var(--ar-text) !important;
+  --panel-border-color: transparent !important;
+}
+}
+
+@-moz-document url("about:home"), url("about:newtab"), url("about:privatebrowsing") {
+  :root { --newtab-background-color: var(--ar-base) !important; --newtab-background-color-secondary: var(--ar-card) !important; --newtab-text-primary-color: var(--ar-text) !important; --newtab-primary-action-background: var(--ar-accent) !important; }
+  body { background-color: var(--ar-base) !important; }
+  /* Rara keeps the door */
+  .logo-and-wordmark { display: grid !important; justify-items: center; }
+  .logo-and-wordmark .logo {
+    width: 84px !important; height: 84px !important; background: var(--ar-accent) !important;
+    mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill-rule="evenodd" d="M50 6C27 6 12 23 12 46v42c0 4 4 5 7 2l9-9 9 9c2 2 5 2 7 0l6-7 6 7c2 2 5 2 7 0l9-9 9 9c3 3 7 2 7-2V46C88 23 73 6 50 6zM36 36a9 11 0 1 0 .1 0zM64 36a9 11 0 1 0 .1 0z"/></svg>') center / contain no-repeat;
+  }
+  .logo-and-wordmark .wordmark { display: none !important; }
+  .personalize-button { opacity: 0; transition: opacity 200ms ease; } .personalize-button:is(:hover, :focus-visible, [aria-expanded="true"]) { opacity: 1; }
+  .top-site-outer .tile { border-radius: 24px !important; background: var(--ar-card) !important; transition: border-radius 350ms var(--ar-spring), scale 350ms var(--ar-spring); }
+  .top-site-outer:hover .tile { border-radius: 34px !important; scale: 1.04; }
+}

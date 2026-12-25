@@ -20,6 +20,8 @@ Singleton {
     property int updatesPage: 0
     property bool monitoring: false    // Ararya Monitor
     property bool hub: false           // Ararya Hub, all of them together
+    property bool walls: false         // wallpapers, yours and more
+    property int wallsPage: 0
     property bool dev: false           // Ararya Dev
     property bool fonts: false         // Ararya Fonts
     property bool arcade: false        // Ararya Arcade

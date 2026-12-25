@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fixed color themes for Ararya Shell.
-  palette.py apply ID    fill every matugen template with a theme from config/palettes.json
+  palette.py apply ID                fill every matugen template with a theme from config/palettes.json
+  palette.py one ID TEMPLATE FILE    fill only this one
 The same templates as for wallpaper colors, so apps follow either way."""
 import json, os, re, subprocess, sys, tomllib
 from pathlib import Path
@@ -51,9 +52,13 @@ def fill(text, p):
     return text.replace('M.type = "dark"', 'M.type = "light"') if p["light"] else text
 
 
-def apply(ident):
+def named(ident):
     p = next((x for x in json.loads((Path(__file__).parent.parent / "config/palettes.json").read_text()) if x["id"] == ident), None)
-    if not p: sys.exit(f"No theme called {ident}")
+    return p or sys.exit(f"No theme called {ident}")
+
+
+def apply(ident):
+    p = named(ident)
     templates = tomllib.loads(MATUGEN.read_text())["templates"]
     done = [(Path(t["output_path"]).expanduser(), fill(Path(t["input_path"]).expanduser().read_text(), p)) for t in templates.values() if Path(t["input_path"]).expanduser().exists()]
     for path, text in done:
@@ -64,4 +69,5 @@ def apply(ident):
 
 
 if len(sys.argv) == 3 and sys.argv[1] == "apply": apply(sys.argv[2])
+elif len(sys.argv) == 5 and sys.argv[1] == "one": Path(sys.argv[4]).write_text(fill(Path(sys.argv[3]).read_text(), named(sys.argv[2])))
 else: sys.exit(__doc__)
