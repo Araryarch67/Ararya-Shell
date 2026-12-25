@@ -35,7 +35,8 @@ FloatingWindow {
     property string page: "chat"           // or accounts
     property bool aside: false             // the list over the page, in a narrow window
     readonly property bool wide: width >= 900
-    onPageChanged: { if (page === "accounts") { tell({ check: true }); keys.forceActiveFocus(); } else input.forceActiveFocus(); }
+    function settle() { main.forceActiveFocus(); }     // the keys go to the window again, not to a field that just closed
+    onPageChanged: { if (page === "accounts") { tell({ check: true }); win.settle(); } else input.forceActiveFocus(); }
     function left(t) { const s = t - Date.now() / 1000; if (!t) return ""; if (s <= 0) return "resets now"; if (s < 3600) return `resets in ${Math.ceil(s / 60)} min`; if (s < 86400) return `resets in ${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min`; return "resets " + Qt.formatDateTime(new Date(t * 1000), "ddd d MMM, HH:mm"); }
     function ago(t) { const d = new Date(t * 1000), n = new Date(), days = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000); return days <= 0 ? "Today" : days === 1 ? "Yesterday" : days < 7 ? "This week" : Qt.formatDate(d, "MMMM yyyy"); }
     function thousand(n) { return n < 1000 ? n : n < 1e6 ? (n / 1000).toFixed(n < 10000 ? 1 : 0) + "k" : (n / 1e6).toFixed(1) + "M"; }
@@ -458,12 +459,12 @@ FloatingWindow {
                         width: parent.width; height: 38
                         Icon { id: sign; anchors.verticalCenter: parent.verticalCenter; text: maker.e.id === "gemini" ? "auto_awesome" : "terminal"; size: 20; color: Theme.accent }
                         Label { anchors { left: sign.right; leftMargin: 12; verticalCenter: parent.verticalCenter } text: maker.e.name ?? ""; bold: true; font.pixelSize: Theme.px(15) }
-                        Btn { anchors { right: parent.right; verticalCenter: parent.verticalCenter } icon: !maker.e.have ? "open_in_new" : maker.adding ? "close" : "person_add"; word: !maker.e.have ? "Get it" : maker.adding ? "Cancel" : "Add account"; onClicked: { if (!maker.e.have) Qt.openUrlExternally(maker.e.site); else { maker.adding = !maker.adding; if (maker.adding) called.forceActiveFocus(); } } }
+                        Btn { anchors { right: parent.right; verticalCenter: parent.verticalCenter } icon: !maker.e.have ? "open_in_new" : maker.adding ? "close" : "person_add"; word: !maker.e.have ? "Get it" : maker.adding ? "Cancel" : "Add account"; onClicked: { if (!maker.e.have) Qt.openUrlExternally(maker.e.site); else { maker.adding = !maker.adding; if (maker.adding) called.take(); else { called.text = ""; win.settle(); } } } }
                     }
                     Row {
                         visible: maker.adding; width: parent.width; spacing: 10
                         Field { id: called; width: parent.width - more.width - 10; implicitHeight: 42; radius: 21; color: Theme.base; hint: "A name for it, such as Work"; onSent: more.clicked() }
-                        Btn { id: more; implicitHeight: 42; radius: 21; main: true; icon: maker.e.id === "gemini" ? "key" : "login"; word: maker.e.id === "gemini" ? "Add its key" : "Sign in"; onClicked: if (called.text.trim() && !win.busy) { win.tell({ add: [maker.e.id, called.text.trim()] }); called.text = ""; maker.adding = false; if (maker.e.id === "gemini") win.page = "chat"; } }
+                        Btn { id: more; implicitHeight: 42; radius: 21; main: true; icon: maker.e.id === "gemini" ? "key" : "login"; word: maker.e.id === "gemini" ? "Add its key" : "Sign in"; onClicked: if (called.text.trim() && !win.busy) { win.tell({ add: [maker.e.id, called.text.trim()] }); called.text = ""; maker.adding = false; if (maker.e.id === "gemini") win.page = "chat"; else win.settle(); } }
                     }
                     Repeater {
                         model: maker.e.have ? maker.e.accounts.length : 0

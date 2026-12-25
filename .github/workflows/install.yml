@@ -41,6 +41,10 @@ jobs:
       - name: The command ararya
         timeout-minutes: 4
         run: sudo -iu rara bash /tmp/tests/cli.sh
+      - name: Accounts of the assistant
+        if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        run: sudo -iu rara bash /tmp/tests/accounts.sh
       - name: The assistant with coding agents
         if: ${{ !cancelled() }}
         timeout-minutes: 6

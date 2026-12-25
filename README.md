@@ -47,7 +47,7 @@ One click changes the colors of the shell and your apps together:
 - **Quick settings** (`Super+Z`, or hover the bottom right corner): notifications, Wi-Fi, Bluetooth, keep awake, night light, power mode, sliders.
 - **Window panel**: click the title in the bar for everything about that window: floating, tab groups, opacity, workspaces, and rules that stay.
 - **Media with lyrics** in the dashboard, line by line with the song.
-- **Ararya Assistant** (`Super+/`): describe what does not work. Google Gemini, or the Claude Code, OpenCode, Codex or Gemini CLI you already have, reads the logs, finds the cause and offers repairs as buttons. Nothing runs until you press one.
+- **Ararya Assistant** (`Super+/`): describe what does not work. Google Gemini, or the Claude Code, OpenCode, Codex or Gemini CLI you already have, with several accounts if you like, reads the logs, finds the cause and offers repairs as buttons. Nothing runs until you press one.
 - **Displays** (`Super+P`): drag the screens to match your desk, with resolution, refresh rate, scale, HDR and more. Changes undo themselves unless you confirm.
 - **Wi-Fi and internet**: also for campus and office networks (WPA Enterprise with PEAP, TTLS or TLS, and eduroam), hotspot, VPN and DNS.
 - **Drivers**: which graphics drivers are missing, whether games and video use the right card, and setup for CUDA and Intel NPUs.
