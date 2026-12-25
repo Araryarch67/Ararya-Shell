@@ -166,6 +166,7 @@ done
 step 78 Building the Qt style
 say "Building the Qt style"
 "$here/qtstyle/build.sh" || echo "   That did not work; Qt apps use Breeze instead."
+python3 -I "$conf/quickshell/scripts/icons.py" >/dev/null || true
 python3 -W ignore "$here/tools/qt-look.py" "$HOME"
 state=${XDG_STATE_HOME:-$HOME/.local/state}/dolphinstaterc      # which panels Dolphin shows
 [ -e "$state" ] || put "$here/config/dolphin/dolphinstaterc" "$state"
@@ -217,6 +218,7 @@ fi
 if [ -n "$apps" ] && [ -z "${ARARYA_UPDATE:-}" ]; then
     # only where nothing else was chosen before
     defaults="$conf/mimeapps.list"; touch "$defaults"
+    grep -q "^inode/directory=" "$defaults" || xdg-mime default org.kde.dolphin.desktop inode/directory || true
     if command -v firefox >/dev/null && ! grep -q "^x-scheme-handler/https=" "$defaults"; then xdg-mime default firefox.desktop x-scheme-handler/http x-scheme-handler/https text/html || true; fi
     if command -v vlc >/dev/null; then for t in video/mp4 video/x-matroska video/webm video/quicktime video/x-msvideo; do grep -q "^$t=" "$defaults" || xdg-mime default vlc.desktop "$t" || true; done; fi
 fi

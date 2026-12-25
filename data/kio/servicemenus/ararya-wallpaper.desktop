@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Service
+MimeType=image/jpeg;image/png;
+Actions=go
+X-KDE-Priority=TopLevel
+X-KDE-RequiredNumberOfUrls=1
+[Desktop Action go]
+Name=Set as Wallpaper
+Icon=preferences-desktop-wallpaper
+Exec=sh -c 'exec bash ~/.config/quickshell/scripts/files.sh "$@"' sh wallpaper %f

@@ -18,21 +18,24 @@ def put(path,vals):
                 lines.insert(b,f'{k}={v}')
     path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text('\n'.join(lines)+'\n',encoding='utf-8')
+# written by config/quickshell/scripts/icons.py
+icons='Ararya' if (h/'.local/share/icons/Ararya/index.theme').exists() else 'Tela-circle-dark'
 put(h/'.config/dolphinrc',{
- 'General':{'RememberOpenedTabs':'false','BrowseThroughArchives':'true','ShowStatusBar':'FullWidth','ShowFullPathInTitlebar':'false','OpenExternallyCalledFolderInNewTab':'true','CloseSplitViewChoice':'RightView'},
- 'IconsMode':{'IconSize':'64','PreviewSize':'112','MaximumTextLines':'2','TextWidthIndex':'1'},
+ 'General':{'RememberOpenedTabs':'false','BrowseThroughArchives':'true','ShowStatusBar':'Small','ShowFullPathInTitlebar':'false','OpenExternallyCalledFolderInNewTab':'true','CloseSplitViewChoice':'RightView'},
+ 'IconsMode':{'IconSize':'80','PreviewSize':'112','MaximumTextLines':'2','TextWidthIndex':'1'},
  'CompactMode':{'IconSize':'32','PreviewSize':'48'},
  'DetailsMode':{'IconSize':'32','PreviewSize':'32','LeftPadding':'12','RightPadding':'12'},
  'PlacesPanel':{'IconSize':'22'},'KFileDialog Settings':{'Places Icons Auto-resize':'false','Places Icons Static Size':'22'},
- 'PreviewSettings':{'Plugins':'appimagethumbnail,audiothumbnail,comicbookthumbnail,cursorthumbnail,directorythumbnail,djvuthumbnail,ebookthumbnail,exrthumbnail,ffmpegthumbs,fontthumbnail,imagethumbnail,jpegthumbnail,kraorathumbnail,opendocumentthumbnail,svgthumbnail,textthumbnail,windowsexethumbnail,windowsimagethumbnail'},
+ 'PreviewSettings':{'Plugins':'appimagethumbnail,audiothumbnail,comicbookthumbnail,cursorthumbnail,djvuthumbnail,ebookthumbnail,exrthumbnail,ffmpegthumbs,fontthumbnail,imagethumbnail,jpegthumbnail,kraorathumbnail,opendocumentthumbnail,svgthumbnail,textthumbnail,windowsexethumbnail,windowsimagethumbnail'},
  'MainWindow':{'MenuBar':'Disabled','ToolBarsMovable':'Disabled'},
  'MainWindow][Toolbar mainToolBar':{'ToolButtonStyle':'IconOnly','IconSize':'20'}})
-put(h/'.config/kdeglobals',{'KDE':{'widgetStyle':'Ararya' if (h/'.local/lib/qt6/plugins/styles/ararya.so').exists() else 'Breeze'},'Icons':{'Theme':'Tela-circle-dark'},'General':{'TerminalApplication':'kitty','TerminalService':'kitty.desktop'}})
+put(h/'.config/kservicemenurc',{'Show':{'tagsfileitemaction':'false','kactivitymanagerd_fileitem_linking_plugin':'false'}})
+put(h/'.config/kdeglobals',{'KDE':{'widgetStyle':'Ararya' if (h/'.local/lib/qt6/plugins/styles/ararya.so').exists() else 'Breeze'},'Icons':{'Theme':icons},'General':{'TerminalApplication':'kitty','TerminalService':'kitty.desktop'}})
 for v in ('5','6'):
     q=h/f'.config/qt{v}ct/qt{v}ct.conf'
     if True:
         style='Fusion' if v=='5' else 'Ararya' if (h/'.local/lib/qt6/plugins/styles/ararya.so').exists() else 'Breeze'
-        put(q,{'Appearance':{'color_scheme_path':str(h/f'.config/qt{v}ct/colors/matugen.conf'),'custom_palette':'true','icon_theme':'Tela-circle-dark','standard_dialogs':'default','style':style}})
+        put(q,{'Appearance':{'color_scheme_path':str(h/f'.config/qt{v}ct/colors/matugen.conf'),'custom_palette':'true','icon_theme':icons,'standard_dialogs':'default','style':style}})
         f='Space Grotesk,11,-1,5,500,0,0,0,0,0,0,0,0,0,0,1'; m='Iosevka Nerd Font,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1'
         if v=='5': f='Space Grotesk,11,-1,5,57,0,0,0,0,0'; m='Iosevka Nerd Font,11,-1,5,50,0,0,0,0,0'
         put(q,{'Fonts':{'general':f'"{f}"','fixed':f'"{m}"'},'Interface':{'stylesheets':str(h/f'.config/qt6ct/qss/ararya.qss'),'menus_have_icons':'true','toolbutton_style':'4'}})

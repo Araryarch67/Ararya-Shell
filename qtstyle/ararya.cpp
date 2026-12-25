@@ -1,9 +1,10 @@
 // "Ararya", a Qt style: Breeze with Material 3 shapes for everything that can be selected.
 // Dolphin's sidebar gets tall rows with a pill, files get large round corners.
 // Colors come from the palette, so every theme works.
-#include <QCoreApplication>
+#include <QApplication>
 #include <QEvent>
 #include <QListView>
+#include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
 #include <QProxyStyle>
@@ -20,6 +21,13 @@ static bool isPlaces(const QWidget *w)
 {
     for (; w; w = w->parentWidget())
         if (w->inherits("KFilePlacesView")) return true;
+    return false;
+}
+
+static bool isFiles(const QWidget *w)
+{
+    for (; w; w = w->parentWidget())
+        if (w->inherits("KItemListContainer")) return true;
     return false;
 }
 
@@ -66,6 +74,7 @@ public:
         if (e == PE_FrameFocusRect) {
             const QRectF r = QRectF(o->rect).adjusted(1, 1, -1, -1);
             if (r.height() > 56 && r.width() > 56) {
+                if (!(o->state & State_KeyboardFocusChange) && isFiles(w)) return;      // a file only gets a ring from the keyboard
                 p->save();
                 p->setRenderHint(QPainter::Antialiasing);
                 p->setBrush(Qt::NoBrush);
@@ -92,6 +101,9 @@ public:
     {
         QProxyStyle::polish(w);
         if (VlcLook::here()) { if (!vlc) vlc = new VlcLook(const_cast<Ararya *>(this)); vlc->polish(w); return; }
+        // menus have round corners, so what is behind them must show there
+        if (qobject_cast<QMenu *>(w)) { w->setAttribute(Qt::WA_TranslucentBackground); return; }
+        if (w->inherits("DolphinMainWindow")) { qApp->removeEventFilter(this); qApp->installEventFilter(this); QTimer::singleShot(0, this, [this] { quiet(); }); return; }
         if (!w->inherits("KFilePlacesView")) return;
         w->removeEventFilter(this);
         w->installEventFilter(this);
@@ -107,11 +119,33 @@ public:
     bool eventFilter(QObject *o, QEvent *e) override
     {
         const auto t = e->type();
+        if (o == qApp) {
+            if (t == QEvent::ApplicationPaletteChange) QTimer::singleShot(0, this, [this] { quiet(); });
+            return false;
+        }
         if (t == QEvent::Show || t == QEvent::Resize || t == QEvent::FontChange || t == QEvent::StyleChange) later(static_cast<QWidget *>(o));
         return QProxyStyle::eventFilter(o, e);
     }
 
 private:
+    // Dolphin: what is selected gets a soft tone of the accent instead of the full color, so a thumbnail stays the main thing.
+    // Dolphin takes these colors from the palette of the app, and sets that itself when the theme changes.
+    void quiet()
+    {
+        QPalette p = QGuiApplication::palette();
+        const QColor base = p.color(QPalette::Base), a = p.color(QPalette::Active, QPalette::Highlight);
+        if (a == soft) return;
+        const auto mix = [&](qreal t) { return QColor::fromRgbF(base.redF() + (a.redF() - base.redF()) * t, base.greenF() + (a.greenF() - base.greenF()) * t, base.blueF() + (a.blueF() - base.blueF()) * t); };
+        for (auto g : {QPalette::Active, QPalette::Inactive}) {
+            p.setColor(g, QPalette::Accent, a);         // folders keep the full color
+            p.setColor(g, QPalette::Highlight, mix(g == QPalette::Active ? 0.36 : 0.22));
+            p.setColor(g, QPalette::HighlightedText, p.color(QPalette::Text));
+        }
+        soft = p.color(QPalette::Active, QPalette::Highlight);
+        QApplication::setPalette(p);
+    }
+    QColor soft;
+
     // after the view has laid itself out
     void later(QWidget *w) const
     {
