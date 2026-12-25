@@ -82,7 +82,18 @@ PanelWindow {
         open: win.open === "displays"
         content: DisplayPanel {}
     }
+    // sound and light; they stay when the power buttons come, and move over to their left
     Drawer {
+        id: osdDrawer
+        readonly property bool beside: win.open === "session"
+        edge: "right"; quiet: true
+        inset: Math.max(0, power.depth)
+        open: beside || win.reached && win.open === "" || osd.active && Config.s.osd && win.here && win.open !== "notifs" && win.open !== "quick"
+        onPulled: Shell.show(beside ? "quick" : "session", false, win.screen.name)
+        content: Osd { reached: win.reached && !osdDrawer.beside; onPower: Shell.show("session", false, win.screen.name) }
+    }
+    Drawer {
+        id: power
         edge: "right"
         onPulled: Shell.show("quick", false, win.screen.name)
         open: win.open === "session"
@@ -99,13 +110,6 @@ PanelWindow {
         edge: "right"; low: true
         open: win.open === "quick"
         content: Quick { room: win.height - 90 }
-    }
-    Drawer {
-        id: osdDrawer
-        edge: "right"
-        open: win.reached && win.open === "" || osd.active && Config.s.osd && win.here && win.open !== "session" && win.open !== "notifs" && win.open !== "quick"
-        onPulled: Shell.show("session", false, win.screen.name)
-        content: Osd { reached: win.reached; onPower: Shell.show("session", false, win.screen.name) }
     }
     Popout { wanted: Shell.popouts.includes(win.open) ? win.open : "" }
     OsdTrigger { id: osd; hold: osdDrawer.hovered }

@@ -15,6 +15,8 @@ Item {
 
     signal pulled()                      // dragged further into the screen
     property bool low: false             // with edge "right": down in the corner
+    property real inset: 0               // with edge "right": another panel is between this one and the edge
+    property bool quiet: false           // leaves the keyboard to the other panel
     readonly property bool side: edge === "right"
     readonly property int outer: Theme.padding - Theme.frame   // jarak isi ke bingkai
     readonly property int tail: 60        // bagian yang tersembunyi di balik tepi, menutup celah saat memantul
@@ -22,7 +24,7 @@ Item {
     readonly property bool shown: offsetScale < 0.999
     readonly property real slide: Config.calm ? 0 : offsetScale      // with less motion it fades in place
     readonly property real veil: Config.calm ? 1 - Math.min(1, offsetScale) : 1
-    readonly property real depth: side ? width - Theme.frame - panel.x
+    readonly property real depth: side ? width - Theme.frame - inset - panel.x
         : (edge === "top" ? panel.y + panel.height - Theme.frame : height - Theme.frame - panel.y)
     property real spread: open || Config.calm ? 1 : 0        // follows a little behind the slide
     readonly property real neck: 0.42 + 0.58 * spread
@@ -49,7 +51,7 @@ Item {
         Behavior on bodyW { enabled: panel.animate; Anim {} }
         Behavior on bodyH { enabled: panel.animate; Anim {} }
 
-        x: root.side ? root.width - Theme.frame - bodyW + (bodyW + Theme.frame) * root.slide - tug
+        x: root.side ? root.width - Theme.frame - bodyW + (bodyW + Theme.frame) * root.slide - root.inset - tug
             : Theme.barWidth + (root.width - Theme.barWidth - Theme.frame - width) / 2
         y: root.side ? (root.low ? root.height - Theme.frame - height : (root.height - height) / 2)
             : (root.edge === "top" ? Theme.frame - root.tail - (bodyH + Theme.frame) * root.slide + tug
@@ -89,7 +91,7 @@ Item {
             y: root.edge === "top" ? root.tail : 0
             Loader {
                 id: loader
-                focus: true
+                focus: !root.quiet
                 x: Theme.padding + (root.side ? 0 : (panel.width - panel.w) / 2)
                 y: root.edge === "bottom" ? Theme.padding + panel.bodyH - panel.h : (root.edge === "top" ? root.outer : Theme.padding + (panel.height - panel.h) / 2)
                 layer.enabled: root.slide > 0.01 || root.spread < 0.97
@@ -99,7 +101,7 @@ Item {
                 transformOrigin: root.side ? Item.Right : (root.edge === "top" ? Item.Top : Item.Bottom)
                 active: root.open || root.shown
                 sourceComponent: root.content
-                onLoaded: { item.forceActiveFocus(); settle.restart(); }
+                onLoaded: { if (!root.quiet) item.forceActiveFocus(); settle.restart(); }
                 Keys.onEscapePressed: Shell.close()
             }
         }
@@ -116,14 +118,14 @@ Item {
         opacity: root.veil
         size: root.shown ? root.corner : 0
         rotation: root.edge === "top" ? 90 : 180
-        x: root.side ? root.width - Theme.frame - size : panel.x - size
+        x: root.side ? root.width - Theme.frame - root.inset - size : panel.x - size
         y: root.side ? panel.y - size : (root.edge === "top" ? Theme.frame : root.height - Theme.frame - size)
     }
     Corner {
         opacity: root.veil
         size: root.shown ? root.corner : 0
         rotation: root.edge === "top" ? 0 : (root.edge === "bottom" ? 270 : root.low ? 180 : 90)
-        x: root.low ? panel.x - size : root.side ? root.width - Theme.frame - size : panel.x + panel.width
+        x: root.low ? panel.x - size : root.side ? root.width - Theme.frame - root.inset - size : panel.x + panel.width
         y: root.low ? root.height - Theme.frame - size : root.side ? panel.y + panel.height : (root.edge === "top" ? Theme.frame : root.height - Theme.frame - size)
     }
 }
