@@ -9,6 +9,8 @@ Column {
     Group {
         title: "Desktop visualizer"
         SetToggle { title: "Show on the desktop"; note: "Moves with whatever is playing, and fades out when it is quiet"; key: "viz" }
+        SetToggle { title: "In front of apps too"; note: "Clicks go through it. It hides while something is full screen"; key: "vizOver" }
+        SetSlider { visible: Config.s.vizOver; title: "Strength over apps"; key: "vizFade"; from: 0.15; to: 1; step: 0.05; show: percent }
         PickRow {
             title: "Style"
             options: [{ name: "Bars", value: "bars" }, { name: "Split", value: "split" }, { name: "Dots", value: "dots" }, { name: "Wave", value: "wave" }, { name: "Radial", value: "radial" }]

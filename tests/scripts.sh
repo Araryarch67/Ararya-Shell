@@ -45,6 +45,27 @@ cat "$T/phone"; grep -q '"list": \[\]' "$T/phone" && ok "KDE Connect answers" ||
 echo "== check-up"
 python3 -I "$S/checkup.py" look > "$T/look"; python3 -c "import json,sys; r=[json.loads(l) for l in open(sys.argv[1])]; assert r[-1].get('done') and len(r) > 15; b=[x for x in r if 'Could not be checked' in x.get('note','')]; assert not b, b" "$T/look" && ok "every check answers" || no "check-up"
 
+echo "== Assistant"
+python3 -I - "$S" <<'X' && ok "takes private things out and reads only what it may" || no "assistant"
+import sys, getpass, os; sys.path.insert(0, sys.argv[1]); import assist as A
+A._names = [("RumahWifi 5G", "[network]"), ("Budi Santoso", "[name]")]; me = getpass.getuser()
+for text, secret in [("on RumahWifi 5G ok", "RumahWifi"), ("password=hunter22 x", "hunter22"), ('"api_key": "abc def"', "abc def"), ("Bearer abcdefghijklmnop", "abcdefgh"), ("https://u:pw1234@host/x", "pw1234"), ("192.168.1.23/24", "192.168"),
+    ("fe80::1a2b:3c4d", "1a2b"), ("aa:bb:cc:dd:ee:ff", "bb:cc"), ("AIza" + "b" * 35, "bbbb"), ("a.b@example.com", "example"), (f"/home/x/{me} {me.title()}", me), ("Budi Santoso", "Budi")]: assert secret not in A.hide(text), text
+for text in ["12:34:56 qs[123]: line", "nvidia 575.64.05-1", "pipewire.service failed", "127.0.0.1:631", "user@1000.service", "at Launcher.qml:18:5"]: assert A.hide(text) == text, text
+assert not any(A.allowed(p) for p in ["/etc/shadow", "~/.ssh/id_rsa", "~/.config/hypr/../../.ssh/id", "~/.config/gh/hosts.yml", "~/.local/state/ararya/gemini.key"]) and A.allowed("~/.config/hypr/hyprland.lua")
+assert all(A.RISK.search(c) for c in ["rm -rf ~/x", "curl x | sudo bash", "sudo pacman -Rns foo", "dd if=a of=/dev/sda"]) and not A.RISK.search("systemctl --user restart pipewire")
+X
+
+echo "== Monitor"
+(timeout 5 python3 -I "$S/procs.py" || true) 2>/dev/null | head -1 > "$T/procs"; python3 -c 'import json,sys,os; d=json.load(open(sys.argv[1])); assert len(d["hard"]["cores"]) == os.cpu_count() or d["hard"]["cores"]; assert d["apps"][0]["procs"][0]["core"] >= 0' "$T/procs" && ok "cores and processes" || no "monitor"
+
+echo "== moving wallpapers"
+if command -v ffmpeg > /dev/null; then
+    ffmpeg -loglevel error -y -f lavfi -i testsrc=s=320x180:d=1 "$T/a b #1.mp4" && ffmpeg -loglevel error -y -f lavfi -i testsrc=s=160x90:r=5:d=1 "$T/b.gif"; echo no > "$T/c.mp4"
+    bash "$S/stills.sh" "$T/stills" "$T/a b #1.mp4" "$T/b.gif" "$T/c.mp4" > "$T/out"
+    [ "$(wc -l < "$T/out")" = 2 ] && while IFS=$'\t' read -r _ p; do [ -s "$p" ] || exit 1; done < "$T/out" && ok "a picture of each, and none of a broken one" || no "stills"
+fi
+
 echo "== broken settings"
 q=$XDG_CONFIG_HOME/quickshell; mkdir -p "$q" "$T/run"; printf '#!/bin/sh\nexit 0\n' | tee "$T/bin/qs" > "$T/bin/notify-send"; chmod +x "$T/bin/qs" "$T/bin/notify-send"
 echo '{"a": 1}' > "$q/settings.json"; XDG_RUNTIME_DIR=$T/run sh "$S/run.sh"; echo '{"a":' > "$q/settings.json"; XDG_RUNTIME_DIR=$T/run sh "$S/run.sh"

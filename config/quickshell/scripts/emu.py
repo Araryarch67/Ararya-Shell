@@ -1,9 +1,14 @@
 """Virtual machines for Ararya Emulator, on plain QEMU.
-  emu.py list | create JSON | set NAME JSON | start NAME | stop NAME | kill NAME | eject NAME | trash NAME
-Every machine is a folder in ~/VMs: machine.json, disk.img, vars.fd (firmware settings), tpm/.
+  emu.py list | create JSON | set NAME JSON | start NAME | stop NAME | kill NAME | trash NAME
+  emu.py pause NAME | resume NAME | reset NAME | insert NAME ISO | eject NAME
+  emu.py rename NAME NEW | copy NAME NEW | grow NAME GB
+  emu.py save NAME | back NAME ID | forget NAME ID     a state to go back to; takes room only for what changes (btrfs, xfs)
+  emu.py share NAME                                    shows the machine in virt-manager too
+Every machine is a folder in ~/VMs: machine.json, disk.img, vars.fd (firmware settings), tpm/, saves/.
 """
 import contextlib, json, os, re, resource, shutil, signal, socket, subprocess, sys, time
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 HOME = Path.home()
 ROOT = Path(os.environ.get("ARARYA_VMS") or HOME / "VMs")
@@ -96,6 +101,67 @@ def read(name):
     return json.loads(f.read_text())
 
 
+def fit(name):
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}", name): raise Stop("Use letters, numbers and spaces for the name")
+    if (ROOT / name).exists(): raise Stop("There is already a machine with that name")
+def off(name):
+    m = read(name)
+    if alive(name): raise Stop("Shut the machine down first")
+    if virsh("domstate", name).startswith(("running", "paused")): raise Stop("It is running in virt-manager. Shut it down there first")
+    return m
+
+
+# ---- copies that share their blocks with the original
+def twin(a, b): subprocess.run(["cp", "-a", "--reflink=always", str(a), str(b)], check=True, capture_output=True)
+def cheap():
+    """Can the disk with the machines do that?"""
+    at = ROOT if ROOT.exists() else HOME
+    a, b = at / f".ararya-{os.getpid()}", at / f".ararya-{os.getpid()}-2"
+    try: a.write_bytes(b"x" * 8192); twin(a, b); return True
+    except (OSError, subprocess.CalledProcessError): return False
+    finally: a.unlink(missing_ok=True); b.unlink(missing_ok=True)
+def state(a, b):
+    """Disk, firmware settings and TPM belong together."""
+    twin(a / "disk.img", b / "disk.img.new"); twin(a / "vars.fd", b / "vars.fd.new")
+    if (a / "tpm").is_dir(): shutil.rmtree(b / "tpm.new", ignore_errors=True); shutil.copytree(a / "tpm", b / "tpm.new")
+    (b / "disk.img.new").replace(b / "disk.img"); (b / "vars.fd.new").replace(b / "vars.fd")
+    shutil.rmtree(b / "tpm", ignore_errors=True)
+    if (b / "tpm.new").is_dir(): (b / "tpm.new").replace(b / "tpm")
+def saves(name): return sorted((int(d.name) for d in (ROOT / name / "saves").glob("*") if d.name.isdigit() and (d / "disk.img").exists()), reverse=True)
+def saved(name, i):
+    if not i.isdigit() or int(i) not in saves(name): raise Stop("That copy is not there any more")
+    return ROOT / name / "saves" / i
+
+
+# ---- virt-manager, through the part of libvirt that runs as you
+def virsh(*a):
+    if not shutil.which("virsh"): return ""
+    try: r = subprocess.run(["virsh", "-q", "-c", "qemu:///session", *a], capture_output=True, text=True, timeout=20, env=dict(os.environ, LC_ALL="C"))
+    except subprocess.TimeoutExpired: return ""
+    return r.stdout.strip() if r.returncode == 0 else ""
+def unshare(name): virsh("undefine", name, "--keep-nvram", "--keep-tpm")
+def share(name):
+    m = clean(off(name)); at, win = ROOT / name, m["kind"].startswith("windows")
+    if not shutil.which("virsh"): raise Stop("Set up virt-manager first, on its own page")
+    if m["gpu"]: raise Stop("A machine with the real graphics card runs only from here. Turn that off first")
+    (at / "tpm").mkdir(exist_ok=True); cores = max(1, m["cpus"] // 2); p = lambda x: escape(str(x), {"'": "&apos;"})
+    hv = "<hyperv mode='custom'><relaxed state='on'/><vapic state='on'/><spinlocks state='on' retries='8191'/><vpindex state='on'/><synic state='on'/><stimer state='on'/></hyperv>" if win else ""
+    xml = f"""<domain type='kvm'><name>{p(name)}</name><title>{p(name)} (Ararya Emulator)</title><memory unit='GiB'>{m['ram']}</memory><vcpu>{cores * 2}</vcpu>
+<os><type arch='x86_64' machine='q35'>hvm</type><loader readonly='yes' secure='yes' type='pflash'>{FW}/OVMF_CODE.secboot.4m.fd</loader><nvram>{p(at / 'vars.fd')}</nvram><bootmenu enable='yes'/></os>
+<features><acpi/><apic/>{hv}<smm state='on'/><vmport state='off'/></features><cpu mode='host-passthrough' migratable='off'><topology sockets='1' cores='{cores}' threads='2'/></cpu>
+<clock offset='{'localtime' if win else 'utc'}'/><devices>
+<disk type='file' device='disk'><driver name='qemu' type='raw' cache='none' io='native' discard='unmap'/><source file='{p(at / 'disk.img')}'/><target dev='nvme0n1' bus='nvme'/><serial>ararya</serial><boot order='2'/></disk>
+<disk type='file' device='cdrom'><driver name='qemu' type='raw'/>{f"<source file='{p(m['iso'])}'/>" if m['iso'] else ''}<target dev='sda' bus='sata'/><readonly/><boot order='1'/></disk>
+{f"<interface type='user'><model type='{'virtio' if m['kind'] == 'linux' else 'e1000e'}'/></interface>" if m['net'] else ''}
+<tpm model='tpm-crb'><backend type='emulator' version='2.0'><source type='dir' path='{p(at / 'tpm')}'/></backend></tpm>
+<controller type='usb' model='qemu-xhci'/><input type='tablet' bus='usb'/><input type='keyboard' bus='usb'/><graphics type='spice' autoport='yes'/><video><model type='{'virtio' if m['kind'] == 'linux' else 'vga'}'/></video>
+<sound model='ich9'/><channel type='spicevmc'><target type='virtio' name='com.redhat.spice.0'/></channel><redirdev bus='usb' type='spicevmc'/><rng model='virtio'><backend model='random'>/dev/urandom</backend></rng>
+</devices></domain>"""
+    unshare(name)
+    r = subprocess.run(["virsh", "-q", "-c", "qemu:///session", "define", "/dev/stdin"], input=xml, capture_output=True, text=True, timeout=60)
+    if r.returncode: raise Stop("virt-manager did not take it: " + r.stderr.strip().removeprefix("error: ").splitlines()[-1][:200])
+
+
 def write(name, m):
     f = ROOT / name / "machine.json"
     t = f.with_suffix(".new"); t.write_text(json.dumps(m, indent=1)); t.replace(f)
@@ -126,33 +192,38 @@ def isos():
 
 
 def listing():
-    out = []
+    out = []; shared = virsh("list", "--all", "--name").splitlines()
     for f in sorted(ROOT.glob("*/machine.json")):
         name = f.parent.name
         with contextlib.suppress(Stop, OSError, ValueError):
             m = read(name); disk = f.parent / "disk.img"
-            out.append(m | dict(name=name, on=bool(alive(name)), used=disk.stat().st_blocks * 512 if disk.exists() else 0))
+            on = bool(alive(name)); paused = False
+            if on:
+                with contextlib.suppress(OSError, ValueError, KeyError): paused = ask(name, {"execute": "query-status"})["status"] == "paused"
+            out.append({"share": "", "net": True} | m | dict(name=name, on=on, paused=paused, saves=saves(name), shared=name in shared, used=disk.stat().st_blocks * 512 if disk.exists() else 0))
     need = [p for p in ("qemu-system-x86_64", "swtpm") if not shutil.which(p)] + ([] if (FW / "OVMF_CODE.4m.fd").exists() else ["edk2-ovmf"])
     at = ROOT if ROOT.exists() else HOME
-    return dict(machines=out, isos=isos(), card=card(), missing=need, kvm=os.access("/dev/kvm", os.R_OK | os.W_OK),
+    return dict(machines=out, cheap=cheap(), at=str(ROOT), isos=isos(), card=card(), missing=need, kvm=os.access("/dev/kvm", os.R_OK | os.W_OK),
         ram=ram(), free=free(), cpus=os.cpu_count(), room=shutil.disk_usage(at).free, limit=resource.getrlimit(resource.RLIMIT_MEMLOCK)[0])
 
 
-def clean(m):
+def clean(m, new=False):
     top = ram() // GB
     kind = m.get("kind", "linux")
-    if kind not in ("windows11", "windows10", "linux"): raise Stop("Unknown kind of system")
+    if kind not in ("windows11", "windows10", "linux", "other"): raise Stop("Unknown kind of system")
     iso = m.get("iso") or ""
-    if iso and not Path(iso).is_file(): raise Stop("That ISO file is not there any more")
-    return dict(kind=kind, ram=max(1, min(top - 2, int(m.get("ram", 4)))), cpus=max(1, min(os.cpu_count(), int(m.get("cpus", 2)))),
+    if iso and not Path(iso).is_file():
+        if new: raise Stop("That ISO file is not there any more")
+        iso = ""                          # an old machine starts from its disk
+    folder = str(m.get("share") or "")
+    if folder and (kind != "linux" or not Path(folder).is_dir()): folder = ""
+    return dict(share=folder, net=bool(m.get("net", True)), kind=kind, ram=max(1, min(top - 2, int(m.get("ram", 4)))), cpus=max(1, min(os.cpu_count(), int(m.get("cpus", 2)))),
         gpu=bool(m.get("gpu")), games=bool(m.get("games")), full=bool(m.get("full")), iso=iso, disk=max(8, min(4000, int(m.get("disk", 64)))), fresh=bool(m.get("fresh", True)))
 
 
 def create(name, m):
-    m = clean(m)
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}", name): raise Stop("Use letters, numbers and spaces for the name")
-    at = ROOT / name
-    if at.exists(): raise Stop("There is already a machine with that name")
+    m = clean(m, True)
+    fit(name); at = ROOT / name
     if not m["iso"]: raise Stop("Choose an ISO file first")
     ROOT.mkdir(parents=True, exist_ok=True)
     at.mkdir()
@@ -168,6 +239,7 @@ def create(name, m):
 def command(name, m, run, c=None):
     """The QEMU call for a machine, as a list."""
     at, win = ROOT / name, m["kind"].startswith("windows")
+    plain = m["kind"] != "linux"          # Linux has the drivers for the fast devices built in
     c = c or {}
     q = lambda p: str(p).replace(",", ",,")
     cores = max(1, m["cpus"] // 2)
@@ -181,7 +253,6 @@ def command(name, m, run, c=None):
         "-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={FW}/OVMF_CODE.secboot.4m.fd", "-drive", f"if=pflash,format=raw,unit=1,file={q(at / 'vars.fd')}",
         "-chardev", f"socket,id=tpm,path={q(run / 'tpm')}", "-tpmdev", "emulator,id=tpm0,chardev=tpm", "-device", "tpm-crb,tpmdev=tpm0",
         "-drive", f"if=none,id=disk,format=raw,file={q(at / 'disk.img')},cache=none,aio=native,discard=unmap,detect-zeroes=unmap", "-device", "nvme,drive=disk,serial=ararya,bootindex=2",
-        "-netdev", "user,id=net", "-device", "e1000e,netdev=net" if win else "virtio-net-pci,netdev=net",
         "-device", "qemu-xhci,id=usb", "-device", "usb-kbd,bus=usb.0", "-device", "usb-mouse,bus=usb.0" if m["games"] else "usb-tablet,bus=usb.0",
         "-audiodev", "pipewire,id=snd,out.name=" + q(name), "-device", "ich9-intel-hda", "-device", "hda-duplex,audiodev=snd",
         "-device", "virtio-serial-pci", "-chardev", "qemu-vdagent,id=clip,name=vdagent,clipboard=on", "-device", "virtserialport,chardev=clip,name=com.redhat.spice.0",
@@ -189,7 +260,9 @@ def command(name, m, run, c=None):
         "-qmp", f"unix:{q(run / 'qmp')},server=on,wait=off", "-pidfile", str(run / "pid"),
         "-device", "ide-cd,bus=ide.0,id=cd,bootindex=1" + (",drive=iso" if m["iso"] else "")]
     if m["iso"]: a += ["-drive", f"if=none,id=iso,media=cdrom,readonly=on,file={q(m['iso'])}"]
-    a += ["-device", "VGA,vgamem_mb=64,xres=1600,yres=900"] if win else ["-device", "virtio-vga-gl"]
+    a += ["-netdev", "user,id=net", "-device", "e1000e,netdev=net" if plain else "virtio-net-pci,netdev=net"] if m["net"] else ["-nic", "none"]
+    if m["share"]: a += ["-virtfs", f"local,path={q(m['share'])},mount_tag=shared,security_model=mapped-xattr,id=shared"]
+    a += ["-device", "VGA,vgamem_mb=64,xres=1600,yres=900"] if plain else ["-device", "virtio-vga-gl"]
     show = "gtk,gl=on,show-cursor=on,zoom-to-fit=on,show-menubar=off"
     a += ["-display", show + (",full-screen=on" if m["full"] else "")]
     if m["gpu"]:
@@ -223,6 +296,7 @@ def start(name):
     while time.time() - t < 30:
         if p.poll() is not None:
             said = [l for l in text(run / "log").splitlines() if "warning" not in l.lower()]
+            if any("write\" lock" in l for l in said): raise Stop("Its disk is in use. Is it running in virt-manager?")
             raise Stop("It did not start: " + re.sub(r"^qemu-system-x86_64: ", "", said[-1] if said else "no reason given")[:220])
         with contextlib.suppress(OSError, ValueError, Stop):
             ask(name, {"execute": "query-status"}); break
@@ -238,13 +312,14 @@ def start(name):
     if m["fresh"]: write(name, m | {"fresh": False})
 
 
+def more_gpu(name): return read(name)["gpu"]
 def main():
     what, name, more = (sys.argv[1:] + ["", "", ""])[:3]
     if what == "list": return print(json.dumps(listing()))
     if what == "create": create(name, json.loads(more))
     elif what == "set":
-        if alive(name): raise Stop("Shut the machine down first")
-        old = read(name); write(name, clean(old | json.loads(more)) | {"disk": old["disk"]})
+        old = off(name); write(name, clean(old | json.loads(more)) | {"disk": old["disk"]})
+        if name in virsh("list", "--all", "--name").splitlines(): unshare(name) if more_gpu(name) else share(name)
     elif what == "start": start(name)
     elif what == "stop": read(name); ask(name, {"execute": "system_powerdown"})
     elif what == "kill":
@@ -254,9 +329,33 @@ def main():
         m = read(name)
         if alive(name): ask(name, {"execute": "eject", "arguments": {"id": "cd", "force": True}})
         write(name, m | {"iso": ""})
+    elif what == "insert":
+        m = read(name)
+        if not Path(more).is_file(): raise Stop("That ISO file is not there any more")
+        if alive(name): ask(name, {"execute": "blockdev-change-medium", "arguments": {"id": "cd", "filename": more, "format": "raw", "force": True}})
+        write(name, m | {"iso": more, "fresh": not alive(name)})
+    elif what in ("pause", "resume", "reset"): read(name); ask(name, {"execute": {"pause": "stop", "resume": "cont", "reset": "system_reset"}[what]})
+    elif what == "rename":
+        off(name); fit(more); again = name in virsh("list", "--all", "--name").splitlines(); unshare(name); (ROOT / name).rename(ROOT / more)
+        if again: share(more)
+    elif what == "copy":
+        m = off(name); fit(more); at = ROOT / more; at.mkdir()
+        try: subprocess.run(["chattr", "+C", str(at)], capture_output=True); state(ROOT / name, at); write(more, m | {"gpu": False})
+        except (OSError, subprocess.CalledProcessError): shutil.rmtree(at); raise Stop("This disk can not make a copy without doubling the room it takes")
+    elif what == "grow":
+        m = off(name); gb = int(more)
+        if not m["disk"] < gb <= 4000: raise Stop("A disk can only grow")
+        os.truncate(ROOT / name / "disk.img", gb * GB); write(name, m | {"disk": gb})
+    elif what == "save":
+        m = off(name); at = ROOT / name / "saves" / str(int(time.time())); at.mkdir(parents=True)
+        try: state(ROOT / name, at); (at / "machine.json").write_text(json.dumps(m))
+        except (OSError, subprocess.CalledProcessError): shutil.rmtree(at); raise Stop("This disk can not keep copies without doubling the room they take")
+    elif what == "back":
+        m = off(name); at = saved(name, more); state(at, ROOT / name); write(name, m | {"disk": json.loads(text(at / "machine.json", "{}")).get("disk", m["disk"])})
+    elif what == "forget": read(name); shutil.rmtree(saved(name, more))
+    elif what == "share": share(name)
     elif what == "trash":
-        read(name)
-        if alive(name): raise Stop("Shut the machine down first")
+        off(name); unshare(name)
         subprocess.run(["gio", "trash", str(ROOT / name)], check=True, capture_output=True)
     else: raise Stop("Unknown command")
     print(json.dumps({"done": True}))

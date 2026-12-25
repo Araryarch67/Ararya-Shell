@@ -1,0 +1,5 @@
+#!/bin/sh
+# The command itself belongs to the shell in your home folder, so both always have the same version.
+own="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/scripts/bin/ararya"
+[ -x "$own" ] && exec "$own" "$@"
+echo "Put Ararya Shell in your home folder first: ararya-shell-setup"; exit 1

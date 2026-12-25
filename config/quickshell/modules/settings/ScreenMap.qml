@@ -65,7 +65,7 @@ Rectangle {
             ClippingRectangle {
                 anchors { fill: parent; margins: 2 }
                 radius: 11; color: Theme.surface
-                Image { anchors.fill: parent; source: Wallpapers.current ? "file://" + Wallpapers.current : ""; sourceSize.width: 420; fillMode: Image.PreserveAspectCrop; asynchronous: true }
+                Image { anchors.fill: parent; source: Wallpapers.url(Wallpapers.picture(Wallpapers.current)); sourceSize.width: 420; fillMode: Image.PreserveAspectCrop; asynchronous: true }
                 Rectangle { anchors.fill: parent; color: Theme.base; opacity: scr.on ? 0.35 : 0.6; Behavior on opacity { Anim { type: Anim.Effects } } }
             }
             Rectangle { anchors { fill: parent; margins: 1 } radius: 12; color: "transparent"; border { width: scr.on ? 2.5 : 1; color: scr.on ? Theme.accent : Theme.dim } }

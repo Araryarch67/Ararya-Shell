@@ -127,7 +127,7 @@ hl.config({
         gaps_in  = 5,
         gaps_out = 20,
 
-        border_size = 2,
+        border_size = 4,
 
         col = {
             active_border   = "rgba(33ccffff)", -- cadangan; matugen menimpanya lewat colors.lua
@@ -144,7 +144,7 @@ hl.config({
     },
 
     decoration = {
-        rounding       = 10,
+        rounding       = 12,
         rounding_power = 2,
 
         -- Change transparency of focused and unfocused windows
@@ -543,6 +543,7 @@ hl.bind(mainMod .. " + U", hl.dsp.exec_cmd("qs ipc call updates toggle"), { desc
 hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd("qs ipc call monitor toggle"), { description = "Apps: Ararya Monitor" })
 hl.bind(mainMod .. " + H", hl.dsp.exec_cmd("qs ipc call hub toggle"), { description = "Apps: Ararya Hub, all Ararya apps" })
 hl.bind(mainMod .. " + T", hl.dsp.exec_cmd("qs ipc call fonts toggle"), { description = "Apps: Ararya Fonts" })
+hl.bind(mainMod .. " + slash", hl.dsp.exec_cmd("qs ipc call assist toggle"), { description = "Apps: Ararya Assistant, finds what is wrong" })
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("qs ipc call dev toggle"), { description = "Apps: Ararya Dev" })
 hl.bind(mainMod .. " + G", hl.dsp.exec_cmd("qs ipc call emulator toggle"), { description = "Apps: Ararya Emulator" })
 hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot-area.sh salin"), { description = "System: Screenshot area to clipboard" })

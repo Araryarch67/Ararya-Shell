@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Service
-MimeType=image/jpeg;image/png;
+MimeType=image/jpeg;image/png;image/webp;image/gif;video/mp4;video/webm;video/x-matroska;video/quicktime;
 Actions=go
 X-KDE-Priority=TopLevel
 X-KDE-RequiredNumberOfUrls=1

@@ -1,5 +1,24 @@
 # Changes
 
+## 1.4.0
+
+### New
+- **Ararya Assistant** on `Super+/`: tell it what does not work, and Google Gemini reads the logs and settings that matter, says what the cause is and offers repairs. Nothing runs until you press a button, commands that can delete things only get a copy button, and every step shows exactly what was sent. Your name, passwords, addresses and Wi-Fi names are taken out first, as far as they can be recognized. Check-up has a button that asks it about a finding. Needs a free API key from Google.
+- **The command `ararya`**: `ararya update`, `ararya install`, `ararya backup`, and `ararya restore`, which deletes all settings and goes back to how the shell comes, after asking and with a backup. Also `ararya doctor`, `ararya ask` and `ararya open`. `ararya help` lists them.
+- **Emulator**: sets up virt-manager for you and can show your machines there. States to go back to, copies of a machine, a shared folder for Linux, pause and restart, other discs, a bigger disk, a new name, no internet, and systems other than Windows and Linux.
+- **Moving wallpapers**: put an MP4, WebM, MKV, MOV or GIF in Pictures/Wallpapers and choose it like any picture; its colors come along. It plays without sound, and stands still behind a full screen, while locked and on battery. The switches are under Colors.
+- **Monitor** says much more: every processor core with its load and clock, on which core a program runs, its processes and threads, where the memory went, disks, network, temperatures and fans.
+
+### Changed
+- A wallpaper hangs as soon as you stop at it, and its colors come along. Turn "Colors follow the wallpaper" off under Colors to keep a fixed theme.
+- The visualizer also shows in front of apps, see-through and without catching clicks. It hides while something is full screen.
+- Thicker window borders.
+
+### Fixed
+- Choosing another wallpaper during a transition could leave the earlier one hanging.
+- Dolphin: the folder colors in the menu were all the same color, and choosing one changed nothing you could see. Those under "Other" have their own color and sign now, and icons in menus are larger.
+- An old virtual machine did not start when its ISO file was gone.
+
 ## 1.3.1
 
 ### Changed

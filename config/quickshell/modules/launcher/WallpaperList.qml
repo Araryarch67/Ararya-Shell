@@ -9,13 +9,20 @@ PathView {
     id: root
     property string filter: ""
     signal picked(string path)
+    // what stands in the middle hangs on the wall a moment later, without a click
+    property bool own: false            // you moved it, not the search
+    function step(n) { own = true; if (n > 0) incrementCurrentIndex(); else decrementCurrentIndex(); }
+    onCurrentIndexChanged: if (own) settle.restart()
+    onMovementStarted: own = true
+    Timer { id: settle; interval: 380; onTriggered: if (root.moving) restart(); else { const p = root.model[root.currentIndex]; if (root.own && p && p !== Wallpapers.current) Wallpapers.choose(p); } }
+    Component.onDestruction: if (settle.running && own && model[currentIndex] && model[currentIndex] !== Wallpapers.current) Wallpapers.choose(model[currentIndex])
     readonly property int itemWidth: 280 * 0.8 + 24
     readonly property int shown: {
         const n = Math.min(5, count);
         return n === 2 ? 1 : (n > 1 && n % 2 === 0 ? n - 1 : n);
     }
     model: Wallpapers.files.filter(f => f.split("/").pop().toLowerCase().includes(filter))
-    onModelChanged: Qt.callLater(() => { if (root) root.currentIndex = filter ? 0 : Math.max(0, model.indexOf(Wallpapers.current)); })
+    onModelChanged: Qt.callLater(() => { if (root) root.own = false; if (root) root.currentIndex = filter ? 0 : Math.max(0, model.indexOf(Wallpapers.current)); })
     Component.onCompleted: Wallpapers.refresh()
     implicitWidth: Math.max(1, shown) * itemWidth + 60
     pathItemCount: Math.max(1, shown)
@@ -56,7 +63,7 @@ PathView {
             Icon { anchors.centerIn: parent; text: "image"; size: 50; color: Theme.dim }
             Image {
                 anchors.fill: parent
-                source: Wallpapers.url(item.modelData)
+                source: Wallpapers.url(Wallpapers.picture(item.modelData))
                 sourceSize: Qt.size(640, 360)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
@@ -64,6 +71,7 @@ PathView {
                 Behavior on opacity { Anim { type: Anim.Effects } }
             }
         }
+        Item { x: 12; y: 12; width: 280; height: 157; Rectangle { visible: Wallpapers.moves(item.modelData); anchors { left: parent.left; top: parent.top; margins: 8 } width: 26; height: 26; radius: 13; color: Qt.alpha(Theme.base, 0.82); Icon { anchors.centerIn: parent; text: "play_arrow"; size: 17; color: Theme.text } } }
         Label {
             y: 175; x: 24; width: 256
             horizontalAlignment: Text.AlignHCenter; elide: Text.ElideMiddle
@@ -74,8 +82,8 @@ PathView {
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
-            onClicked: item.PathView.isCurrentItem ? root.picked(item.modelData) : root.currentIndex = item.index
-            onWheel: wheel => wheel.angleDelta.y > 0 ? root.decrementCurrentIndex() : root.incrementCurrentIndex()
+            onClicked: { if (item.PathView.isCurrentItem) root.picked(item.modelData); else { root.own = true; root.currentIndex = item.index; } }
+            onWheel: wheel => root.step(wheel.angleDelta.y > 0 ? -1 : 1)
         }
     }
 }

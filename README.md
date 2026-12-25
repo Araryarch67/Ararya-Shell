@@ -44,10 +44,12 @@ One click changes the colors of the shell and your apps together:
 **Settings without editing files**
 
 - **Check-up** looks for what people on Hyprland and Arch run into most: screen sharing, sleep, NVIDIA, sound, Bluetooth, clashing programs, missing letters, a full disk. Most findings come with a button that repairs them.
+- **Ararya Assistant** (`Super+/`): describe what does not work. Google Gemini reads the logs, finds the cause and offers repairs as buttons. Nothing runs until you press one.
 - **Displays** (`Super+P`): drag the screens to match your desk, with resolution, refresh rate, scale, HDR and more. Changes undo themselves unless you confirm.
 - **Wi-Fi and internet**: also for campus and office networks (WPA Enterprise with PEAP, TTLS or TLS, and eduroam), hotspot, VPN and DNS.
 - **Drivers**: which graphics drivers are missing, whether games and video use the right card, and setup for CUDA and Intel NPUs.
 - **Hyprland**: all of its options, shortcuts, window rules and animations.
+- **Moving wallpapers**: videos and GIFs from Pictures/Wallpapers, which stand still behind a full screen, while locked and on battery.
 - **Themes**: colors from your wallpaper through matugen, or Catppuccin (Mocha, Macchiato, Frappé, Latte), Everblush, Everforest, Gruvbox, Tokyo Night, Nord, Rosé Pine, Dracula, Kanagawa and One Dark.
 
 **Apps**, all in Ararya Hub (`Super+H`)
@@ -55,12 +57,12 @@ One click changes the colors of the shell and your apps together:
 - **Fonts** (`Super+T`): see, install and remove fonts, and choose the ones for the desktop and the terminal.
 - **Disks**: create, format, merge and grow partitions. Changes are collected in a plan and only run after you confirm.
 - **Updates and Restore**: waiting updates, new versions of the shell, Arch news, and on btrfs a snapshot before every update that you can go back to.
-- **Monitor**: which apps use the processor, memory and graphics card, and a way to stop them.
+- **Monitor**: every processor core, memory, graphics card, disk, network and sensor, which app uses them and on which core, and a way to stop it.
 - **Dev**: dev servers and their ports, recent projects, and a clean-up for `node_modules`, Rust and Flutter builds, and package caches.
 - **Arcade** (`Super+O`): focus rounds, stages that put a set of apps back on their workspaces, and a high score with badges.
 - **Backup**: your home folder, encrypted, on an external disk every day. Uses restic.
 - **Phone**: files, clipboard and notifications between phone and computer. Uses KDE Connect and is off until you turn it on.
-- **Emulator**: Windows or Linux in QEMU, from an ISO file you bring. It can hand a second graphics card to the machine.
+- **Emulator**: Windows or Linux in QEMU, from an ISO file you bring. Keeps states to go back to, shares a folder, sets up virt-manager, and can hand a second graphics card to the machine.
 
 **Your other apps in the same style**: Dolphin with its own folder and line icons, Firefox without ads and widgets, VLC with a wavy progress bar, kitty, Neovim set up for web development, Vim, and GTK and Qt apps in general.
 
@@ -86,6 +88,18 @@ New versions show up in Ararya Updates, with what changed and a button to instal
 yourself, for example `hyprland.lua`, it stays as it is and the new version is put next to it as `hyprland.lua.new`. Changes to the shell's own
 files in `~/.config/quickshell` are moved to the backup folder. The history is in [CHANGELOG.md](CHANGELOG.md).
 
+## In the terminal
+
+| Command | |
+| --- | --- |
+| `ararya update` | The newest version. `--all` updates the system too |
+| `ararya install` | Repairs packages and files, keeps your settings. `ararya install virt-manager`, `emulator`, `drivers` or `games` adds those |
+| `ararya backup` | Keeps your settings in one file |
+| `ararya restore` | Deletes all settings and goes back to the defaults. Asks first and makes a backup; `ararya restore last` undoes it |
+| `ararya doctor` | Looks for common problems |
+
+`ararya help` lists the rest.
+
 ## Shortcuts
 
 | Keys | |
@@ -105,6 +119,7 @@ files in `~/.config/quickshell` are moved to the backup folder. The history is i
 | `Super + Shift + T` / `C` | Copy text from the screen, pick a color |
 | `Super + Shift + R` | Record the screen, and stop |
 | `Super + N` | Night light |
+| `Super + /` | Ararya Assistant |
 | `Super + U` / `G` / `C` | Updates, Emulator, Dev |
 | `Ctrl + Shift + Esc` | Monitor |
 | `Super + L` | Lock |
@@ -124,7 +139,9 @@ Search for "Ararya" in the launcher to find the apps, or for "Welcome" to take t
 
 ## Good to know
 
-- Something does not work? Open Settings, then **Check-up**.
+- Something does not work? Open Settings, then **Check-up**, or ask the Assistant.
+- Ararya Assistant sends parts of logs and config files to Google when you ask something. Names, addresses, passwords and Wi-Fi names are replaced first, but no filter is perfect: click a step to see what was sent. With a free key Google may use it to improve its products. The key is kept in your keyring, or in a file only you can read if there is none.
+- Machines shown in virt-manager use the same disk as in Ararya Emulator. Run them in one place at a time.
 - Open GTK 3 and most Qt apps change color right away. Dolphin and Firefox have to be opened again.
 - Gemini in Firefox's sidebar is off until you turn it on under Colors in Settings. It needs your own API key from Google. The text of the page you have open, up to 60,000 characters, goes to Google with your question. With a free key Google may use it to improve its products. The key and your chats are kept in your Firefox profile, not encrypted.
 - Firefox asks Cloudflare for addresses (DNS), and falls back to your network's own. Turn its style off under Colors in Settings.

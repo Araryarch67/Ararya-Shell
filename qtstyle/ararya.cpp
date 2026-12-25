@@ -94,6 +94,13 @@ public:
         return r;
     }
 
+    int pixelMetric(PixelMetric m, const QStyleOption *o = nullptr, const QWidget *w = nullptr) const override
+    {
+        // the pictures in menus are as large as the text is high
+        if (m == PM_SmallIconSize && w && !VlcLook::here() && (qobject_cast<const QMenu *>(w) || (w->parentWidget() && qobject_cast<const QMenu *>(w->window())))) return 20;
+        return QProxyStyle::pixelMetric(m, o, w);
+    }
+
     using QProxyStyle::polish;
     using QProxyStyle::unpolish;
 
@@ -101,8 +108,8 @@ public:
     {
         QProxyStyle::polish(w);
         if (VlcLook::here()) { if (!vlc) vlc = new VlcLook(const_cast<Ararya *>(this)); vlc->polish(w); return; }
-        // menus have round corners, so what is behind them must show there
-        if (qobject_cast<QMenu *>(w)) { w->setAttribute(Qt::WA_TranslucentBackground); return; }
+        // menus and tips have round corners, so what is behind them must show there
+        if (qobject_cast<QMenu *>(w) || w->inherits("QTipLabel")) { w->setAttribute(Qt::WA_TranslucentBackground); return; }
         if (w->inherits("DolphinMainWindow")) { qApp->removeEventFilter(this); qApp->installEventFilter(this); QTimer::singleShot(0, this, [this] { quiet(); }); return; }
         if (!w->inherits("KFilePlacesView")) return;
         w->removeEventFilter(this);

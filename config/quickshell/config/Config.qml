@@ -14,7 +14,7 @@ Singleton {
     readonly property var defaults: ({
         font: "Space Grotesk", fontScale: 1, radius: 25, frame: 10, speed: 1, calm: false,
         workspaces: 5, pacman: true, showTitle: true, showTray: true, clockIcon: true, clock12: false,
-        peek: true, osd: true, toasts: true, dnd: 0, eqOn: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], scheme: "scheme-tonal-spot", wallEffect: "reveal", palette: "wallpaper",
+        peek: true, osd: true, toasts: true, dnd: 0, eqOn: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], scheme: "scheme-tonal-spot", wallEffect: "reveal", wallMotion: true, wallBattery: true, palette: "wallpaper",
         termFont: "Iosevka Nerd Font", termSize: 12, termOpacity: 1,
         boost: false, idleLock: 10, idleScreen: 0, idleSleep: 0, idleSleepAc: 0, clip: true, recSound: "system", updCheck: true, saver: "battery", backupAuto: true, nightAuto: false, nightFrom: 18.5, nightTo: 6, nightTemp: 4000,
         viz: true, vizStyle: "bars", vizBars: 48, vizMirror: true, vizW: 0.46, vizH: 0.16, vizX: 0.52, vizY: 0.94
@@ -54,6 +54,9 @@ Singleton {
             property var hypr: ({})              // Hyprland settings, see services/Hypr.qml
             property string scheme: "scheme-tonal-spot"
             property string palette: "wallpaper"  // or the id of a theme in palettes.json
+            property bool wallMotion: true        // moving wallpapers move
+            property bool wallBattery: true       // but stand still on battery
+            property bool wallColors: true        // choosing a wallpaper also takes its colors, instead of the fixed theme
             property string wallEffect: "reveal"  // reveal, wave, dissolve, fade
             property string termFont: "Iosevka Nerd Font"
             property real termSize: 12
@@ -80,6 +83,8 @@ Singleton {
             property int nightTemp: 4000
             property bool welcome: false          // set by the installer: greet once
             property bool viz: true              // desktop visualizer
+            property bool vizOver: true          // also in front of apps
+            property real vizFade: 0.55          // how strong it is there
             property string vizStyle: "bars"
             property int vizBars: 48
             property bool firefox: false         // our look in Firefox, scripts/firefox.py

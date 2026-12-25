@@ -11,7 +11,7 @@ jobs:
   arch:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    container: { image: "archlinux:base-devel" }
+    container: { image: "archlinux:base-devel", options: "--device /dev/kvm" }
     steps:
       - run: |
           pacman -Syu --noconfirm --needed git sudo sway grim dbus
@@ -38,10 +38,17 @@ jobs:
       - name: Scripts
         timeout-minutes: 5
         run: cp -r tests /tmp/tests && chmod -R a+rX /tmp/tests && sudo -iu rara bash /tmp/tests/scripts.sh
+      - name: The command ararya
+        timeout-minutes: 4
+        run: sudo -iu rara bash /tmp/tests/cli.sh
       - name: Start the shell
         if: ${{ !cancelled() }}
         timeout-minutes: 6
         run: sudo -iu rara bash /tmp/tests/shell.sh
+      - name: Machines in virt-manager
+        if: ${{ !cancelled() }}
+        timeout-minutes: 6
+        run: sudo -iu rara bash /tmp/tests/virt.sh
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: pictures, path: /tmp/shots, if-no-files-found: ignore }

@@ -20,7 +20,10 @@ QMenu::item:selected { background: #{{colors.secondary_container.default.hex_str
 QMenu::item:disabled { color: #{{colors.outline.default.hex_stripped}}; }
 QMenu::icon { padding-left: 10px; }
 QMenu::separator { height: 1px; margin: 6px 10px; background: #{{colors.surface_container_highest.default.hex_stripped}}; }
-QToolTip { padding: 6px 10px; border: 1px solid #{{colors.surface_container_highest.default.hex_stripped}}; background: #{{colors.surface_container.default.hex_stripped}}; color: #{{colors.on_surface.default.hex_stripped}}; }
+/* the row of folder colors in Dolphin's menu: all one height, quiet until the mouse is there */
+QMenu QPushButton { padding: 6px 10px; min-height: 20px; max-height: 20px; border-radius: 16px; background: transparent; }
+QMenu QPushButton:hover, QMenu QPushButton:checked, QMenu QPushButton:pressed, QMenu QPushButton:open { color: #{{colors.on_surface.default.hex_stripped}}; background: #{{colors.surface_container_highest.default.hex_stripped}}; }
+QToolTip { padding: 6px 12px; border-radius: 12px; border: 1px solid #{{colors.surface_container_highest.default.hex_stripped}}; background: #{{colors.surface_container.default.hex_stripped}}; color: #{{colors.on_surface.default.hex_stripped}}; }
 
 QScrollBar:vertical { width: 10px; margin: 2px; border: none; background: transparent; }
 QScrollBar:horizontal { height: 10px; margin: 2px; border: none; background: transparent; }

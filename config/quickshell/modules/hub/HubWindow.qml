@@ -23,6 +23,7 @@ FloatingWindow {
         { id: "disks", name: "Disks", icon: "hard_drive", petals: 4, note: "Partitions, formats, health", find: "partition format usb iso mount", go: () => Shell.disks = true },
         { id: "fonts", name: "Fonts", icon: "font_download", petals: 7, note: "See, install and remove fonts", state: Config.s.font, find: "google nerd ttf typeface", go: () => Shell.fonts = true },
         { id: "emulator", name: "Emulator", icon: "developer_board", petals: 6, note: "Windows and Linux in a window", find: "qemu virtual machine gpu passthrough", go: () => Shell.emulator = true },
+        { id: "assist", name: "Assistant", icon: "auto_awesome", petals: 6, note: "Gemini finds what is wrong", find: "ai gemini help debug error log fix problem", go: () => Shell.assist = true },
         { id: "dev", name: "Dev", icon: "code_blocks", petals: 8, note: "Servers, projects, clean-up", find: "port node_modules cargo neovim", go: () => Shell.dev = true },
         { id: "backup", name: "Backup", icon: "backup", petals: 5, note: "Your files on another disk", state: Backup.known && Backup.data.set && Backup.data.last ? "Last one " + Qt.formatDateTime(new Date(Backup.data.last), "d MMM") : "", find: "restic save files", go: () => Shell.backup = true },
         { id: "restore", name: "Restore", icon: "history", petals: 9, note: "The system as it was before", find: "snapshot rollback btrfs snapper", go: () => { Shell.updatesPage = 1; Shell.updates = true; } },

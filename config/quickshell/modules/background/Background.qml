@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.config
 import qs.services
+import Quickshell.Hyprland
 
 // Draws the wallpaper. A shader blends the old one into the new one, and is off the rest of the time.
 PanelWindow {
@@ -16,14 +17,15 @@ PanelWindow {
     property Wall shown: a           // what is on screen, or leaving it
     readonly property Wall other: shown === a ? b : a
     readonly property string current: Wallpapers.current
-    onCurrentChanged: load()
-    Component.onCompleted: { a.path = current; }
+    readonly property string still: Wallpapers.picture(current)
+    onStillChanged: load()
+    Component.onCompleted: { a.path = still; }
 
     // a new choice during a transition waits for its end
     function load() {
-        if (run.running || current === "") return;
-        if (shown.path === "" || shown.status === Image.Error) shown.path = current;
-        else other.path = shown.path === current ? "" : current;
+        if (run.running || still === "") return;
+        if (shown.path === "" || shown.status === Image.Error) shown.path = still;
+        else other.path = shown.path === still ? "" : still;
         begin();
     }
     function begin() {
@@ -75,7 +77,29 @@ PanelWindow {
             const old = win.shown;
             win.shown = win.other;
             old.path = "";
-            win.load();
+            Qt.callLater(win.load);      // in here the animation still counts as running
         }
     }
+
+    // the film of a moving wallpaper, over its still picture
+    readonly property var screenNow: Hyprland.monitorFor(screen)
+    readonly property bool full: screenNow?.activeWorkspace?.toplevels.values.some(w => w.lastIpcObject?.fullscreen > 1) ?? false
+    readonly property string film: Config.s.wallMotion && !Config.calm && Wallpapers.moves(current) && still !== "" && shown.path === still && !run.running ? current : ""
+    Loader {
+        id: reel
+        property string file: ""
+        anchors.fill: parent
+        active: file !== "" && (win.film === file || opacity > 0)
+        opacity: win.film === file && file !== "" && item?.begun ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 350 } }
+        onActiveChanged: if (!active) Qt.callLater(win.roll)
+        sourceComponent: Film {
+            source: Wallpapers.url(reel.file)
+            hold: Wallpapers.held || win.full || Config.s.wallBattery && !Sys.plugged
+            onFailed: why => { console.warn("moving wallpaper:", why); win.broken = reel.file; reel.file = ""; }
+        }
+    }
+    property string broken: ""
+    onFilmChanged: roll()
+    function roll() { if (film !== "" && film !== broken && !reel.active) reel.file = film; else if (film === "" && !reel.active) reel.file = ""; }
 }

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ararya Assistant
+Comment=Finds what is wrong on this computer, with Google Gemini
+Exec=qs ipc call assist toggle
+Icon=help-browser
+Categories=System;Utility;
+Keywords=ai;gemini;help;debug;error;log;

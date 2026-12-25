@@ -4,7 +4,8 @@
 set -uo pipefail
 from=${ARARYA_REPO:-https://github.com/Araryarch67/Ararya-Shell}
 want=${1:-}
-stop() { echo; echo "$1"; echo "Your shell was not updated. Press Enter to close this window."; read -r _; exit 1; }
+hold() { [ -n "${ARARYA_CLI:-}" ] || { echo "Press Enter to close this window."; read -r _; }; }      # in your own terminal nothing closes
+stop() { echo; echo "$1"; echo "Your shell was not updated. ${ARARYA_CLI:+Read the lines above.}"; hold; exit 1; }
 [[ $want =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "That is not a version: $want"
 say() { printf '\033[1;36m::\033[0m %s\n' "$*"; }
 
@@ -24,4 +25,5 @@ fi
 say "Starting the new version"
 hyprctl reload >/dev/null 2>&1
 bash "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/scripts/restart.sh"
-echo; echo "Done. Press Enter to close this window."; read -r _
+[ -n "${ARARYA_CLI:-}" ] || { echo; echo "Done."; }
+hold

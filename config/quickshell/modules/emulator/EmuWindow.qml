@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Dialogs
 import Quickshell
 import qs.config
 import qs.components
@@ -19,12 +20,14 @@ AppWindow {
     readonly property var kinds: [
         { id: "windows11", name: "Windows 11", icon: "window", ram: 8, disk: 80, link: "https://www.microsoft.com/software-download/windows11" },
         { id: "windows10", name: "Windows 10", icon: "grid_view", ram: 6, disk: 64, link: "https://www.microsoft.com/software-download/windows10ISO" },
-        { id: "linux", name: "Linux", icon: "terminal", ram: 4, disk: 40, link: "https://archlinux.org/download/" }]
+        { id: "linux", name: "Linux", icon: "terminal", ram: 4, disk: 40, link: "https://archlinux.org/download/" },
+        { id: "other", name: "Other", icon: "deployed_code", ram: 4, disk: 40, link: "https://www.freebsd.org/where/" }]
     readonly property int most: Math.max(2, Math.floor(d.ram / 1073741824) - 3)
     function human(b) { return b >= 1e9 ? (b / 1073741824).toFixed(1) + " GB" : Math.round(b / 1048576) + " MB"; }
-    pages: [{ name: "Machines", icon: "stadia_controller", badge: Emu.running.length, body: machines }, { name: "New machine", icon: "add_circle", body: fresh }, { name: "Graphics card", icon: "view_in_ar", body: card }]
+    pages: [{ name: "Machines", icon: "stadia_controller", badge: Emu.running.length, body: machines }, { name: "New machine", icon: "add_circle", body: fresh }, { name: "Graphics card", icon: "view_in_ar", body: card }, { name: "virt-manager", icon: "dns", body: virt }]
     mood: Emu.error ? "worry" : Emu.busy ? "work" : Emu.running.length ? "happy" : "idle"
     says: Emu.error ? "That did not work. The reason is up there." : Emu.what === "start" ? "Insert coin. It is starting up" : page === 1 ? "Bring me a disc, an ISO file, and I build a machine around it."
+        : page === 3 ? (Emu.virt.ready ? "The big control room is open. Mind the buttons." : "Want every knob there is? I can set up the control room.")
         : page === 2 ? (gpu.state === "ready" ? "The big card is off duty and waiting for a machine." : gpu.planned ? "Restart once, then the card is yours to give." : "Want a machine that plays real games? Lend it the big card.")
         : Emu.running.length ? "Player two has entered the arcade." : d.machines.length ? "Pick a machine and press start." : "This corner is empty. Shall we set up a machine?"
     Component.onCompleted: Emu.refresh()
@@ -63,6 +66,10 @@ AppWindow {
         Label { id: num; anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } width: 74; horizontalAlignment: Text.AlignRight; text: dial.value + " " + dial.unit; bold: true }
     }
 
+    function local(u) { return decodeURIComponent(String(u)).replace("file://", ""); }
+    FileDialog { id: isoAsk; property string to; title: "A disc image"; nameFilters: ["Disc images (*.iso *.img)", "All files (*)"]; onAccepted: { const p = win.local(selectedFile); if (to) Emu.run("insert", to, p); else win.set({ iso: p }); } }
+    FolderDialog { id: folderAsk; property string to; title: "A folder to share"; onAccepted: Emu.run("set", to, { share: win.local(selectedFolder) }) }
+
     Component {
         id: machines
         Item {
@@ -72,7 +79,8 @@ AppWindow {
                 id: notes
                 width: parent.width; spacing: 10
                 Note { visible: Emu.error !== ""; words: Emu.error; IconButton { icon: "close"; onClicked: Emu.error = "" } }
-                Note { visible: win.d.missing.length > 0; words: "Missing: " + win.d.missing.join(", ") + ". Install the emulator packages first" }
+                Note { visible: win.d.missing.length > 0; words: "Missing: " + win.d.missing.join(", ") + ""
+                    Btn { main: true; icon: "download"; word: "Install"; onClicked: Emu.setup("machines") } }
                 Note { visible: !win.d.kvm; words: "Virtualization is off. Turn on VT-x or SVM in the BIOS" }
             }
             ListView {
@@ -103,13 +111,15 @@ AppWindow {
                         x: 92; y: 24; width: parent.width - 92 - acts.width - 30; spacing: 3
                         Label { width: parent.width; elide: Text.ElideRight; text: vm.m.name; bold: true; font.pixelSize: Theme.px(17) }
                         Label { width: parent.width; elide: Text.ElideRight; color: vm.m.on ? Theme.accent : Theme.dim; font.pixelSize: Theme.px(12)
-                            text: vm.acting && Emu.what === "start" ? "Starting" : vm.m.on ? "Running" : [`${vm.m.ram} GB memory`, `${vm.m.cpus} threads`, `${win.human(vm.m.used)} of ${vm.m.disk} GB`, vm.m.gpu ? "Real graphics card" : ""].filter(x => x).join("  \u00b7  ") }
+                            text: vm.acting && Emu.what === "start" ? "Starting" : vm.m.paused ? "Paused" : vm.m.on ? "Running" : [`${vm.m.ram} GB memory`, `${vm.m.cpus} threads`, `${win.human(vm.m.used)} of ${vm.m.disk} GB`, vm.m.gpu ? "Real graphics card" : ""].filter(x => x).join("  \u00b7  ") }
                     }
                     Row {
                         id: acts
                         anchors { right: parent.right; rightMargin: 18 } y: 25; spacing: 8
                         IconButton { visible: !vm.m.on; implicitWidth: 42; implicitHeight: 42; color: Theme.surface; icon: vm.more ? "expand_less" : "tune"; size: 20; onClicked: hall.open = vm.more ? "" : vm.m.name }
                         IconButton { visible: vm.m.on && vm.m.iso !== ""; implicitWidth: 42; implicitHeight: 42; color: Theme.surface; icon: "eject"; size: 20; onClicked: Emu.run("eject", vm.m.name) }
+                        IconButton { visible: vm.m.on; implicitWidth: 42; implicitHeight: 42; color: Theme.surface; icon: vm.m.paused ? "play_arrow" : "pause"; size: 20; onClicked: Emu.run(vm.m.paused ? "resume" : "pause", vm.m.name) }
+                        IconButton { visible: vm.m.on; implicitWidth: 42; implicitHeight: 42; color: Theme.surface; icon: "restart_alt"; size: 20; onClicked: Emu.run("reset", vm.m.name) }
                         IconButton { visible: vm.m.on; implicitWidth: 42; implicitHeight: 42; color: Theme.surface; icon: "power_settings_new"; size: 20; onClicked: Emu.run("stop", vm.m.name) }
                         HoldButton { visible: vm.m.on; implicitHeight: 42; icon: "power_off"; word: "Hold to cut power"; onHeld: { fill = 0; Emu.run("kill", vm.m.name); } }
                         Btn { visible: !vm.m.on; implicitHeight: 42; radius: 21; main: true; icon: vm.acting ? "hourglass_top" : "play_arrow"; word: vm.acting ? "Wait" : "Start"; onClicked: Emu.run("start", vm.m.name) }
@@ -127,7 +137,31 @@ AppWindow {
                         SetRow { title: "Mouse for games"; note: "The window catches the mouse, for looking around in 3D. Ctrl + Alt + G lets it go"; Toggle { on: opts.now.games ?? vm.m.games; onToggled: opts.put({ games: !on }) } }
                         SetRow { title: "Start in full screen"; note: "Ctrl + Alt + F switches back"; Toggle { on: opts.now.full ?? vm.m.full; onToggled: opts.put({ full: !on }) } }
                         SetRow { title: "Disc"; note: vm.m.iso ? vm.m.iso.split("/").pop() : "Empty"
-                            Btn { visible: vm.m.iso !== ""; icon: "eject"; word: "Take out"; onClicked: Emu.run("eject", vm.m.name) } }
+                            Row { spacing: 8
+                                Btn { visible: vm.m.iso !== ""; icon: "eject"; word: "Take out"; onClicked: Emu.run("eject", vm.m.name) }
+                                Btn { icon: "album"; word: "Choose"; onClicked: { isoAsk.to = vm.m.name; isoAsk.open(); } } } }
+                        SetRow { title: "Internet"; note: "Without it the machine can not reach anything outside"; Toggle { on: opts.now.net ?? vm.m.net; onToggled: opts.put({ net: !on }) } }
+                        SetRow { visible: vm.m.kind === "linux"; title: "Shared folder"; note: vm.m.share ? vm.m.share.split("/").pop() + ". Inside: sudo mount -t 9p shared /mnt" : "A folder of yours that the machine can read and write"
+                            Row { spacing: 8
+                                Btn { visible: vm.m.share !== ""; icon: "link_off"; word: "Stop"; onClicked: Emu.run("set", vm.m.name, { share: "" }) }
+                                Btn { icon: "folder_open"; word: "Choose"; onClicked: { folderAsk.to = vm.m.name; folderAsk.open(); } } } }
+                        SetRow { title: "Name"; note: newName.bad ? "Use letters, numbers and spaces, and a name that is free" : "Press Enter to change it"
+                            Field { id: newName; readonly property bool bad: text !== vm.m.name && (!/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}$/.test(text) || win.d.machines.some(x => x.name === text)); width: 220; value: vm.m.name; wrong: bad; onSent: if (!bad && text !== vm.m.name) { hall.open = ""; Emu.run("rename", vm.m.name, text); } } }
+                        SetRow { title: "Bigger disk"; note: `${vm.m.disk} GB at most now. Inside, let the last partition grow afterwards`
+                            Row { spacing: 8; Repeater { model: [32, 128]; Btn { required property int modelData; icon: "add"; word: modelData + " GB"; onClicked: Emu.run("grow", vm.m.name, vm.m.disk + modelData) } } } }
+                        SetRow { title: "States to go back to"; note: win.d.cheap ? "A copy takes room only for what changes later" : "Needs btrfs or XFS, so copies do not double the room"
+                            Row { visible: win.d.cheap === true; spacing: 8
+                                Btn { icon: "content_copy"; word: "Second machine"; onClicked: { let n = 2; while (win.d.machines.some(x => x.name === `${vm.m.name} ${n}`)) n++; Emu.run("copy", vm.m.name, `${vm.m.name} ${n}`); } }
+                                Btn { icon: "bookmark_add"; word: "Keep this state"; onClicked: Emu.run("save", vm.m.name) } } }
+                        Repeater {
+                            model: vm.m.saves
+                            SetRow { required property var modelData; title: Qt.formatDateTime(new Date(modelData * 1000), "d MMM yyyy, HH:mm"); note: "Going back drops everything since then"
+                                Row { spacing: 8
+                                    HoldButton { implicitHeight: 38; icon: "history"; word: "Hold to go back"; onHeld: { fill = 0; Emu.run("back", vm.m.name, String(modelData)); } }
+                                    HoldButton { implicitHeight: 38; icon: "delete"; word: "Hold to delete"; onHeld: { fill = 0; Emu.run("forget", vm.m.name, String(modelData)); } } } }
+                        }
+                        SetRow { visible: Emu.virt.installed; title: "In virt-manager"; note: vm.m.shared ? "It is there under QEMU/KVM User session" : "Shows this machine there too, with the same disk"
+                            Btn { icon: vm.m.shared ? "refresh" : "dns"; word: vm.m.shared ? "Update" : "Show it there"; onClicked: Emu.run("share", vm.m.name) } }
                         SetRow { title: "Remove this machine"; note: "Goes to the Trash with its disk, " + win.human(vm.m.used); HoldButton { implicitHeight: 38; icon: "delete"; word: "Hold to remove"; onHeld: { fill = 0; Emu.run("trash", vm.m.name); } } }
                     }
                 }
@@ -163,7 +197,7 @@ AppWindow {
                             required property var modelData
                             required property int index
                             readonly property bool on: win.plan.kind === modelData.id
-                            width: (form.width - 20) / 3; height: 84; radius: on ? 30 : 20
+                            width: (form.width - 30) / 4; height: 84; radius: on ? 30 : 20
                             color: on ? Theme.accent : Theme.card
                             Behavior on radius { Anim {} } Behavior on color { CAnim {} }
                             Enter { of: kind; order: kind.index }
@@ -197,6 +231,11 @@ AppWindow {
                             StateLayer { onClicked: { const k = win.kinds.find(k => k.id === disc.modelData.kind); if (k && k.id !== win.plan.kind) flick.pick(k); win.set({ iso: disc.modelData.path }); } }
                         }
                     }
+                }
+                Row {
+                    spacing: 12
+                    Btn { icon: "folder_open"; word: "Another file"; onClicked: { isoAsk.to = ""; isoAsk.open(); } }
+                    Label { anchors.verticalCenter: parent.verticalCenter; visible: win.plan.iso !== "" && !win.d.isos.slice(0, 7).some(i => i.path === win.plan.iso); text: win.plan.iso.split("/").pop(); color: Theme.accent }
                 }
                 Group {
                     title: "Machine"
@@ -258,6 +297,53 @@ AppWindow {
                     anchors.right: parent.right
                     Btn { implicitHeight: 46; radius: 23; main: !win.gpu.planned; icon: win.gpu.planned ? "undo" : "lock_open"; word: win.gpu.planned ? "Give it back to Linux" : "Set it aside for machines"; opacity: Emu.busy ? 0.5 : 1; onClicked: Emu.card(!win.gpu.planned) }
                 }
+            }
+        }
+    }
+
+    // the usual window for QEMU, for people who want every setting
+    Component {
+        id: virt
+        Flickable {
+            id: room
+            clip: true; contentHeight: all.implicitHeight; boundsBehavior: Flickable.StopAtBounds
+            readonly property var v: Emu.virt
+            Timer { running: true; repeat: true; triggeredOnStart: true; interval: 3000; onTriggered: Emu.look() }
+            Column {
+                id: all
+                width: parent.width; spacing: 14
+                Note { visible: Emu.error !== ""; words: Emu.error }
+                Rectangle {
+                    width: parent.width; height: 116; radius: 28; color: Theme.card
+                    Rectangle { x: 24; anchors.verticalCenter: parent.verticalCenter; width: 66; height: 66; radius: room.v.ready ? 33 : 22; color: room.v.ready ? Theme.accent : Theme.selected
+                        Behavior on radius { Anim {} } Behavior on color { CAnim {} }
+                        Icon { anchors.centerIn: parent; text: "dns"; size: 32; color: room.v.ready ? Theme.accentText : Theme.selectedText } }
+                    Column {
+                        x: 112; width: parent.width - 160 - open.width; anchors.verticalCenter: parent.verticalCenter; spacing: 4
+                        Label { width: parent.width; elide: Text.ElideRight; text: "virt-manager"; bold: true; font.pixelSize: Theme.px(19) }
+                        Label { width: parent.width; wrapMode: Text.WordWrap; color: room.v.ready ? Theme.accent : Theme.dim; text: room.v.ready ? "Ready" : room.v.installed ? "Installed, but not everything is on yet" : "The usual window for QEMU, with every setting there is. Its machines run next to yours" }
+                    }
+                    Btn { id: open; anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter } implicitHeight: 46; radius: 23; main: true
+                        icon: room.v.ready ? "open_in_new" : "download"; word: room.v.ready ? "Open" : room.v.installed ? "Finish setup" : "Set it up"
+                        onClicked: if (room.v.ready) Quickshell.execDetached(["virt-manager", "-c", "qemu:///system"]); else Emu.setup("setup") }
+                }
+                Group {
+                    title: "What it needs"
+                    Repeater {
+                        model: room.v.steps
+                        SetRow { required property var modelData; title: modelData.name; note: modelData.note
+                            Icon { text: modelData.ok ? "check_circle" : "radio_button_unchecked"; filled: modelData.ok; size: 22; color: modelData.ok ? Theme.accent : Theme.dim } }
+                    }
+                }
+                Group {
+                    visible: room.v.installed
+                    title: "Access"
+                    SetRow { title: "Without a password"; note: "Any program you run can then manage machines, and through them your whole computer. Off is safer"
+                        Toggle { on: room.v.group; onToggled: Emu.setup(on ? "ask" : "trust") } }
+                    SetRow { title: "Turn it off"; note: "Stops the service and its network. Machines and packages stay"; Btn { visible: room.v.ready; icon: "power_settings_new"; word: "Turn off"; onClicked: Emu.setup("off") } }
+                }
+                Label { width: parent.width; wrapMode: Text.WordWrap; color: Theme.dim; font.pixelSize: Theme.px(12)
+                    text: room.v.installed ? "To see a machine of yours there, open its settings on the Machines page and press \"Show it there\". Run it in one place at a time." : "A terminal opens. pacman shows what it installs and asks for your password there." }
             }
         }
     }

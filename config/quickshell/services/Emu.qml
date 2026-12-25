@@ -14,11 +14,15 @@ Singleton {
     readonly property bool busy: work.running
     readonly property var running: data.machines.filter(m => m.on)
     signal done(string what, string name)
+    property var virt: ({ installed: false, ready: false, group: false, steps: [] })
     function refresh() { ask.running = true; }
+    function look() { virtual.running = true; }
+    // packages and services: in a terminal, where pacman and sudo can ask
+    function setup(what) { Quickshell.execDetached(DefaultApps.terminal(["python3", "-I", Quickshell.shellPath("scripts/virt.py"), what])); }
     function run(cmd, name, more) {
         if (busy) return;
         error = ""; doing = name; what = cmd;
-        work.command = ["python3", "-I", Quickshell.shellPath("scripts/emu.py"), cmd, name, ...(more ? [JSON.stringify(more)] : [])];
+        work.command = ["python3", "-I", Quickshell.shellPath("scripts/emu.py"), cmd, name, ...(more ? [typeof more === "object" ? JSON.stringify(more) : String(more)] : [])];
         work.running = true;
     }
     function card(on) {
@@ -27,12 +31,17 @@ Singleton {
         work.command = ["pkexec", "python3", "-I", Quickshell.shellPath("scripts/vfio.py"), ...(on ? ["on", data.card.at] : ["off"])];
         work.running = true;
     }
-    Component.onCompleted: refresh()
+    Component.onCompleted: { refresh(); look(); }
     Timer { running: root.running.length > 0; interval: 5000; repeat: true; onTriggered: if (!root.busy) root.refresh() }
     Process {
         id: ask
         command: ["python3", "-I", Quickshell.shellPath("scripts/emu.py"), "list"]
         stdout: StdioCollector { onStreamFinished: { try { root.data = JSON.parse(text); root.ready = true; } catch (e) {} } }
+    }
+    Process {
+        id: virtual
+        command: ["python3", "-I", Quickshell.shellPath("scripts/virt.py"), "state"]
+        stdout: StdioCollector { onStreamFinished: { try { const v = JSON.parse(text); if (JSON.stringify(v) !== JSON.stringify(root.virt)) root.virt = v; } catch (e) {} } }
     }
     Process {
         id: work

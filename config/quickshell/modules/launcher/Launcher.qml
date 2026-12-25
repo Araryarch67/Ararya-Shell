@@ -45,7 +45,7 @@ FocusScope {
     function pick(path) {
         if (!path) return;
         Shell.close();
-        Wallpapers.apply(path);
+        if (path !== Wallpapers.current) Wallpapers.choose(path);
     }
 
     readonly property var actions: [
@@ -64,6 +64,7 @@ FocusScope {
         { name: "Updates", comment: "New versions and Arch news", glyph: "deployed_code_update", run: () => { Shell.close(); Shell.updatesPage = 0; Shell.updates = true; } },
         { name: "Restore", comment: "Go back to an earlier snapshot", glyph: "history", run: () => { Shell.close(); Shell.updatesPage = 1; Shell.updates = true; } },
         { name: "Monitor", comment: "What keeps the computer busy", glyph: "monitoring", run: () => { Shell.close(); Shell.monitoring = true; } },
+        { name: "Assistant", comment: "Gemini finds what is wrong on this computer", glyph: "auto_awesome", run: () => { Shell.close(); Shell.assist = true; } },
         { name: "Dev", comment: "Servers and projects", glyph: "code", run: () => { Shell.close(); Shell.dev = true; } },
         { name: "Emulator", comment: "Windows or Linux in a machine", glyph: "stadia_controller", run: () => { Shell.close(); Shell.emulator = true; } },
         { name: "Welcome", comment: "The tour with Rara", glyph: "waving_hand", run: () => { Shell.close(); Shell.welcome = true; } },
@@ -311,8 +312,8 @@ FocusScope {
             font { family: Theme.textFont; pixelSize: Theme.px(14); weight: Font.Medium; variableAxes: ({ wght: 500 }) }
             Keys.onPressed: ev => {
                 if (root.walls) {
-                    if (ev.key === Qt.Key_Right || ev.key === Qt.Key_Down || ev.key === Qt.Key_Tab) wallpapers.incrementCurrentIndex();
-                    else if (ev.key === Qt.Key_Left || ev.key === Qt.Key_Up || ev.key === Qt.Key_Backtab) wallpapers.decrementCurrentIndex();
+                    if (ev.key === Qt.Key_Right || ev.key === Qt.Key_Down || ev.key === Qt.Key_Tab) wallpapers.step(1);
+                    else if (ev.key === Qt.Key_Left || ev.key === Qt.Key_Up || ev.key === Qt.Key_Backtab) wallpapers.step(-1);
                     else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) root.pick(wallpapers.currentItem?.modelData);
                     else return;
                     ev.accepted = true;

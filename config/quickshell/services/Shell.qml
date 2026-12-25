@@ -23,6 +23,9 @@ Singleton {
     property bool walls: false         // wallpapers, yours and more
     property int wallsPage: 0
     property bool dev: false           // Ararya Dev
+    property bool assist: false        // Ararya Assistant
+    property string assistAsk          // what it is asked when it opens
+    function help(q) { assistAsk = q; assist = true; }
     property bool fonts: false         // Ararya Fonts
     property bool arcade: false        // Ararya Arcade
     property int arcadePage: 0

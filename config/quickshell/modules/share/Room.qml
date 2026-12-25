@@ -13,7 +13,7 @@ Item {
     readonly property real monW: ((turned ? mon?.height : mon?.width) ?? 1600) / (mon?.scale || 1)
     readonly property real monH: ((turned ? mon?.width : mon?.height) ?? 1000) / (mon?.scale || 1)
     readonly property real k: Math.max(width / monW, height / monH)
-    Image { anchors.fill: parent; source: Wallpapers.url(Wallpapers.current); sourceSize: Qt.size(1280, 800); fillMode: Image.PreserveAspectCrop; asynchronous: true }
+    Image { anchors.fill: parent; source: Wallpapers.url(Wallpapers.picture(Wallpapers.current)); sourceSize: Qt.size(1280, 800); fillMode: Image.PreserveAspectCrop; asynchronous: true }
     Repeater {
         model: (root.ws?.toplevels.values ?? []).filter(t => t.lastIpcObject?.size)
         ClippingRectangle {

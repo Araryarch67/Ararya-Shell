@@ -1,0 +1,13 @@
+# Tab after `ararya`
+_ararya() {
+    local cur=${COMP_WORDS[COMP_CWORD]}
+    if [ "$COMP_CWORD" -eq 1 ]; then mapfile -t COMPREPLY < <(compgen -W "update install backup restore backups doctor ask open restart version help" -- "$cur"); return; fi
+    case ${COMP_WORDS[1]} in
+        install) mapfile -t COMPREPLY < <(compgen -W "emulator virt-manager drivers games" -- "$cur");;
+        open) mapfile -t COMPREPLY < <(compgen -W "settings hub fonts disks updates monitor dev emulator arcade backup phone restore assistant launcher dashboard clipboard displays" -- "$cur");;
+        update) mapfile -t COMPREPLY < <(compgen -W "--all" -- "$cur");;
+        restore) mapfile -t COMPREPLY < <(compgen -W "last" -- "$cur"; compgen -f -- "$cur"); compopt -o filenames;;
+        backup) compopt -o default;;
+    esac
+}
+complete -F _ararya ararya

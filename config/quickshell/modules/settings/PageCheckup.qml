@@ -54,7 +54,7 @@ Column {
             Label { width: parent.width; elide: Text.ElideRight; bold: true; font.pixelSize: Theme.px(19); color: Theme.selectedText; text: root.busy && !root.old.length ? "Looking..." : !root.bad.length ? "Everything looks fine" : root.bad.length === 1 ? "One thing needs you" : `${root.bad.length} things need you` }
             Label { width: parent.width; wrapMode: Text.Wrap; color: Theme.selectedText; opacity: 0.85; text: "Looks for what people run into most: screen sharing, sleep, sound, NVIDIA, passwords and more. Nothing changes until you press a button." }
         }
-        Row { id: acts; anchors { right: parent.right; rightMargin: 22; verticalCenter: parent.verticalCenter } Btn { main: true; icon: "refresh"; word: "Again"; onClicked: root.go() } }
+        Row { id: acts; anchors { right: parent.right; rightMargin: 22; verticalCenter: parent.verticalCenter } spacing: 8; Btn { icon: "auto_awesome"; word: "Ask Gemini"; onClicked: Shell.help("Look over my setup: run the check-up, read the logs and tell me what really needs attention, most important first.") } Btn { main: true; icon: "refresh"; word: "Again"; onClicked: root.go() } }
     }
     component Line: Item {
         id: row
@@ -63,10 +63,11 @@ Column {
         Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; size: 22; filled: true; text: row.r?.ok === true ? "check_circle" : row.r?.ok === false ? "error" : "info"; color: row.r?.ok === false ? Theme.critical : row.r?.ok === true ? Theme.accent : Theme.variant }
         Column {
             id: words
-            anchors { left: parent.left; leftMargin: 54; right: act.visible ? act.left : parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } spacing: 2
+            anchors { left: parent.left; leftMargin: 54; right: why.visible ? why.left : act.visible ? act.left : parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } spacing: 2
             Label { width: parent.width; elide: Text.ElideRight; text: row.r?.name ?? "" }
             Label { width: parent.width; wrapMode: Text.Wrap; color: root.failed === row.r?.id ? Theme.critical : Theme.dim; font.pixelSize: Theme.px(12); text: root.failed === row.r?.id ? "That did not work. Nothing else was changed" : row.r?.note ?? "" }
         }
+        IconButton { id: why; visible: row.r?.ok === false || row.r?.ok === null; anchors { right: act.visible ? act.left : parent.right; rightMargin: act.visible ? 6 : 14; verticalCenter: parent.verticalCenter } implicitWidth: 34; implicitHeight: 34; icon: "auto_awesome"; tone: Theme.accent; onClicked: Shell.help(`The check-up says "${row.r.name}: ${row.r.note}". What does that mean here, and how do I solve it?`) }
         Btn { id: act; anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } visible: !!row.r?.fix; main: row.r?.ok === false; icon: root.fixing === row.r?.id ? "hourglass_top" : row.r?.install ? "download" : "build"; word: root.fixing === row.r?.id ? "Working" : row.r?.fix ?? ""; onClicked: if (!root.fixing) root.repair(row.r) }
     }
     Group { visible: root.bad.length > 0; title: "Needs you"; Repeater { model: root.bad.length; Line { required property int index; r: root.bad[index] } } }

@@ -12,6 +12,7 @@ import qs.modules.background
 import qs.modules.backup
 import qs.modules.cheatsheet
 import qs.modules.dev
+import qs.modules.assist
 import qs.modules.dialogs
 import qs.modules.disks
 import qs.modules.displays
@@ -79,6 +80,7 @@ ShellRoot {
     LazyLoader { active: Shell.hub; HubWindow {} }
     LazyLoader { active: Shell.walls; WallWindow {} }
     LazyLoader { active: Shell.dev; DevWindow {} }
+    LazyLoader { active: Shell.assist; AssistWindow {} }
     LazyLoader { active: Shell.fonts; FontWindow {} }
     LazyLoader { active: Shell.emulator; EmuWindow {} }
     LazyLoader { active: Shell.arcade; ArcadeWindow {} }
@@ -98,7 +100,9 @@ ShellRoot {
         target: "wallpaper"
         function toggle(): void { Shell.launcher(">wallpaper "); }
         function set(path: string): void { Wallpapers.apply(path); }
-        function get(): string { return Wallpapers.current; }
+        function choose(path: string): void { Wallpapers.choose(path); }
+        function hold(on: bool): void { Wallpapers.held = on; }
+        function get(): string { return Wallpapers.picture(Wallpapers.current); }
         function more(): void { Shell.wallsPage = 1; Shell.walls = true; }
     }
     IpcHandler {
@@ -149,6 +153,11 @@ ShellRoot {
     IpcHandler {
         target: "dev"
         function toggle(): void { Shell.dev = !Shell.dev; }
+    }
+    IpcHandler {
+        target: "assist"
+        function toggle(): void { Shell.assist = !Shell.assist; }
+        function ask(question: string): void { Shell.help(question); }
     }
     IpcHandler {
         target: "hub"

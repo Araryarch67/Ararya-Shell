@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What uses the processor, memory and graphics card; one line of JSON every two seconds.
+"""What uses the processor, memory, graphics card, disks and network, and how the hardware does; one line of JSON every two seconds.
 Processes of one program are added up. The NVIDIA card is only asked while it is awake."""
 import json, os, re, subprocess, time
 from collections import defaultdict
@@ -44,6 +44,79 @@ def nvidia():
     return ({"name": m[1].replace("NVIDIA ", "").replace("GeForce ", ""), "use": int(m[2]) / 100, "mem": int(m[3]) / 1024, "of": int(m[4]) / 1024, "temp": int(m[5])} if m else None), per
 
 
+# ---- the hardware
+def num(p, d=0):
+    try: return int(text(p).strip())
+    except ValueError: return d
+def span(s): return [n for part in s.strip().split(",") if part for a, _, b in [part.partition("-")] for n in range(int(a), int(b or a) + 1)]
+CPU = Path("/sys/devices/system/cpu")
+EFF = set(span(text("/sys/devices/cpu_atom/cpus")))
+SENSORS = {}
+for h in sorted(Path("/sys/class/hwmon").glob("hwmon*")):
+    n = text(h / "name").strip()
+    for t in sorted(h.glob("temp*_input"), key=lambda p: int(re.sub(r"\D", "", p.name))): SENSORS[t] = (n, text(str(t).replace("_input", "_label")).strip())
+FANS = list(Path("/sys/class/hwmon").glob("hwmon*/fan*_input"))
+PLACE = {"nvme": "SSD", "acpitz": "Mainboard", "k10temp": "Processor", "amdgpu": "Graphics", "spd5118": "Memory", "jc42": "Memory", "iwlwifi": "Wi-Fi", "mt7921": "Wi-Fi", "drivetemp": "Disk"}
+def times():
+    """per thread: busy and all ticks"""
+    out = {}
+    for l in text("/proc/stat").splitlines():
+        m = re.match(r"cpu(\d+) (.+)", l)
+        if m: v = [int(x) for x in m[2].split()][:8]; out[int(m[1])] = (sum(v) - v[3] - v[4], sum(v))
+    return out
+def traffic():
+    net, disk = {}, {}
+    for l in text("/proc/net/dev").splitlines()[2:]:
+        n, _, v = l.partition(":"); n = n.strip(); v = v.split()
+        if (Path("/sys/class/net") / n / "device").exists(): net[n] = (int(v[0]), int(v[8]))
+    for l in text("/proc/diskstats").splitlines():
+        f = l.split()
+        if (Path("/sys/block") / f[2] / "device").exists(): disk[f[2]] = (int(f[5]) * 512, int(f[9]) * 512, int(f[12]))
+    return net, disk
+def pressure(what):
+    m = re.search(r"some avg10=([\d.]+)", text(f"/proc/pressure/{what}")); return float(m[1]) if m else 0
+def igpu():
+    """Intel tells its clock, AMD also how busy it is and its memory"""
+    for c in sorted(Path("/sys/class/drm").glob("card[0-9]")):
+        v = text(c / "device/vendor").strip()
+        if v == "0x8086": return {"name": "Intel graphics", "mhz": num(c / "gt_act_freq_mhz") or num(c / "device/tile0/gt0/freq0/act_freq"), "top": num(c / "gt_RP0_freq_mhz") or num(c / "device/tile0/gt0/freq0/max_freq")}
+        if v == "0x1002": return {"name": "AMD graphics", "mhz": 0, "top": 0, "use": num(c / "device/gpu_busy_percent"), "mem": num(c / "device/mem_info_vram_used"), "of": num(c / "device/mem_info_vram_total")}
+    return None
+old_times, old_net, old_disk = {}, {}, {}
+MODEL = re.sub(r"\s+", " ", re.sub(r"\(R\)|\(TM\)|CPU|@.*", "", (re.findall(r"model name\s*: (.+)", text("/proc/cpuinfo")) or [""])[0])).strip()
+def hardware(dt):
+    global old_times, old_net, old_disk
+    now, (net, disk) = times(), traffic(); temps, core = [], {}
+    for p, (n, label) in SENSORS.items():
+        c = num(p) / 1000
+        if not 0 < c < 130: continue
+        if n == "coretemp":
+            m = re.match(r"Core (\d+)", label)
+            if m: core[int(m[1])] = c
+            else: temps.append({"name": "Processor", "c": c})
+        elif n in ("k10temp", "zenpower") and label not in ("Tctl", "Tdie", ""): continue
+        elif n == "nvme" and label not in ("Composite", ""): continue
+        else: temps.append({"name": next((w for k, w in PLACE.items() if n.startswith(k)), n), "c": c})
+    cores = []
+    for i, (busy, total) in sorted(now.items()):
+        o = old_times.get(i, (busy, total)); t = CPU / f"cpu{i}/topology"; cid = num(t / "core_id")
+        cores.append({"i": i, "use": max(0, min(1, (busy - o[0]) / max(1, total - o[1]))), "mhz": num(CPU / f"cpu{i}/cpufreq/scaling_cur_freq") // 1000, "core": cid, "kind": "E" if i in EFF else "P" if EFF else "", "temp": core.get(cid, 0)})
+    m = {k: int(v) * 1024 for k, v in re.findall(r"(\w+):\s+(\d+) kB", text("/proc/meminfo"))}
+    load = text("/proc/loadavg").split(); top = max((num(CPU / f"cpu{i}/cpufreq/cpuinfo_max_freq") for i in now), default=0) // 1000
+    d = {"model": MODEL, "cores": cores, "top": top, "governor": text(CPU / "cpu0/cpufreq/energy_performance_preference").strip() or text(CPU / "cpu0/cpufreq/scaling_governor").strip(),
+        "load": [float(x) for x in load[:3]], "tasks": int(load[3].split("/")[1]) if len(load) > 3 else 0, "up": float((text("/proc/uptime").split() or [0])[0]), "kernel": os.uname().release,
+        "wait": {k: pressure(k) for k in ("cpu", "memory", "io")}, "temps": temps, "fans": [num(f) for f in FANS if num(f) > 0], "igpu": igpu(),
+        "mem": {"total": m["MemTotal"], "free": m["MemFree"], "available": m["MemAvailable"], "cache": m["Cached"] + m["Buffers"] + m.get("SReclaimable", 0) - m["Shmem"], "shared": m["Shmem"], "kernel": m["SUnreclaim"] + m["KernelStack"] + m["PageTables"], "swap": m["SwapTotal"] - m["SwapFree"], "swapOf": m["SwapTotal"], "zram": int((text("/sys/block/zram0/mm_stat").split() + [0, 0, 0])[2]), "dirty": m["Dirty"]},
+        "net": [{"name": n, "down": (v[0] - old_net.get(n, v)[0]) / dt, "up": (v[1] - old_net.get(n, v)[1]) / dt, "got": v[0], "sent": v[1], "on": text(f"/sys/class/net/{n}/operstate").strip() == "up", "speed": max(0, num(f"/sys/class/net/{n}/speed")) if text(f"/sys/class/net/{n}/operstate").strip() == "up" else 0, "wifi": Path(f"/sys/class/net/{n}/wireless").exists()} for n, v in net.items()],
+        "disks": [{"name": n, "model": text(f"/sys/block/{n}/device/model").strip(), "read": (v[0] - old_disk.get(n, v)[0]) / dt, "write": (v[1] - old_disk.get(n, v)[1]) / dt, "busy": min(1, (v[2] - old_disk.get(n, v)[2]) / 1000 / dt), "size": num(f"/sys/block/{n}/size") * 512} for n, v in disk.items() if num(f"/sys/block/{n}/size")]}
+    old_times, old_net, old_disk = now, net, disk
+    return d
+def moved(pid):
+    """bytes a program read from and wrote to disks; only told about your own"""
+    t = text(f"/proc/{pid}/io"); a, b = re.search(r"read_bytes: (\d+)", t), re.search(r"\nwrite_bytes: (\d+)", t)
+    return (int(a[1]) if a else 0, int(b[1]) if b else 0)
+
+
 names, before, at = {}, {}, 0
 def name(pid, comm):
     if pid in names: return names[pid]
@@ -61,7 +134,7 @@ def name(pid, comm):
 
 gpu_every = 0
 while True:
-    now, rows, seen = time.monotonic(), defaultdict(lambda: {"cpu": 0, "mem": 0, "gpu": 0, "pids": [], "mine": True}), {}
+    now, rows, seen = time.monotonic(), defaultdict(lambda: {"cpu": 0, "mem": 0, "gpu": 0, "read": 0, "write": 0, "threads": 0, "pids": [], "mine": True, "procs": []}), {}
     if gpu_every % 2 == 0: card, per = nvidia()
     gpu_every += 1
     for d in os.listdir("/proc"):
@@ -72,21 +145,27 @@ while True:
         if int(f[1]) == 2 or pid == 2: continue                   # kernel threads
         try: uid = os.stat(f"/proc/{d}").st_uid
         except OSError: continue
+        rw = moved(pid) if uid == ME else (0, 0)
         used, g = int(f[11]) + int(f[12]), gpus(pid) if uid == ME else 0
-        seen[pid] = (used, g, f[19])
+        seen[pid] = (used, g, f[19], rw)
         old = before.get(pid)
         if old and old[2] != f[19]: names.pop(pid, None); old = None
         r = rows[name(pid, comm)]
         shared = text(f"/proc/{d}/statm").split()
-        r["mem"] += (int(shared[1]) - int(shared[2])) * PAGE if len(shared) > 2 else 0
+        mem = (int(shared[1]) - int(shared[2])) * PAGE if len(shared) > 2 else 0; cpu = 0
+        r["mem"] += mem; r["threads"] += int(f[17])
         if old and at:
-            r["cpu"] += (used - old[0]) / TICK / (now - at) / CORES
+            cpu = (used - old[0]) / TICK / (now - at) / CORES; r["cpu"] += cpu
+            r["read"] += max(0, rw[0] - old[3][0]) / (now - at); r["write"] += max(0, rw[1] - old[3][1]) / (now - at)
             r["gpu"] += max(0, g - old[1]) / 1e9 / (now - at)
         r["gpu"] += per.get(pid, 0) / 100
         r["pids"].append(pid); r["mine"] &= uid == ME
+        r["procs"].append({"pid": pid, "core": int(f[36]), "threads": int(f[17]), "nice": int(f[16]), "state": f[0], "cpu": cpu, "mem": mem, "age": 0 if not f[19].isdigit() else int(f[19]) / TICK})
     for p in [p for p in names if p not in seen]: del names[p]
+    hard = hardware(max(0.1, now - at) if at else 1)
+    for r in rows.values(): r["procs"] = sorted(r["procs"], key=lambda p: (-p["cpu"], -p["mem"]))[:6]
     if at:
         out = [dict(v, name=k, gpu=min(1, v["gpu"])) for k, v in rows.items()]
-        print(json.dumps({"apps": out, "card": card}), flush=True)
+        print(json.dumps({"apps": out, "card": card, "hard": hard}), flush=True)
     before, first, at = seen, not at, now
     time.sleep(0.5 if first else 2)

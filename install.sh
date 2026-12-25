@@ -17,7 +17,7 @@ packages=(
     qt6-multimedia qt6-multimedia-ffmpeg qt6-5compat qt6-svg qt6-wayland qt5-wayland qt5ct qt6ct breeze
     kitty neovim ripgrep lazygit nodejs npm tree-sitter-cli jq unzip dolphin ark ffmpegthumbs kio-extras fastfetch vim
     pipewire wireplumber pipewire-pulse pavucontrol networkmanager network-manager-applet bluez blueman upower power-profiles-daemon brightnessctl
-    fd grim slurp wl-clipboard wf-recorder hyprsunset tesseract tesseract-data-eng pacman-contrib pciutils libnotify xdg-utils udisks2 python-gobject alsa-utils restic kdeconnect sshfs dosfstools efibootmgr python gcc pkgconf qt6-base
+    fd grim slurp wl-clipboard wf-recorder hyprsunset tesseract tesseract-data-eng pacman-contrib pciutils libnotify xdg-utils udisks2 python-gobject alsa-utils libsecret restic kdeconnect sshfs dosfstools efibootmgr python gcc pkgconf qt6-base
     xdg-user-dirs qt6-imageformats rtkit wireless-regdb adwaita-cursors xorg-xrandr mesa-utils
     adw-gtk-theme tela-circle-icon-theme-standard ttf-material-symbols-variable ttf-iosevka-nerd ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji
 )
@@ -156,6 +156,8 @@ elif [ ! -e "$vi" ] || [ -n "${before[$vi]:-}" ] || cmp -s "$vi" "$here/config/n
     done < <(cd "$here/config/nvim" && find . -type f -print0)
 else say "You have your own Neovim setup, so it stays. Ours is in $here/config/nvim"; fi
 chmod +x "$conf"/hypr/scripts/*.sh "$conf"/matugen/scripts/* "$conf"/quickshell/scripts/*.{sh,py} "$conf"/quickshell/scripts/bin/*
+mkdir -p "$HOME/.local/bin"      # the command `ararya`, also outside of Hyprland
+if [ ! -e "$HOME/.local/bin/ararya" ] || [ -L "$HOME/.local/bin/ararya" ]; then ln -sfn "$conf/quickshell/scripts/bin/ararya" "$HOME/.local/bin/ararya"; fi
 if [ ! -e "$HOME/.vimrc" ]; then put "$here/config/vim/vimrc" "$HOME/.vim/vimrc"; fi
 if [ -e "$conf/hypr/hyprland.conf" ]; then
     mkdir -p "$backup/.config/hypr"; mv "$conf/hypr/hyprland.conf" "$backup/.config/hypr/"      # the Lua file takes over

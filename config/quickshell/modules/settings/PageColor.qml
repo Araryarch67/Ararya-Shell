@@ -83,6 +83,9 @@ Column {
     }
     Group {
         title: "Wallpaper"
+        SetToggle { title: "Colors follow the wallpaper"; note: "Choosing a wallpaper also takes its colors. Off keeps your theme"; key: "wallColors" }
+        SetToggle { title: "Moving wallpapers"; note: "Plays videos and GIFs without sound. Stands still behind a full screen and while locked"; key: "wallMotion" }
+        SetToggle { visible: Config.s.wallMotion; title: "Stand still on battery"; note: "Playing a video costs power"; key: "wallBattery" }
         SetChoice {
             title: "Transition"; key: "wallEffect"
             options: [{ name: "Reveal", value: "reveal" }, { name: "Wave", value: "wave" }, { name: "Dissolve", value: "dissolve" }, { name: "Fade", value: "fade" }]
@@ -102,14 +105,15 @@ Column {
                     ClippingRectangle {
                         anchors.fill: parent
                         radius: 14; color: Theme.surface
-                        Image { anchors.fill: parent; source: Wallpapers.url(pic.modelData); sourceSize: Qt.size(480, 270); fillMode: Image.PreserveAspectCrop; asynchronous: true }
+                        Image { anchors.fill: parent; source: Wallpapers.url(Wallpapers.picture(pic.modelData)); sourceSize: Qt.size(480, 270); fillMode: Image.PreserveAspectCrop; asynchronous: true }
                     }
                     Rectangle { anchors.fill: parent; radius: 14; color: "transparent"; border { width: pic.on ? 3 : 0; color: Theme.accent } }
-                    StateLayer { radius: 14; onClicked: Wallpapers.apply(pic.modelData) }
+                    Rectangle { visible: Wallpapers.moves(pic.modelData); anchors { left: parent.left; top: parent.top; margins: 8 } width: 26; height: 26; radius: 13; color: Qt.alpha(Theme.base, 0.82); Icon { anchors.centerIn: parent; text: "play_arrow"; size: 17; color: Theme.text } }
+                    StateLayer { radius: 14; onClicked: Wallpapers.choose(pic.modelData) }
                 }
             }
         }
-        SetRow { title: "Add wallpapers"; note: "Download some, or put images in Pictures/Wallpapers"
+        SetRow { title: "Add wallpapers"; note: "Download some, or put pictures, videos or GIFs in Pictures/Wallpapers"
             Btn { icon: "travel_explore"; word: "Get more"; onClicked: { Shell.wallsPage = 1; Shell.walls = true; } }
             IconButton { icon: "refresh"; onClicked: Wallpapers.refresh() }
         }

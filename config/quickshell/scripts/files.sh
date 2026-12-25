@@ -4,7 +4,7 @@ set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); what=${1:-}; shift
 tell() { notify-send -a "Files" "$@"; }
 case $what in
-    wallpaper) qs ipc call wallpaper set "$1" ;;
+    wallpaper) qs ipc call wallpaper choose "$1" ;;
     text)
         words=$(tesseract "$1" - 2>/dev/null | sed '/^[[:space:]]*$/d')
         if [ -n "$words" ]; then printf %s "$words" | wl-copy; tell "Text copied" "$(head -c 200 <<< "$words")"; else tell "No text found" "$(basename "$1")"; fi ;;

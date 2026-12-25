@@ -18,7 +18,7 @@ Inherits={inherits}
 Example=folder
 FollowsColorScheme=true
 KDE-Extensions=.svg
-Directories=actions,places-small,places,devices,mimetypes
+Directories=actions,places-menu,places-small,places,devices,mimetypes
 
 [actions]
 Context=Actions
@@ -27,10 +27,17 @@ MinSize=8
 MaxSize=512
 Type=Scalable
 
+[places-menu]
+Context=Places
+Size=20
+MinSize=8
+MaxSize=20
+Type=Scalable
+
 [places-small]
 Context=Places
 Size=22
-MinSize=8
+MinSize=21
 MaxSize=24
 Type=Scalable
 
@@ -68,6 +75,14 @@ KINDS = [
     (r"text-x-script|javascript|typescript|json|xml|x-(python|perl|ruby|php|lua|go|rust|c|csrc|chdr|c\+\+|java|kotlin|swift|dart|haskell|scala|qml|cmake|makefile|patch|scheme|lisp|asm|r|vala|tcl|sass|scss|less)|css|diff|source|jupyter", "code"),
     (r"^text", "description"),
 ]
+
+
+# folders for a purpose, which Dolphin offers too: what stands on them and their color
+MARKS = {"bookmark": ("bookmark", "orange"), "cloud": ("cloud", "cyan"), "development": ("code", "violet"), "games": ("stadia_controller", "green"), "mail": ("mail", "blue"),
+    "print": ("print", "grey"), "tar": ("folder_zip", "brown"), "temp": ("hourglass_empty", "yellow"), "important": ("priority_high", "red")}
+# Dolphin lets you give a folder a color. On a dark theme and on a light one
+TINTS = {"red": ("#f2777a", "#d33d44"), "orange": ("#f5a262", "#d9731a"), "yellow": ("#f2cd66", "#cf9a06"), "green": ("#86cf8e", "#3a9a48"), "cyan": ("#66cfd0", "#138f94"), "blue": ("#76a9f5", "#2f6fd6"),
+    "violet": ("#b59af2", "#7a51cf"), "magenta": ("#ee8fc4", "#c43d87"), "brown": ("#c6a184", "#8d6242"), "grey": ("#a9b1b8", "#747d85"), "black": ("#5b636a", "#3b4147")}
 
 
 def colors():
@@ -115,9 +130,21 @@ def main():
     front = '<rect class="ColorScheme-Accent" fill="currentColor" x="5" y="21" width="54" height="33" rx="5.5"/>'
     for g, n in names["places"].items():
         n = n.split()
-        put("places-small", n[0], n[1:] + [f"{x}-symbolic" for x in n], svg(22, text, accent, shape(line[g], 1, 1, 20)))
+        for folder in ("places-small", "places-menu"): put(folder, n[0], n[1:] + [f"{x}-symbolic" for x in n], svg(22, text, accent, shape(line[g], 1, 1, 20)))
         mark = "" if g in ("folder", "folder_open") else shape(fill[g], 22, 27.5, 20, more=' opacity=".5"').replace("currentColor", "#000000")
         put("places", n[0], n[1:], svg(64, text, accent, back + front + mark))
+    # in menus: what a folder looks like, where the sidebar has lines
+    small = lambda body, sign="": svg(22, text, accent, f'<g transform="translate(-.6 -.75) scale(.3625)">{body}{sign}</g>')
+    for n in ("inode-directory", "folder-music"): (new / "places-menu" / f"{n}.svg").unlink()
+    put("places-menu", "inode-directory", [], small(back + front))
+    put("places-menu", "folder-music", [], small(back + front, shape(fill["music_note"], 17.5, 23, 29, more=' opacity=".72"').replace("currentColor", "#000000")))
+    for name, (glyph, tint) in {**{n: ("", n) for n in TINTS}, **MARKS}.items():
+        color = TINTS[tint][0 if dark else 1]
+        whole = (back + front).replace("currentColor", color).replace(' class="ColorScheme-Accent"', "")
+        sign = lambda size, y: shape(fill[glyph], 32 - size / 2, y, size, more=' opacity=".72"').replace("currentColor", "#000000") if glyph else ""
+        for folder, picture in (("places", svg(64, text, accent, whole + sign(22, 26.5))), ("places-small", small(whole, sign(29, 23))), ("places-menu", small(whole, sign(29, 23)))):
+            if (new / folder / f"folder-{name}.svg").exists() or (new / folder / f"folder-{name}.svg").is_symlink(): (new / folder / f"folder-{name}.svg").unlink()
+            put(folder, f"folder-{name}", [], picture)
     sheet = '<path class="ColorScheme-Accent" fill="currentColor" opacity="{}" d="M18 6h19.5a5 5 0 0 1 3.55 1.47l9.48 9.48A5 5 0 0 1 52 20.5V52a6 6 0 0 1-6 6H18a6 6 0 0 1-6-6V12a6 6 0 0 1 6-6z"/>'.format(".2" if dark else ".28")
     types = {}
     try:

@@ -1,0 +1,200 @@
+#!/usr/bin/python3 -I
+"""Ararya Shell from the terminal.
+
+  ararya update             the newest version of the shell. With --all the rest of the system too
+  ararya install            puts the shell in place again: repairs packages and files, keeps your settings
+  ararya install WHAT       emulator, virt-manager, drivers or games
+  ararya backup [FILE]      keeps your settings in one file
+  ararya restore            deletes all settings and goes back to how Ararya Shell comes. Asks first
+  ararya restore FILE       brings a backup back. "last" takes the newest one
+  ararya backups            the backups there are
+
+  ararya doctor             looks for common problems
+  ararya ask "QUESTION"     asks Ararya Assistant
+  ararya open [APP]         opens an app: settings, hub, monitor, updates, emulator, ...
+  ararya restart            starts the shell again
+  ararya version"""
+import json, os, re, shutil, subprocess, sys, tarfile, tempfile, time, urllib.request
+from pathlib import Path
+
+HOME = Path.home()
+CONF, STATE, DATA = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config"), Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "ararya", Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
+QS, KNOWN, KEPT = CONF / "quickshell", STATE / "installed", DATA / "ararya/settings"
+SCRIPTS = QS / "scripts"
+REPO = os.environ.get("ARARYA_REPO", "https://github.com/Araryarch67/Ararya-Shell")
+APPS = "settings hub fonts disks updates monitor dev emulator arcade backup phone restore assist launcher dashboard clipboard displays".split()
+# what the shell writes itself
+MADE = ["quickshell/settings.json*", "quickshell/colors.json*", "hypr/*-data.lua", "hypr/*-data.conf", "hypr/colors.lua", "hypr/hyprtoolkit.conf", "kitty/ararya.conf", "kitty/colors.conf"]
+color = sys.stdout.isatty()
+def say(s): print(f"\033[1;36m::\033[0m {s}" if color else f":: {s}", flush=True)
+def stop(s): sys.exit(s)
+def short(p): return str(p).replace(str(HOME), "~", 1)
+def run(*a, **env): return subprocess.run([str(x) for x in a], env=dict(os.environ, **env)).returncode
+def version():
+    try: return (QS / "VERSION").read_text().strip()
+    except OSError: stop("Ararya Shell is not set up for this user. Run install.sh, or ararya-shell-setup if you installed the package.")
+number = lambda v: tuple(int(x) for x in v.split("."))
+
+
+# ---- which files are yours
+def known():
+    """The files the installer put here, with their checksums."""
+    try: return {Path(l.split(" ", 1)[1]): l.split(" ", 1)[0] for l in KNOWN.read_text().splitlines() if " " in l}
+    except OSError: return {}
+def made(): return sorted({f for g in MADE for f in CONF.glob(g) if f.is_file()} | {f for f in STATE.glob("*.json") if f.is_file() and f.name != "assistant.json"})
+def digest(p):
+    import hashlib
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+def mine():
+    """Settings: all the shell wrote, the config files, and program files of the shell only if you changed them."""
+    return sorted(set(made()) | {f for f, s in known().items() if f.is_file() and HOME in f.parents and (QS not in f.parents or digest(f) != s)})
+
+
+def backup(to=None, quiet=False):
+    files = mine(); v = version()
+    if not files: stop("There are no settings to keep.")
+    if not to:
+        base = f"ararya-{time.strftime('%Y%m%d-%H%M%S')}"; n = 1; to = KEPT / f"{base}.tar.gz"
+        while to.exists(): n += 1; to = KEPT / f"{base}-{n}.tar.gz"
+    to = Path(to).expanduser().absolute()
+    if to.is_dir(): to = to / f"ararya-{time.strftime('%Y%m%d-%H%M%S')}.tar.gz"
+    if to.exists(): stop(f"{short(to)} is there already. Choose another name.")
+    to.parent.mkdir(parents=True, exist_ok=True); part = to.with_name(to.name + ".part")
+    try:
+        with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as raw, tarfile.open(fileobj=raw, mode="w:gz") as t:
+            for f in files: t.add(f.resolve(), arcname=str(f.relative_to(HOME)), recursive=False)
+        with tarfile.open(part) as t: whole = sum(1 for m in t if m.isfile())
+        if whole != len(files): raise OSError("it is not complete")
+    except (OSError, tarfile.TarError) as e: part.unlink(missing_ok=True); stop(f"The backup could not be made: {e}. Nothing was changed.")
+    part.replace(to)
+    if not quiet: say(f"{len(files)} files of Ararya Shell {v} are in {short(to)}"); print("   Bring them back with: ararya restore " + (short(to) if to.parent != KEPT else "last"))
+    return to
+def backups(): return sorted(KEPT.glob("ararya-*.tar.gz"), key=lambda p: p.stat().st_mtime_ns, reverse=True)
+
+
+def sure(word, question):
+    if "--yes" in sys.argv: return
+    if not sys.stdin.isatty(): stop("This asks before it deletes. Run it in a terminal, or add --yes.")
+    try: said = input(f"\n{question} Type {word} to go on: ").strip().lower()
+    except (EOFError, KeyboardInterrupt): said = ""
+    if said != word: stop("Nothing was changed.")
+def again():
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"): return
+    subprocess.run(["hyprctl", "reload"], capture_output=True); run("bash", SCRIPTS / "restart.sh")
+
+
+def source(work):
+    """The files of the version you have: from the package, or from GitHub."""
+    own = os.environ.get("ARARYA_SOURCE") or "/usr/share/ararya-shell"
+    if (Path(own) / "install.sh").is_file(): return Path(own)
+    if not shutil.which("git"): stop("This needs git: sudo pacman -S git")
+    say(f"Getting Ararya Shell {version()}")
+    if run("git", "-c", "advice.detachedHead=false", "clone", "-q", "--depth", "1", "--branch", "v" + version(), REPO, work / "shell"): stop("It could not be downloaded. Is the internet working? Nothing was changed.")
+    return work / "shell"
+def install(src, *a): return run("bash", src / "install.sh", *a, ARARYA_UPDATE="1")
+
+
+def defaults():
+    files = sorted(set(made()) | {f for f in known() if f.is_file() and HOME in f.parents})
+    if not files or not known(): stop("The list of installed files is missing. Run: ararya install")
+    groups = {}
+    for f in files: k = "/".join(f.relative_to(HOME).parts[:2]); groups[k] = groups.get(k, 0) + 1
+    print("This deletes every setting of Ararya Shell and puts the files back as they come:\n")
+    for k, n in sorted(groups.items()): print(f"   ~/{k}  {n} file{'s' if n > 1 else ''}")
+    print("\nThemes, shortcuts, displays, Hyprland, terminal, editor and scores start over. A backup is made first.\nThese stay: your own files, wallpapers, virtual machines, programs, saved keys, the clipboard, and backups on other disks.")
+    sure("restore", "Go back to the defaults?")
+    work = Path(tempfile.mkdtemp(prefix="ararya-"))
+    try:
+        src = source(work); kept = backup(quiet=True); say(f"Your settings are kept in {short(kept)}")
+        safe = work / "old"
+        for f in files: (safe / f.relative_to(HOME)).parent.mkdir(parents=True, exist_ok=True); shutil.copy2(f, safe / f.relative_to(HOME))
+        had = KNOWN.read_bytes(); say("Deleting the old ones")
+        for f in files: f.unlink(missing_ok=True)
+        KNOWN.unlink(missing_ok=True)
+        code = 1
+        try: code = install(src, "--no-packages")
+        finally:
+            if code:
+                shutil.copytree(safe, HOME, dirs_exist_ok=True); KNOWN.parent.mkdir(parents=True, exist_ok=True); KNOWN.write_bytes(had)
+                print("The installer stopped, so everything is back as it was.")
+        if code: sys.exit(1)
+    finally: shutil.rmtree(work, ignore_errors=True)
+    again(); say("Ararya Shell is as new."); print("   Changed your mind? ararya restore last")
+
+
+def bring(name):
+    f = next(iter(backups()), None) if name == "last" else Path(name).expanduser()
+    if not f or not f.is_file(): stop("There is no backup yet." if name == "last" else f"There is no file {name}.")
+    ok = {CONF.relative_to(HOME) / d for d in "quickshell hypr ararya-lock matugen kitty fastfetch gtk-3.0 gtk-4.0 xdg-desktop-portal nvim".split()} | {STATE.relative_to(HOME), DATA.relative_to(HOME), Path(".vim"), Path(".local/state/dolphinstaterc")}
+    try:
+        with tarfile.open(f) as t:
+            all_ = t.getmembers()
+            if not all_ or any(not m.isfile() or ".." in Path(m.name).parts or not any(Path(m.name) == o or o in Path(m.name).parents for o in ok) for m in all_): stop("This is not a backup made by: ararya backup")
+            print(f"{short(f)} from {time.strftime('%d %B %Y, %H:%M', time.localtime(f.stat().st_mtime))}, {len(all_)} files. What you have now is kept in a new backup.")
+            sure("yes", "Bring it back?")
+            kept = backup(quiet=True)
+            for x in made(): x.unlink(missing_ok=True)
+            t.extractall(HOME, members=all_, filter="data")
+    except (tarfile.TarError, OSError, EOFError) as e: stop(f"This backup can not be read: {e}")
+    try: theme = json.loads((QS / "settings.json").read_text()).get("palette", "wallpaper")
+    except (OSError, ValueError): theme = "wallpaper"
+    if theme != "wallpaper": run("python3", "-I", SCRIPTS / "palette.py", "apply", theme)
+    again(); say(f"It is back. What you had before is in {short(kept)}")
+
+
+def update():
+    have = version(); say(f"You have {have}. Asking GitHub for the newest one")
+    try:
+        q = urllib.request.Request(os.environ.get("ARARYA_RELEASES", "https://api.github.com/repos/Araryarch67/Ararya-Shell/releases?per_page=10"), headers={"User-Agent": "Ararya-Shell", "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(q, timeout=20) as r: found = [str(x["tag_name"]).removeprefix("v") for x in json.loads(r.read(2_000_000)) if not x.get("draft") and not x.get("prerelease")]
+        new = max((v for v in found if re.fullmatch(r"\d+\.\d+\.\d+", v)), key=number)
+    except (OSError, ValueError, KeyError, TypeError): stop("GitHub could not be reached. Try again later.")
+    if number(new) > number(have):
+        if run("bash", SCRIPTS / "shell-update.sh", new, ARARYA_CLI="1"): sys.exit(1)
+        say(f"Ararya Shell is {version()} now.")
+    else: say("That is the newest one.")
+    if "--all" in sys.argv: say("Updating the system"); sys.exit(run("sudo", "pacman", "-Syu"))
+
+
+def doctor():
+    bad = 0; marks = {True: ("ok  ", "32"), False: ("FIX ", "31"), None: ("note", "33")}
+    for l in subprocess.run(["python3", "-I", str(SCRIPTS / "checkup.py"), "look"], capture_output=True, text=True).stdout.splitlines():
+        r = json.loads(l)
+        if not r.get("id"): continue
+        w, c = marks[r["ok"]]; bad += r["ok"] is False
+        print((f"\033[{c}m{w}\033[0m" if color else w), f"{r['name']}: {r['note']}")
+    print("\nNothing is broken." if not bad else f"\n{bad} to look at. Repair them in Settings, Check-up: ararya open settings"); sys.exit(bool(bad))
+
+
+def main():
+    a = [x for x in sys.argv[1:] if x not in ("--yes", "--all")]; what, more = (a + ["help"])[0], a[1:]
+    if os.geteuid() == 0 and what not in ("help", "-h", "--help"): stop("Run this as your normal user. It asks for a password when it needs one.")
+    if what in ("help", "-h", "--help"): print(__doc__)
+    elif what in ("version", "-v", "--version"): print("Ararya Shell", version())
+    elif what == "update": update()
+    elif what == "install":
+        extra = {"emulator": ("python3", "-I", SCRIPTS / "virt.py", "machines"), "virt-manager": ("python3", "-I", SCRIPTS / "virt.py", "setup"), "drivers": ("python3", "-I", SCRIPTS / "drivers.py", "fix"), "games": ("bash", SCRIPTS / "gaming.sh", "install")}
+        if more:
+            if more[0] not in extra: stop("Choose one of: " + ", ".join(extra))
+            sys.exit(run(*extra[more[0]]))
+        work = Path(tempfile.mkdtemp(prefix="ararya-"))
+        try:
+            src = source(work); code = install(src, *([] if shutil.which("sudo") and "ARARYA_SOURCE" not in os.environ and src != Path("/usr/share/ararya-shell") else ["--no-packages"]))
+        finally: shutil.rmtree(work, ignore_errors=True)
+        if code: sys.exit(code)
+        again(); say("Everything is in place. Your settings are as they were.")
+    elif what == "backup": backup(*more[:1])
+    elif what == "backups":
+        for f in backups(): print(time.strftime("%Y-%m-%d %H:%M", time.localtime(f.stat().st_mtime)), short(f))
+        if not backups(): print("None yet. Make one with: ararya backup")
+    elif what == "restore": bring(more[0]) if more else defaults()
+    elif what == "doctor": doctor()
+    elif what == "ask" and more: sys.exit(run("qs", "ipc", "call", "assist", "ask", " ".join(more)))
+    elif what == "open":
+        app = {"assistant": "assist"}.get((more or ["hub"])[0], (more or ["hub"])[0])
+        if app not in APPS: stop("There is: " + ", ".join(APPS))
+        sys.exit(run("qs", "ipc", "call", app, "toggle"))
+    elif what == "restart": sys.exit(run("bash", SCRIPTS / "restart.sh"))
+    else: stop(f"There is no command {what}.\n\n{__doc__}")
+try: main()
+except KeyboardInterrupt: stop("\nStopped.")

@@ -212,7 +212,7 @@ FloatingWindow {
                 Enter { of: pic; order: pic.index; dy: 40; tilt: -20 }
                 ClippingRectangle { id: frame; anchors { fill: parent; margins: pic.on ? 10 : 6 } radius: pic.on ? 28 : 18; color: Theme.surface
                     Behavior on anchors.margins { Anim { type: Anim.FastSpatial } } Behavior on radius { Anim { type: Anim.FastSpatial } }
-                    Image { anchors.fill: parent; source: Wallpapers.url(pic.modelData); sourceSize: Qt.size(560, 315); fillMode: Image.PreserveAspectCrop; asynchronous: true } }
+                    Image { anchors.fill: parent; source: Wallpapers.url(Wallpapers.picture(pic.modelData)); sourceSize: Qt.size(560, 315); fillMode: Image.PreserveAspectCrop; asynchronous: true } }
                 Rectangle { anchors { fill: frame; margins: -4 } visible: pic.on; radius: 31; color: "transparent"; border { width: 3; color: Theme.accent } }
                 MouseArea { readonly property bool navStop: true; readonly property int navRadius: 22; function press() { clicked(null); } anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Wallpapers.apply(pic.modelData) }
             }

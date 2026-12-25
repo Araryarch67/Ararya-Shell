@@ -192,7 +192,7 @@ Scope {
                             color: Theme.card
                             Image {
                                 anchors.fill: parent
-                                source: Wallpapers.url(Wallpapers.current)
+                                source: Wallpapers.url(Wallpapers.picture(Wallpapers.current))
                                 sourceSize: Qt.size(1280, 800)
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: false
