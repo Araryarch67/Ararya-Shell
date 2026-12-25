@@ -109,6 +109,6 @@ Singleton {
         id: ask
         running: true
         command: ["hyprctl", "binds", "-j"]
-        stdout: StdioCollector { onStreamFinished: { try { root.raw = JSON.parse(text); } catch (e) { console.warn("binds:", e); } } }
+        stdout: StdioCollector { onStreamFinished: { if (!text.startsWith("[")) return; try { root.raw = JSON.parse(text); } catch (e) { console.warn("binds:", e); } } }
     }
 }
