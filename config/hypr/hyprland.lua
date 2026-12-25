@@ -261,6 +261,7 @@ hl.config({
     misc = {
         allow_session_lock_restore = true, -- lets hyprlock take over if the lock screen crashes
         force_default_wallpaper = 0,
+        disable_splash_rendering = true,
         disable_hyprland_logo   = true,  -- the shell draws the wallpaper; without this the logo flashes first
         background_color        = "rgb(0c0d10)",
         key_press_enables_dpms  = true,  -- any key or a move of the mouse wakes a dark screen, also when hypridle has died
