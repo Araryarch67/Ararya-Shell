@@ -36,6 +36,7 @@ One click changes the colors of the shell and your apps together:
 **The shell**
 
 - **Bar, launcher, dashboard**: Pac-Man workspaces, apps, sums, commands and (after a `/`) files from one field, media, how busy the computer is, session menu and an audio visualizer.
+- **Screen edges and touchpad**: hover the right side for sound and light, pull it for the power buttons, pull again for quick settings, or scroll there for the volume. Swipe up with 3 fingers for all workspaces and with 4 for the launcher.
 - **Notification center** (`Super+Shift+A`): what you missed, by app, with buttons and replies that still work, and a do not disturb that ends by itself.
 - **Screen tools**: screenshots, drawing and hiding things on them, copying text out of a picture, a color picker, a screen recorder, and a clipboard history that skips what a password manager marks as secret.
 - **Screen sharing**: when an app wants to see your screen, you pick from live pictures of screens, windows and workspaces, or draw an area.
@@ -44,10 +45,9 @@ One click changes the colors of the shell and your apps together:
 **Settings without editing files**
 
 - **Check-up** looks for what people on Hyprland and Arch run into most: screen sharing, sleep, NVIDIA, sound, Bluetooth, clashing programs, missing letters, a full disk. Most findings come with a button that repairs them.
-- **Quick settings** (`Super+Z`, or hover the bottom right corner): notifications, Wi-Fi, Bluetooth, keep awake, night light, power mode, sliders.
+- **Quick settings** (`Super+Z`, or hover the lower right): notifications, Wi-Fi, Bluetooth, keep awake, night light, power mode, sliders.
 - **Window panel**: click the title in the bar for everything about that window: floating, tab groups, opacity, workspaces, and rules that stay.
 - **Media with lyrics** in the dashboard, line by line with the song.
-- **Ararya Assistant** (`Super+/`): describe what does not work. Google Gemini, or the Claude Code, OpenCode, Codex or Gemini CLI you already have, with several accounts if you like, reads the logs, finds the cause and offers repairs as buttons. Nothing runs until you press one.
 - **Displays** (`Super+P`): drag the screens to match your desk, with resolution, refresh rate, scale, HDR and more. Changes undo themselves unless you confirm.
 - **Wi-Fi and internet**: also for campus and office networks (WPA Enterprise with PEAP, TTLS or TLS, and eduroam), hotspot, VPN and DNS.
 - **Drivers**: which graphics drivers are missing, whether games and video use the right card, and setup for CUDA and Intel NPUs.
@@ -55,20 +55,38 @@ One click changes the colors of the shell and your apps together:
 - **Moving wallpapers**: videos and GIFs from Pictures/Wallpapers, which stand still behind a full screen, while locked and on battery.
 - **Themes**: colors from your wallpaper through matugen, or Catppuccin (Mocha, Macchiato, Frappé, Latte), Everblush, Everforest, Gruvbox, Tokyo Night, Nord, Rosé Pine, Dracula, Kanagawa and One Dark.
 
-**Apps**, all in Ararya Hub (`Super+H`)
-
-- **Fonts** (`Super+Shift+F`): see, install and remove fonts, and choose the ones for the desktop and the terminal.
-- **Game** (`Super+Shift+G`): your games of Steam, Epic, GOG, Amazon and Lutris in one place, Windows programs you add yourself, and your own PlayStation discs through emulators. Install and choose builds of Proton (GE, DW, CachyOS), turn GameMode and MangoHud on for a game, and have launchers and letters fit your screen.
-- **Disks**: create, format, merge and grow partitions. Changes are collected in a plan and only run after you confirm.
-- **Updates and Restore**: waiting updates, new versions of the shell, Arch news, and on btrfs a snapshot before every update that you can go back to.
-- **Monitor**: every processor core, memory, graphics card, disk, network and sensor, which app uses them and on which core, and a way to stop it.
-- **Dev**: dev servers and their ports, recent projects, and a clean-up for `node_modules`, Rust and Flutter builds, and package caches.
-- **Arcade** (`Super+O`): focus rounds, stages that put a set of apps back on their workspaces, and a high score with badges.
-- **Backup**: your home folder, encrypted, on an external disk every day. Uses restic.
-- **Phone**: files, clipboard and notifications between phone and computer. Uses KDE Connect and is off until you turn it on.
-- **Emulator**: Windows or Linux in QEMU, from an ISO file you bring. Keeps states to go back to, shares a folder, sets up virt-manager, and can hand a second graphics card to the machine.
-
 **Your other apps in the same style**: Dolphin with its own folder and line icons, Firefox without ads and widgets, VLC with a wavy progress bar, kitty, Neovim set up for web development, Vim, and GTK and Qt apps in general.
+
+## Ararya Hub
+
+Press `Super+H` for every Ararya app, the quick tools and all settings in one window. Type to search, `Enter` opens the first result.
+
+| App | What it does |
+| --- | --- |
+| **Settings** | Everything about the computer and the shell without editing files: Wi-Fi, Bluetooth, sound, screens, drivers, colors, mouse cursor, shortcuts, and a Check-up that repairs common problems. |
+| **Updates** (`Super+U`) | Waiting packages from Arch and the AUR, firmware, new versions of the shell, and Arch news to read first. |
+| **Monitor** (`Ctrl+Shift+Esc`) | Every processor core, memory, graphics card, disk, network and sensor. Shows which app uses them and can stop it. |
+| **Disks** | Create, format, merge and grow partitions, and see how healthy a disk is. Changes wait in a plan and only run after you confirm. |
+| **Fonts** (`Super+Shift+F`) | See, install and remove fonts, and choose the ones for the desktop and the terminal. |
+| **Game** (`Super+Shift+G`) | Your games in one place: Steam, Lutris, Epic, GOG and Amazon through Heroic, Windows programs you add, and your own PlayStation discs through emulators. Installs Proton (GE, DW, CachyOS), turns on GameMode and MangoHud per game, and sets up Vulkan with one button. |
+| **Emulator** (`Super+G`) | Windows or Linux in a window with QEMU, from an ISO file you bring. Keeps states to go back to, shares a folder, sets up virt-manager, and can hand a second graphics card to the machine. |
+| **Assistant** (`Super+/`) | Describe what does not work. Google Gemini, or the Claude Code, OpenCode, Codex or Gemini CLI you already have, reads the logs, finds the cause and offers repairs as buttons. Nothing runs until you press one. |
+| **Dev** (`Super+C`) | Dev servers and their ports, recent projects, and a clean-up for `node_modules`, Rust and Flutter builds, and package caches. |
+| **Backup** | Your home folder, encrypted, on an external disk every day. Uses restic. |
+| **Restore** | On btrfs, a snapshot of the system before every update that you can go back to. |
+| **Phone** | Files, clipboard and notifications between phone and computer, also those of calls and messages. Uses KDE Connect and is off until you turn it on. |
+| **Arcade** (`Super+O`) | Focus rounds, stages that put a set of apps back on their workspaces, and a high score with badges. |
+
+The quick tools below them:
+
+| Tool | What it does |
+| --- | --- |
+| **Wallpaper**, **More wallpapers** | Choose one of yours, or download from Wallpaper-Bank |
+| **Screenshot**, **Record** | A picture of an area, or a video of the screen |
+| **Text from screen**, **Pick a color** | Copy the words in a picture, or the color under the pointer |
+| **Clipboard**, **Emoji** | What you copied before, and every emoji |
+| **Night light** | Warmer colors, on or off |
+| **Shortcuts**, **Screens** | All keys with search, and how your screens are arranged |
 
 ## Install
 
@@ -124,7 +142,7 @@ files in `~/.config/quickshell` are moved to the backup folder. The history is i
 | `Super + Shift + T` / `C` | Copy text from the screen, pick a color |
 | `Super + Shift + R` | Record the screen, and stop |
 | `Super + N` | Night light |
-| `Super + Z` | Quick settings, or hover the bottom right corner |
+| `Super + Z` | Quick settings, or hover the lower right |
 | `Super + /` | Ararya Assistant |
 | `Super + U` / `G` / `C` | Updates, Emulator, Dev |
 | `Ctrl + Shift + Esc` | Monitor |
