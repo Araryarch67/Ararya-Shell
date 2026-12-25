@@ -466,13 +466,13 @@ hl.window_rule({
     float = true, center = true,
 })
 
--- A game is only the game: no border, round corners or shadow. Most games do not say that they are one,
+-- A game is only the game: no border, round corners, shadow, blur or dimming. Most games do not say that they are one,
 -- so Steam, gamescope, Minecraft and Windows programs (Lutris, Heroic, Wine) go by their class
 for name, match in pairs({
     ["game-plain"]       = { content = "game" },
     ["game-plain-class"] = { class = "^(steam_app_.*|gamescope|[Mm]inecraft.*|.*\\.exe)$" },
 }) do
-    hl.window_rule({ name = name, match = match, border_size = 0, rounding = 0, no_shadow = true })
+    hl.window_rule({ name = name, match = match, border_size = 0, rounding = 0, no_shadow = true, no_blur = true, no_dim = true, decorate = false })
 end
 
 -- The mouse stays inside a game that fills the screen

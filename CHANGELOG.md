@@ -7,6 +7,7 @@
 
 ### Fixed
 - Steam games are shown there with their own name and icon.
+- Games are never blurred or dimmed, whatever you choose for other windows.
 
 ## 1.5.1
 
