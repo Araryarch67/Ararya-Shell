@@ -5,7 +5,8 @@ import Quickshell.Wayland
 import qs.config
 import qs.services
 
-// The visualizer on the desktop. With an app open it moves in front of it, see-through; never over a full screen.
+// The visualizer on the desktop, above the wallpaper and behind every window. It keeps going while apps are open:
+// it shows between them, around floating ones and through transparent ones. Only a full screen stops it.
 // Clicks pass through it.
 PanelWindow {
     id: win
@@ -13,15 +14,13 @@ PanelWindow {
     readonly property real sh: screen?.height ?? 1
     readonly property var windows: Hyprland.monitorFor(screen)?.activeWorkspace?.toplevels.values ?? []
     readonly property bool full: windows.some(w => w.lastIpcObject?.fullscreen > 1)
-    readonly property bool over: Config.s.vizOver && windows.length > 0 && !full
-    readonly property bool covered: full || !over && windows.some(w => !w.lastIpcObject?.floating || w.lastIpcObject.fullscreen > 0)
-    readonly property bool seen: Config.s.viz && !Config.saving && !covered && !Shell.placing
+    readonly property bool seen: Config.s.viz && !Config.saving && !full && !Shell.placing
 
     visible: Config.s.viz && !Config.saving && !Shell.placing
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "ararya-visualizer"
-    WlrLayershell.layer: over && Shell.open === "" ? WlrLayer.Top : WlrLayer.Bottom     // menus of the shell stay in front
+    WlrLayershell.layer: WlrLayer.Bottom
     mask: Region {}
     implicitWidth: Math.round(sw * Config.s.vizW)
     implicitHeight: Math.round(sh * Config.s.vizH)
@@ -40,5 +39,5 @@ PanelWindow {
             if (["openwindow", "movewindowv2", "changefloatingmode", "fullscreen", "workspacev2"].includes(ev.name)) Hyprland.refreshToplevels();
         }
     }
-    Loader { anchors.fill: parent; active: win.seen; opacity: win.over ? Config.s.vizFade : 1; Behavior on opacity { NumberAnimation { duration: 400 } } sourceComponent: VizView {} }
+    Loader { anchors.fill: parent; active: win.seen; sourceComponent: VizView {} }
 }

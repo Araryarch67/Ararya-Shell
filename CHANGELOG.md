@@ -11,7 +11,7 @@
 
 ### Changed
 - A wallpaper hangs as soon as you stop at it, and its colors come along. Turn "Colors follow the wallpaper" off under Colors to keep a fixed theme.
-- The visualizer also shows in front of apps, see-through and without catching clicks. It hides while something is full screen.
+- The visualizer keeps going behind open apps, and shows between and around them. It stops only while something is full screen.
 - Thicker window borders.
 
 ### Fixed

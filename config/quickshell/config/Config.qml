@@ -83,8 +83,6 @@ Singleton {
             property int nightTemp: 4000
             property bool welcome: false          // set by the installer: greet once
             property bool viz: true              // desktop visualizer
-            property bool vizOver: true          // also in front of apps
-            property real vizFade: 0.55          // how strong it is there
             property string vizStyle: "bars"
             property int vizBars: 48
             property bool firefox: false         // our look in Firefox, scripts/firefox.py
