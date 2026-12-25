@@ -8,10 +8,10 @@ Column {
     Group {
         title: "Screen edges"
         SetToggle { title: "Dashboard"; note: "Hover the middle of the top edge, or drag it down"; key: "peek" }
-        SetToggle { title: "Notifications"; note: "Hover the top right corner, or drag it into the screen"; key: "peekNotes" }
-        SetToggle { title: "Sound and light"; note: "Hover the middle of the right edge. Pull it for the power buttons, and pull again for quick settings"; key: "peekSide" }
+        SetToggle { title: "Sound and light"; note: "Hover the middle of the right edge. Pull it for the power buttons, and pull again for the notifications. One long pull, or holding it there, brings everything."; key: "peekSide" }
+        SetToggle { title: "Power and sound beside notifications"; note: "They stay to the left of the sidebar. Drag them to the right to hide them, and pull the sidebar to bring them back"; key: "sideKeys" }
         SetToggle { title: "Quick settings"; note: "Hover the lower right, along the bottom or the side"; key: "peekQuick" }
-        SetRow { title: "Always there"; note: "Drag or scroll up at the bottom: launcher. Scroll at the top left: workspaces. Scroll on the right: volume, and higher up brightness. Drag a panel back to its edge to close it" }
+        SetRow { title: "Always there"; note: "Drag or scroll up at the bottom: launcher. Drag the top right corner: notifications. Scroll at the top left: workspaces. Scroll on the right: volume, and higher up brightness. Drag a panel back to its edge to close it" }
         SetRow { title: "Touchpad"; note: "3 fingers up: all workspaces, down: dashboard. 4 fingers up: launcher, down: quick settings, left and right: volume"; Btn { icon: "swipe"; word: "Change"; onClicked: Shell.setUp("gestures") } }
     }
     Group {

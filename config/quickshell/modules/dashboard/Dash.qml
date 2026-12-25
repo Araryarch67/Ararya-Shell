@@ -139,18 +139,19 @@ Item {
         radius: 48
         Cover {
             id: cover
-            anchors { top: parent.top; topMargin: 22; horizontalCenter: parent.horizontalCenter }
-            size: 156
+            anchors { top: parent.top; topMargin: 20; horizontalCenter: parent.horizontalCenter }
+            size: 144
         }
         Column {
-            anchors { top: cover.bottom; topMargin: 14; horizontalCenter: parent.horizontalCenter }
+            anchors { top: cover.bottom; topMargin: 10; horizontalCenter: parent.horizontalCenter }
             width: 168
-            spacing: 8
+            spacing: 4
             component Line: Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight }
             Line { text: Media.player ? (Media.player.trackTitle || "Untitled") : "No media"; color: Theme.accent; bold: true; font { pixelSize: Theme.px(15) } }
             Line { visible: text !== ""; text: Media.player?.trackAlbum ?? ""; color: Theme.dim; font.pixelSize: Theme.px(12) }
             Line { visible: text !== ""; text: Media.player?.trackArtist ?? ""; color: Theme.variant }
         }
-        Controls { anchors { bottom: parent.bottom; bottomMargin: 28; horizontalCenter: parent.horizontalCenter } }
+        Controls { anchors { bottom: dancer.top; bottomMargin: 16; horizontalCenter: parent.horizontalCenter } }
+        Dancer { id: dancer; anchors { bottom: parent.bottom; bottomMargin: 24; horizontalCenter: parent.horizontalCenter } }
     }
 }

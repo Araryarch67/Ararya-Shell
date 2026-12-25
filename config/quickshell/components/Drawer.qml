@@ -12,9 +12,13 @@ Item {
     property Component content
     property alias panel: panel
     property alias hovered: hover.hovered
+    property alias grabbed: grab.pressed
 
     signal pulled()                      // dragged further into the screen
+    signal held()                        // the same drag goes on, or you keep holding it there
+    property var away: null              // what happens when it is dragged back, instead of closing everything
     property bool low: false             // with edge "right": down in the corner
+    property bool tall: false            // with edge "right": from the top of the screen to the bottom
     property real inset: 0               // with edge "right": another panel is between this one and the edge
     property bool quiet: false           // leaves the keyboard to the other panel
     readonly property bool side: edge === "right"
@@ -31,6 +35,11 @@ Item {
     readonly property real corner: Math.max(0, Math.min(Theme.radius * (1 + 1.4 * Math.max(0, 1 - spread)), depth))
     Behavior on spread { Anim { duration: (root.open ? 680 : 420) * Config.speed; easing.bezierCurve: root.open ? [0.3, 0.1, 0.1, 1.06, 0.6, 1.015, 0.75, 1, 0.9, 1, 1, 1] : [0.3, 0, 0.3, 1, 1, 1] } }
 
+    // the keyboard comes back to it when the other panel leaves
+    function take() { if (open && !quiet && loader.item) loader.item.forceActiveFocus(); }
+    onOpenChanged: take()
+    onQuietChanged: take()
+
     anchors.fill: parent
     Behavior on offsetScale { Anim { type: Config.calm ? Anim.Effects : Anim.Spatial } }
 
@@ -45,7 +54,7 @@ Item {
         Behavior on color { CAnim {} }
 
         width: root.side ? bodyW + root.tail : bodyW * root.neck
-        height: root.side ? bodyH * root.neck : bodyH + root.tail
+        height: root.tall ? root.height - 2 * Theme.frame : root.side ? bodyH * root.neck : bodyH + root.tail
         property real bodyW: w
         property real bodyH: h
         Behavior on bodyW { enabled: panel.animate; Anim {} }
@@ -57,9 +66,9 @@ Item {
             : (root.edge === "top" ? Theme.frame - root.tail - (bodyH + Theme.frame) * root.slide + tug
                 : root.height - Theme.frame - bodyH + (bodyH + Theme.frame) * root.slide - tug)
 
-        topLeftRadius: root.edge === "top" ? 0 : Theme.radius
+        topLeftRadius: root.edge === "top" || root.tall ? 0 : Theme.radius
         topRightRadius: root.edge === "bottom" ? Theme.radius : 0
-        bottomLeftRadius: root.edge === "bottom" || root.low ? 0 : Theme.radius
+        bottomLeftRadius: root.edge === "bottom" || root.low || root.tall ? 0 : Theme.radius
         bottomRightRadius: root.edge === "top" ? Theme.radius : 0
 
         HoverHandler { id: hover }
@@ -71,16 +80,18 @@ Item {
             anchors.fill: parent
             property point from
             property bool done: false
+            property real d: 0
+            Timer { id: hold; interval: 600; onTriggered: if (grab.d > 70) root.held() }
             function way(m) { const p = mapToItem(root, m.x, m.y); return root.side ? from.x - p.x : root.edge === "top" ? p.y - from.y : from.y - p.y; }
             onPressed: m => { from = mapToItem(root, m.x, m.y); done = false; back.stop(); }
             onPositionChanged: m => {
-                if (done) return;
-                const d = way(m);
+                d = way(m);
+                if (done) { if (hold.running && d > 270) { hold.stop(); root.held(); } return; }
                 panel.tug = Config.calm ? 0 : Math.max(-30, Math.min(34, d * 0.35));
-                if (d > 70) { done = true; back.restart(); root.pulled(); } else if (d < -70) { done = true; back.restart(); Shell.close(); }
+                if (d > 70) { done = true; back.restart(); root.pulled(); hold.start(); } else if (d < -70) { done = true; back.restart(); if (root.away) root.away(); else Shell.close(); }
             }
-            onReleased: back.restart()
-            onCanceled: back.restart()
+            onReleased: { hold.stop(); back.restart(); }
+            onCanceled: { hold.stop(); back.restart(); }
         }
 
         // isi dipotong mengikuti panel selama ukurannya berubah
@@ -117,15 +128,15 @@ Item {
     Corner {
         opacity: root.veil
         size: root.shown ? root.corner : 0
-        rotation: root.edge === "top" ? 90 : 180
-        x: root.side ? root.width - Theme.frame - root.inset - size : panel.x - size
-        y: root.side ? panel.y - size : (root.edge === "top" ? Theme.frame : root.height - Theme.frame - size)
+        rotation: root.edge === "top" || root.tall ? 90 : 180
+        x: root.tall ? panel.x - size : root.side ? root.width - Theme.frame - root.inset - size : panel.x - size
+        y: root.tall ? Theme.frame : root.side ? panel.y - size : (root.edge === "top" ? Theme.frame : root.height - Theme.frame - size)
     }
     Corner {
         opacity: root.veil
         size: root.shown ? root.corner : 0
-        rotation: root.edge === "top" ? 0 : (root.edge === "bottom" ? 270 : root.low ? 180 : 90)
-        x: root.low ? panel.x - size : root.side ? root.width - Theme.frame - root.inset - size : panel.x + panel.width
-        y: root.low ? root.height - Theme.frame - size : root.side ? panel.y + panel.height : (root.edge === "top" ? Theme.frame : root.height - Theme.frame - size)
+        rotation: root.edge === "top" ? 0 : (root.edge === "bottom" ? 270 : root.low || root.tall ? 180 : 90)
+        x: root.low || root.tall ? panel.x - size : root.side ? root.width - Theme.frame - root.inset - size : panel.x + panel.width
+        y: root.low || root.tall ? root.height - Theme.frame - size : root.side ? panel.y + panel.height : (root.edge === "top" ? Theme.frame : root.height - Theme.frame - size)
     }
 }

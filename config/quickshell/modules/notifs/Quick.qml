@@ -9,12 +9,11 @@ import qs.components
 import qs.services
 import qs.modules.popouts
 
-// The bottom right corner: what came in, and the switches you use most
+// The bottom right corner: the switches you use most
 FocusScope {
     id: root
-    property real room: 900
     implicitWidth: 400
-    implicitHeight: news.implicitHeight + 16 + knobs.implicitHeight
+    implicitHeight: knobs.implicitHeight
     focus: true
     Keys.onPressed: ev => nav.press(ev)
     Keys.onReleased: ev => nav.release(ev)
@@ -29,8 +28,6 @@ FocusScope {
     PwObjectTracker { objects: Pipewire.defaultAudioSource ? [Pipewire.defaultAudioSource] : [] }
     function go(f) { Shell.close(); Shell.later(f); }       // the panel leaves first
     function side(name) { Shell.close(); Shell.later(() => Shell.popout(name)); }
-
-    Center { id: news; slim: true; width: parent.width; height: implicitHeight; room: Math.max(170, root.room - knobs.implicitHeight - 16) }
 
     // wide: the switch on the left, the list behind the arrow
     component Wide: Rectangle {
@@ -85,10 +82,7 @@ FocusScope {
 
     Column {
         id: knobs
-        anchors { top: news.bottom; topMargin: 16 }
         width: parent.width; spacing: 8
-        Rectangle { width: parent.width; height: 1; color: Theme.line }
-        Item { width: 1; height: 1 }
         Row {
             spacing: 8
             Wide {

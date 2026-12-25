@@ -68,6 +68,7 @@ fi
 
 echo "== broken settings"
 q=$XDG_CONFIG_HOME/quickshell; mkdir -p "$q" "$T/run"; printf '#!/bin/sh\nexit 0\n' | tee "$T/bin/qs" > "$T/bin/notify-send"; chmod +x "$T/bin/qs" "$T/bin/notify-send"
+export DBUS_SESSION_BUS_ADDRESS=unix:path=/nowhere       # its message comes after this test is gone, and is not for you
 echo '{"a": 1}' > "$q/settings.json"; XDG_RUNTIME_DIR=$T/run sh "$S/run.sh"; echo '{"a":' > "$q/settings.json"; XDG_RUNTIME_DIR=$T/run sh "$S/run.sh"
 grep -q '"a": 1' "$q/settings.json" && [ -e "$q/settings.json.broken" ] && ok "the last good ones come back" || no "settings"
 

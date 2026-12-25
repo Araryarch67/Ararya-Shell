@@ -10,10 +10,10 @@ import qs.modules.settings
 FocusScope {
     id: root
     property real room: 900
-    property bool slim: false       // in the corner, with the switches below
+    readonly property int few: 3     // of one app, before you ask for the rest
     readonly property bool none: Notifs.history.length === 0
-    implicitWidth: 400
-    implicitHeight: top.height + 14 + (none ? (slim ? 104 : 210) : Math.min(room - top.height - 14, body.height))
+    implicitWidth: 460
+    implicitHeight: room
     focus: true
     Keys.onPressed: ev => nav.press(ev)
     Keys.onReleased: ev => nav.release(ev)
@@ -37,7 +37,6 @@ FocusScope {
         }
         Rectangle {
             id: calm
-            visible: !root.slim
             width: parent.width; height: Notifs.dnd ? 104 : 58; radius: 22; clip: true
             color: Notifs.dnd ? Theme.selected : Theme.card
             Behavior on height { Anim {} }
@@ -117,7 +116,7 @@ FocusScope {
                             Row {
                                 anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } spacing: 2
                                 Rectangle {
-                                    visible: group.notes.length > 1
+                                    visible: group.notes.length > root.few
                                     width: more.implicitWidth + 40; height: 28; radius: 14; color: Theme.surface
                                     Label { id: more; x: 12; anchors.verticalCenter: parent.verticalCenter; text: group.notes.length; bold: true; font.pixelSize: Theme.px(12); color: Theme.variant }
                                     Icon { anchors { right: parent.right; rightMargin: 7; verticalCenter: parent.verticalCenter } text: "expand_more"; size: 17; color: Theme.variant; rotation: group.wide ? 180 : 0; Behavior on rotation { Anim {} } }
@@ -127,7 +126,7 @@ FocusScope {
                             }
                         }
                         Repeater {
-                            model: ScriptModel { values: group.wide ? group.notes : group.notes.slice(0, 1) }
+                            model: ScriptModel { values: group.wide ? group.notes : group.notes.slice(0, root.few) }
                             NoteRow { width: inside.width; age: root.ago(modelData.time) }
                         }
                     }
@@ -136,10 +135,10 @@ FocusScope {
         }
     }
     Column {
-        anchors { horizontalCenter: parent.horizontalCenter; top: top.bottom; topMargin: root.slim ? 6 : 56 } spacing: root.slim ? 10 : 24
+        anchors { horizontalCenter: parent.horizontalCenter; top: top.bottom; topMargin: (root.height - top.height) / 2 - 90 } spacing: 24
         opacity: root.none ? 1 : 0; visible: opacity > 0
         Behavior on opacity { Anim { type: Anim.Effects } }
-        Rara { anchors.horizontalCenter: parent.horizontalCenter; size: root.slim ? 54 : 72; mood: "sleep" }
+        Rara { anchors.horizontalCenter: parent.horizontalCenter; size: 72; mood: "sleep" }
         Label { anchors.horizontalCenter: parent.horizontalCenter; text: "All quiet in the arcade"; color: Theme.dim }
     }
 }

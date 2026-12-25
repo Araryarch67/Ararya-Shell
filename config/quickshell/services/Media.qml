@@ -16,6 +16,44 @@ Singleton {
         const m = Math.floor(s / 60) % 60, h = Math.floor(s / 3600);
         return `${h ? h + ":" + String(m).padStart(2, "0") : m}:${String(s % 60).padStart(2, "0")}`;
     }
+    // ---- shuffle and repeat. Riflay does not take them the common way (MPRIS), but its own command does
+    readonly property bool riflay: player?.identity === "Riflay" && rif !== null
+    property var rif: null                 // { shuffle, repeat }, as Riflay tells it
+    readonly property bool canShuffle: riflay || (player?.shuffleSupported ?? false) && player.canControl
+    readonly property bool canLoop: riflay || player?.identity !== "Riflay" && (player?.loopSupported ?? false) && player.canControl
+    readonly property bool shuffled: riflay ? rif.shuffle : player?.shuffle ?? false
+    readonly property string loop: riflay ? rif.repeat : player?.loopState === MprisLoopState.Track ? "one" : player?.loopState === MprisLoopState.Playlist ? "all" : "off"
+    function shuffle() { if (riflay) tell("shuffle", !rif.shuffle, rif.shuffle ? "off" : "on"); else player.shuffle = !player.shuffle; }
+    function repeat() {
+        const next = ({ off: "all", all: "one", one: "off" })[loop];
+        if (riflay) tell("repeat", next, next);
+        else player.loopState = next === "all" ? MprisLoopState.Playlist : next === "one" ? MprisLoopState.Track : MprisLoopState.None;
+    }
+    property var orders: []
+    function tell(what, value, word) {
+        rif = Object.assign({}, rif, { [what]: value });       // the button answers at once, Riflay a moment later
+        orders = orders.filter(o => o[0] !== what).concat([[what, word]]);
+        ask();
+    }
+    function ask() {
+        if (cli.running) return;
+        const o = orders[0] ?? ["status"];
+        orders = orders.slice(1);
+        cli.command = ["riflay-cli", "--timeout", "4", ...o]; cli.running = true;
+    }
+    Process {
+        id: cli
+        stdout: StdioCollector { id: told }
+        onExited: {
+            if (root.orders.length) { root.ask(); return; }
+            try { const r = JSON.parse(told.text).result; root.rif = { shuffle: r.shuffle === true, repeat: r.repeat ?? "off" }; } catch (e) { root.rif = null; }
+        }
+    }
+    Timer {
+        interval: 2000; repeat: true; triggeredOnStart: true
+        running: Shell.open === "dashboard" && Shell.tab === 1 && root.player?.identity === "Riflay"
+        onTriggered: root.ask()
+    }
     // the words: only while you look at them
     property var lyrics: null
     property bool searching: false

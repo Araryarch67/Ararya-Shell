@@ -36,8 +36,8 @@ One click changes the colors of the shell and your apps together:
 **The shell**
 
 - **Bar, launcher, dashboard**: Pac-Man workspaces, apps, sums, commands and (after a `/`) files from one field, media, how busy the computer is, session menu and an audio visualizer.
-- **Screen edges and touchpad**: hover the right side for sound and light, pull it for the power buttons, pull again for quick settings, or scroll there for the volume. Swipe up with 3 fingers for all workspaces and with 4 for the launcher.
-- **Notification center** (`Super+Shift+A`): what you missed, by app, with buttons and replies that still work, and a do not disturb that ends by itself.
+- **Screen edges and touchpad**: hover the right side for sound and light, pull it for the power buttons, pull again for the notifications, or scroll there for the volume. Swipe up with 3 fingers for all workspaces and with 4 for the launcher.
+- **Notification center** (`Super+Shift+A`, or pull the power buttons): a sidebar as high as the screen with what you missed, by app, with buttons and replies that still work, and a do not disturb that ends by itself.
 - **Screen tools**: screenshots, drawing and hiding things on them, copying text out of a picture, a color picker, a screen recorder, and a clipboard history that skips what a password manager marks as secret.
 - **Screen sharing**: when an app wants to see your screen, you pick from live pictures of screens, windows and workspaces, or draw an area.
 - **Dialogs of the system**: passwords, opening and saving files, choosing an app and error messages all have the same style, and so does the lock screen.
@@ -45,7 +45,7 @@ One click changes the colors of the shell and your apps together:
 **Settings without editing files**
 
 - **Check-up** looks for what people on Hyprland and Arch run into most: screen sharing, sleep, NVIDIA, sound, Bluetooth, clashing programs, missing letters, a full disk. Most findings come with a button that repairs them.
-- **Quick settings** (`Super+Z`, or hover the lower right): notifications, Wi-Fi, Bluetooth, keep awake, night light, power mode, sliders.
+- **Quick settings** (`Super+Z`, or hover the lower right): Wi-Fi, Bluetooth, keep awake, night light, power mode, sliders.
 - **Window panel**: click the title in the bar for everything about that window: floating, tab groups, opacity, workspaces, and rules that stay.
 - **Media with lyrics** in the dashboard, line by line with the song.
 - **Displays** (`Super+P`): drag the screens to match your desk, with resolution, refresh rate, scale, HDR and more. Changes undo themselves unless you confirm.

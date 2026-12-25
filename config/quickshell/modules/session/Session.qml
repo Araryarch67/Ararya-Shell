@@ -7,7 +7,9 @@ import qs.services
 // Tombol 80x80 seperti caelestia-shell, dengan Rara di tengah. Semua kecuali tidur perlu ditekan dua kali.
 FocusScope {
     id: root
-    property int index: 0
+    property bool quiet: false       // beside the notifications: nothing is chosen until you point at it
+    property int index: quiet ? -1 : 0
+    onQuietChanged: index = quiet ? -1 : 0
     property int armed: -1
     implicitWidth: 80
     implicitHeight: col.implicitHeight
@@ -39,7 +41,7 @@ FocusScope {
         spacing: 16
         PowerKey { index: 0; menu: root }
         PowerKey { index: 1; menu: root }
-        // pull her, or anything beside the buttons, to the left for the quick settings
+        // pull her, or anything beside the buttons, to the left for the notifications
         Item {
             width: 80; height: 84
             Rara { anchors.centerIn: parent; size: 62; mood: root.armed >= 0 ? "worry" : root.index === 2 ? "sleep" : "happy" }
