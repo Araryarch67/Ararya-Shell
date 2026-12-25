@@ -3,7 +3,21 @@
 ## 1.5.1
 
 ### New
+- **Ararya Game** (`Super+Shift+G`): your games in one place, from Steam, from Epic, GOG and Amazon through Heroic, from Lutris, and Windows programs you add yourself. Choose how each one runs. Install and remove Proton-GE, DW-Proton and Proton-CachyOS, each checked against its checksum. Turn on GameMode, MangoHud or the NVIDIA card per game, and set what MangoHud shows. Launchers and menus of Windows games are drawn at the size of your screen, with letters that fit, and clicks land where you point.
+- **PlayStation** in Ararya Game: choose the folder with your own discs, and it finds out whether each is for PlayStation 1, 2, 3, 4 or PSP. Installed PS3 and Vita games show up too. They run in DuckStation, PCSX2, RPCS3, shadPS4, PPSSPP and Vita3K, which it helps you install. The BIOS and the games are yours to bring.
+- **Vulkan and the rest with one button**, under Tools: it asks your graphics cards whether they answer, and sets up what is missing, such as drivers for older games, multilib and GameMode. A terminal shows every step first.
+- **Mouse cursor** in Settings, Appearance. Bibata Modern Ice is the new default, unless you had chosen another. Six kinds of Bibata, every theme you have, and four sizes.
+- **Screen edges do more**. Hover the right side for sound and light, pull it for the power buttons with Rara, and pull again for quick settings. Quick settings open from the whole lower right, notifications from the top right. Drag up at the bottom for the launcher, scroll on the right for the volume, and drag a panel back to close it.
+- **Touchpad gestures**: 3 fingers up for all workspaces and down for the dashboard, 4 fingers up for the launcher, down for quick settings, left and right for the volume.
+- **The panel of a window** is larger, with a live picture and more places to put it. Settings moved from the bar to quick settings.
+- **A new visualizer**, drawn on the graphics card, with a glow, peaks that fall and a reflection. Three new styles: Blocks, Ribbon and Orb. Settings shows it live, also without music.
+- **Background apps**: the bar shows three at most. The rest are behind a button with their names and menus, and a pin decides which stay in the bar.
+- **fastfetch** in the terminal has boxes that are closed on all sides.
 - **Games have no border**, round corners or shadow, so only the game is there. This goes for Steam, Minecraft, gamescope and Windows games from Lutris, Heroic or Wine.
+
+### Fixed
+- A click on the name of the window in the bar did nothing.
+- HDR made normal apps dim, and black boxes could flicker. Their brightness is now chosen in nits, and starts brighter on laptops.
 
 ## 1.5.0
 

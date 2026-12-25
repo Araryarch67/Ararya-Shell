@@ -115,17 +115,18 @@ FocusScope {
         }
         Row {
             width: parent.width; spacing: 3
-            Knob { at: 0; of: 5; icon: "bedtime"; word: "Night"; on: Night.on; onClicked: Night.toggle() }
-            Knob { at: 1; of: 5; icon: root.mic?.muted ? "mic_off" : "mic"; word: "Mic"; on: !!root.mic && !root.mic.muted; enabled: !!root.mic; onClicked: root.mic.muted = !root.mic.muted }
-            Knob { at: 2; of: 5; icon: "radio_button_checked"; word: Recorder.on ? Recorder.clock : "Record"; on: Recorder.on; onClicked: Recorder.on ? Recorder.stop() : root.go(() => Shell.shot("record")) }
-            Knob { at: 3; of: 5; icon: "screenshot_region"; word: "Capture"; onClicked: root.go(() => Shell.shot("area")) }
+            Knob { at: 0; of: 6; icon: "bedtime"; word: "Night"; on: Night.on; onClicked: Night.toggle() }
+            Knob { at: 1; of: 6; icon: root.mic?.muted ? "mic_off" : "mic"; word: "Mic"; on: !!root.mic && !root.mic.muted; enabled: !!root.mic; onClicked: root.mic.muted = !root.mic.muted }
+            Knob { at: 2; of: 6; icon: "radio_button_checked"; word: Recorder.on ? Recorder.clock : "Record"; on: Recorder.on; onClicked: Recorder.on ? Recorder.stop() : root.go(() => Shell.shot("record")) }
+            Knob { at: 3; of: 6; icon: "screenshot_region"; word: "Capture"; onClicked: root.go(() => Shell.shot("area")) }
             Knob {
-                at: 4; of: 5
+                at: 4; of: 6
                 readonly property int mode: PowerProfiles.profile
                 icon: mode === PowerProfile.PowerSaver ? "energy_savings_leaf" : mode === PowerProfile.Performance ? "speed" : "balance"
                 word: mode === PowerProfile.PowerSaver ? "Saver" : mode === PowerProfile.Performance ? "Fast" : "Balanced"
                 onClicked: PowerProfiles.profile = mode === PowerProfile.PowerSaver ? PowerProfile.Balanced : mode === PowerProfile.Balanced && PowerProfiles.hasPerformanceProfile ? PowerProfile.Performance : PowerProfile.PowerSaver
             }
+            Knob { at: 5; of: 6; icon: "settings"; word: "Settings"; onClicked: root.go(() => Shell.settings = true) }
         }
         Level { icon: Sys.volumeIcon; value: Sys.volume / 100; off: Sys.muted; onMoved: v => Sys.setVolume(v); onScrolled: s => Sys.changeVolume(s); onIconClicked: Sys.toggleMute() }
         Level { visible: Sys.lightMax > 0; icon: Sys.lightIcon; value: Sys.light / 100; onMoved: v => Sys.setLight(v); onScrolled: s => Sys.setLight(Sys.light / 100 + s * 0.05) }

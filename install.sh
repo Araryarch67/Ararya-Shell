@@ -190,6 +190,7 @@ for file in "${!before[@]}"; do
 done
 mkdir -p "$(dirname "$known")"
 for file in "${!now[@]}"; do printf '%s %s\n' "${now[$file]}" "$file"; done > "$known.part"; mv "$known.part" "$known"
+touch "$conf/quickshell/shell.qml"       # a running shell loads again now that every file is there
 
 # the portal for screen sharing reads its settings only when it starts; one that is sharing right now is left alone
 share="$conf/hypr/xdph.conf"

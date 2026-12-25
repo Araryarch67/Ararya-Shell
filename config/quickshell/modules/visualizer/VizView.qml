@@ -1,95 +1,38 @@
 import QtQuick
-import QtQuick.Shapes
+import Quickshell
 import qs.config
 import qs.services
 
-// Draws the sound levels in the chosen style, in the wallpaper colors
-Item {
+// Draws the sound levels in the chosen style, in the wallpaper colors, with one shader (spectrum.frag)
+ShaderEffect {
     id: root
-    readonly property string style: Config.s.vizStyle
-    readonly property bool mirror: Config.s.vizMirror
-    readonly property int count: Spectrum.bands
-    readonly property real slot: width / Math.max(1, count)
-    readonly property real thick: Math.max(2, slot * 0.55)
-    readonly property real side: Math.min(width, height)
-
-    function level(i) {
-        const n = count;
-        // mirrored: bass in the middle, treble on both ends
-        const at = mirror ? Math.min(n - 1, Math.floor(Math.abs(i - (n - 1) / 2) * 2)) : i;
-        return Spectrum.levels[at] ?? 0;
-    }
-    function tone(i) {
-        const t = mirror ? Math.abs(i / Math.max(1, count - 1) - 0.5) * 2 : i / Math.max(1, count - 1);
-        const a = Theme.accent, b = Theme.accent2;
-        return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1);
-    }
-
+    readonly property var styles: ["bars", "split", "dots", "blocks", "wave", "ribbon", "radial", "orb"]
+    function pack(list, k) { const v = i => list[k * 16 + i] ?? 0; return Qt.matrix4x4(v(0), v(1), v(2), v(3), v(4), v(5), v(6), v(7), v(8), v(9), v(10), v(11), v(12), v(13), v(14), v(15)); }
+    readonly property var l0: pack(Spectrum.levels, 0)
+    readonly property var l1: pack(Spectrum.levels, 1)
+    readonly property var l2: pack(Spectrum.levels, 2)
+    readonly property var l3: pack(Spectrum.levels, 3)
+    readonly property var l4: pack(Spectrum.levels, 4)
+    readonly property var l5: pack(Spectrum.levels, 5)
+    readonly property var p0: pack(Spectrum.peaks, 0)
+    readonly property var p1: pack(Spectrum.peaks, 1)
+    readonly property var p2: pack(Spectrum.peaks, 2)
+    readonly property var p3: pack(Spectrum.peaks, 3)
+    readonly property var p4: pack(Spectrum.peaks, 4)
+    readonly property var p5: pack(Spectrum.peaks, 5)
+    readonly property color one: Theme.accent
+    readonly property color two: Theme.accent2
+    readonly property vector2d res: Qt.vector2d(width, height)
+    readonly property real style: Math.max(0, styles.indexOf(Config.s.vizStyle))
+    readonly property real bands: Math.min(96, Spectrum.bands)
+    readonly property real folded: Config.s.vizMirror ? 1 : 0
+    readonly property real glow: Config.s.vizGlow
+    readonly property real mirrored: Config.s.vizReflect ? 1 : 0
+    readonly property real peaks: Config.s.vizPeaks ? 1 : 0
+    readonly property real bass: Spectrum.bass
+    readonly property real time: Config.calm ? 0 : Spectrum.time
+    fragmentShader: "file://" + Quickshell.shellPath("modules/visualizer/spectrum.frag.qsb")
     opacity: Spectrum.silent && !Spectrum.demo ? 0 : 1
+    visible: opacity > 0
     Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.InOutQuad } }
-
-    Repeater {
-        model: ["bars", "split", "dots"].includes(root.style) ? root.count : 0
-        Rectangle {
-            required property int index
-            readonly property real v: root.level(index)
-            x: index * root.slot + (root.slot - width) / 2
-            width: root.thick
-            height: root.style === "dots" ? width : Math.max(width, v * root.height)
-            y: root.style === "split" ? (root.height - height) / 2
-                : root.style === "dots" ? (root.height - height) * (1 - v) : root.height - height
-            radius: width / 2
-            color: root.tone(index)
-        }
-    }
-    Repeater {
-        model: root.style === "radial" ? root.count : 0
-        Item {
-            id: ray
-            required property int index
-            anchors.centerIn: parent
-            rotation: index * 360 / root.count
-            Rectangle {
-                readonly property real inner: root.side * 0.26
-                width: Math.max(2, 2 * Math.PI * inner / root.count * 0.55)
-                height: Math.max(width, root.level(ray.index) * root.side * 0.24)
-                x: -width / 2; y: -inner - height
-                radius: width / 2
-                color: root.tone(ray.index)
-            }
-        }
-    }
-    Loader {
-        anchors.fill: parent
-        active: root.style === "wave"
-        sourceComponent: Shape {
-            id: wave
-            // smooth curve through the band levels
-            readonly property string crest: {
-                const n = root.count, w = root.width, h = root.height;
-                const px = i => i * w / (n - 1), py = i => h - 2 - root.level(i) * (h - 4);
-                let d = `M 0 ${py(0)}`;
-                for (let i = 0; i < n - 1; i++) {
-                    const m = (px(i) + px(i + 1)) / 2;
-                    d += ` C ${m} ${py(i)} ${m} ${py(i + 1)} ${px(i + 1)} ${py(i + 1)}`;
-                }
-                return d;
-            }
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                strokeWidth: -1
-                fillGradient: LinearGradient {
-                    x1: 0; y1: 0; x2: 0; y2: root.height
-                    GradientStop { position: 0; color: Qt.alpha(Theme.accent, 0.55) }
-                    GradientStop { position: 1; color: Qt.alpha(Theme.accent, 0) }
-                }
-                PathSvg { path: `${wave.crest} L ${root.width} ${root.height} L 0 ${root.height} Z` }
-            }
-            ShapePath {
-                strokeWidth: 2.5; strokeColor: Theme.accent; fillColor: "transparent"
-                capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
-                PathSvg { path: wave.crest }
-            }
-        }
-    }
 }

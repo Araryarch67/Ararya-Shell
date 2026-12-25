@@ -58,6 +58,7 @@ One click changes the colors of the shell and your apps together:
 **Apps**, all in Ararya Hub (`Super+H`)
 
 - **Fonts** (`Super+Shift+F`): see, install and remove fonts, and choose the ones for the desktop and the terminal.
+- **Game** (`Super+Shift+G`): your games of Steam, Epic, GOG, Amazon and Lutris in one place, Windows programs you add yourself, and your own PlayStation discs through emulators. Install and choose builds of Proton (GE, DW, CachyOS), turn GameMode and MangoHud on for a game, and have launchers and letters fit your screen.
 - **Disks**: create, format, merge and grow partitions. Changes are collected in a plan and only run after you confirm.
 - **Updates and Restore**: waiting updates, new versions of the shell, Arch news, and on btrfs a snapshot before every update that you can go back to.
 - **Monitor**: every processor core, memory, graphics card, disk, network and sensor, which app uses them and on which core, and a way to stop it.
@@ -116,7 +117,7 @@ files in `~/.config/quickshell` are moved to the backup folder. The history is i
 | `Super + F` | Float a window, or put it back |
 | `Super + A` | Full screen, and back |
 | `Super + Shift + A` | Notification center |
-| `Super + H` / `Super + Shift + F` | Ararya Hub, Fonts |
+| `Super + H` / `Super + Shift + F` / `Super + Shift + G` | Ararya Hub, Fonts, Game |
 | `Super + .` | Emoji |
 | `Super + V` | Clipboard history |
 | `Super + Shift + S` / `D` | Screenshot of an area, or draw on it |
@@ -174,4 +175,4 @@ Search for "Ararya" in the launcher to find the apps, or for "Welcome" to take t
 
 [GPL-3.0](LICENSE). The layout, animation curves and timings come from [caelestia-shell](https://github.com/caelestia-dots/shell) (GPL-3.0).
 The lock screen is based on a theme from [qylock](https://github.com/Darkkal44/qylock) by Darkkal44 (GPL-3.0). `dolphinui.rc` comes from
-[Dolphin](https://apps.kde.org/dolphin/). Emoji names come from Unicode CLDR through [emojibase](https://emojibase.dev) (MIT). The Cinzel font is under the SIL Open Font License. The wallpapers you can download come from [Wallpaper-Bank](https://github.com/JaKooLit/Wallpaper-Bank) and belong to their makers. The one in the screenshots comes with Hyprland.
+[Dolphin](https://apps.kde.org/dolphin/). Emoji names come from Unicode CLDR through [emojibase](https://emojibase.dev) (MIT). The Cinzel font is under the SIL Open Font License. The mouse cursor is [Bibata](https://github.com/ful1e5/Bibata_Cursor) by Abdulkaiz Khatri (GPL-3.0). The visualizer takes ideas from [Ryoku](https://github.com/Ryoku-dev/ryoku) (GPL-3.0). The panels at the edges follow [caelestia-shell](https://github.com/caelestia-dots/shell) (GPL-3.0). The wallpapers you can download come from [Wallpaper-Bank](https://github.com/JaKooLit/Wallpaper-Bank) and belong to their makers. The one in the screenshots comes with Hyprland.

@@ -38,6 +38,8 @@ jobs:
       - name: Scripts
         timeout-minutes: 5
         run: cp -r tests /tmp/tests && chmod -R a+rX /tmp/tests && sudo -iu rara bash /tmp/tests/scripts.sh
+      - name: Games and the mouse cursor
+        run: sudo -iu rara bash /tmp/tests/game.sh
       - name: The command ararya
         timeout-minutes: 4
         run: sudo -iu rara bash /tmp/tests/cli.sh

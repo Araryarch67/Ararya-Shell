@@ -142,10 +142,6 @@ Item {
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
             IconButton {
-                icon: "settings"; tone: Shell.settings ? Theme.accent : Theme.variant
-                onClicked: Shell.settings = !Shell.settings
-            }
-            IconButton {
                 icon: "power_settings_new"; size: 20; tone: Theme.critical
                 onClicked: Shell.toggle("session")
             }

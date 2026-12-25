@@ -12,7 +12,7 @@ cat > /tmp/shots/in.sh <<'X'
 export WAYLAND_DISPLAY=$(ls "$XDG_RUNTIME_DIR" | grep -m1 '^wayland-[0-9]*$')
 qs > /tmp/shots/qs.log 2>&1 & p=$!
 for _ in $(seq 60); do grep -q "Configuration Loaded" /tmp/shots/qs.log && break; sleep 1; done; sleep 4
-for t in quick theme settings hub fonts disks updates monitor dev assist emulator arcade backup phone notifs dashboard launcher clipboard session displays; do
+for t in quick theme settings hub fonts game disks updates monitor dev assist emulator arcade backup phone notifs dashboard launcher clipboard session displays; do
     qs ipc call $t toggle || echo "FAIL $t does not answer" >> /tmp/shots/qs.log
     sleep 2.5; grim /tmp/shots/$t.png; kill -0 $p 2>/dev/null || { echo "FAIL died at $t" >> /tmp/shots/qs.log; break; }
     qs ipc call $t toggle; sleep .5

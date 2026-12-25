@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Wayland
 import qs.config
 
 // Panel mana yang terbuka, dan di monitor mana
@@ -29,6 +30,7 @@ Singleton {
     property bool fonts: false         // Ararya Fonts
     property bool arcade: false        // Ararya Arcade
     property int arcadePage: 0
+    property bool game: false          // Ararya Game
     property bool backup: false        // Ararya Backup
     property bool phone: false         // Ararya Phone
     property bool emulator: false      // Ararya Emulator
@@ -63,13 +65,16 @@ Singleton {
         show("launcher");
     }
     // panel di sebelah bar: audio, network, bluetooth, battery
-    readonly property var popouts: ["audio", "network", "bluetooth", "battery", "window"]
+    readonly property var popouts: ["audio", "network", "bluetooth", "battery", "window", "tray"]
     property string about: ""        // the window the "window" panel is about
     property real popAt: 0
     function popout(name, y = 0) {
         if (!popouts.includes(name)) return;
         if (open === name) { close(); return; }
-        if (name === "window") about = (Hyprland.focusedWorkspace?.toplevels.values.length ?? 0) > 0 ? Hyprland.activeToplevel?.address ?? "" : "";
+        if (name === "window") {
+            const here = Hyprland.focusedWorkspace?.toplevels.values ?? [];
+            about = here.length ? (Hyprland.activeToplevel ?? here.find(t => t.activated) ?? here.find(t => t.wayland && t.wayland === ToplevelManager.activeToplevel) ?? here[0]).address : "";
+        }
         popAt = y;
         show(name);
     }

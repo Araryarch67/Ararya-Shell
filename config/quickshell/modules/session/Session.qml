@@ -4,13 +4,13 @@ import qs.config
 import qs.components
 import qs.services
 
-// Tombol 80x80 seperti caelestia-shell. Semua kecuali tidur perlu ditekan dua kali.
+// Tombol 80x80 seperti caelestia-shell, dengan Rara di tengah. Semua kecuali tidur perlu ditekan dua kali.
 FocusScope {
     id: root
     property int index: 0
     property int armed: -1
     implicitWidth: 80
-    implicitHeight: 4 * 80 + 3 * 16
+    implicitHeight: col.implicitHeight
     focus: true
     onIndexChanged: armed = -1
 
@@ -35,35 +35,16 @@ FocusScope {
         ev.accepted = true;
     }
     Column {
+        id: col
         spacing: 16
-        Repeater {
-            model: root.items
-            Rectangle {
-                id: btn
-                required property var modelData
-                required property int index
-                readonly property bool sel: root.index === index
-                readonly property bool sure: root.armed === index
-                width: 80; height: 80
-                radius: area.pressed ? 12 : (sel ? 28 : 20)
-                color: sure ? Theme.critical : (sel ? Theme.selected : Theme.card)
-                Enter { of: btn; order: btn.index; dx: 60; dy: 0; zoom: 0.7 }
-                scale: area.pressed ? 0.94 : 1
-                Behavior on scale { Anim { type: Anim.FastSpatial } }
-                Behavior on radius { Anim { type: Anim.FastSpatial } }
-                Behavior on color { CAnim {} }
-                Icon {
-                    anchors.centerIn: parent
-                    text: btn.sure ? "check" : btn.modelData.glyph
-                    size: 34
-                    color: btn.sure ? Theme.base : (btn.sel ? Theme.selectedText : Theme.text)
-                }
-                StateLayer {
-                    id: area
-                    onPositionChanged: root.index = btn.index
-                    onClicked: { root.index = btn.index; root.run(btn.index); }
-                }
-            }
+        PowerKey { index: 0; menu: root }
+        PowerKey { index: 1; menu: root }
+        // pull her, or anything beside the buttons, to the left for the quick settings
+        Item {
+            width: 80; height: 84
+            Rara { anchors.centerIn: parent; size: 62; mood: root.armed >= 0 ? "worry" : root.index === 2 ? "sleep" : "happy" }
         }
+        PowerKey { index: 2; menu: root }
+        PowerKey { index: 3; menu: root }
     }
 }

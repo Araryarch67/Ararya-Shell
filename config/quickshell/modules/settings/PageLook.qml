@@ -8,6 +8,7 @@ Column {
         FontPicker { key: "font" }
         SetSlider { title: "Text size"; key: "fontScale"; from: 0.8; to: 1.2; step: 0.05; show: v => Math.round(v * 100) + "%" }
     }
+    CursorPicker {}
     Group {
         title: "Shape"
         SetSlider { title: "Corner radius"; note: "Screen frame and panel corners"; key: "radius"; from: 0; to: 40; step: 1; show: v => v + " px" }

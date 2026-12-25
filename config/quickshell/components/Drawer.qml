@@ -13,6 +13,7 @@ Item {
     property alias panel: panel
     property alias hovered: hover.hovered
 
+    signal pulled()                      // dragged further into the screen
     property bool low: false             // with edge "right": down in the corner
     readonly property bool side: edge === "right"
     readonly property int outer: Theme.padding - Theme.frame   // jarak isi ke bingkai
@@ -48,11 +49,11 @@ Item {
         Behavior on bodyW { enabled: panel.animate; Anim {} }
         Behavior on bodyH { enabled: panel.animate; Anim {} }
 
-        x: root.side ? root.width - Theme.frame - bodyW + (bodyW + Theme.frame) * root.slide
+        x: root.side ? root.width - Theme.frame - bodyW + (bodyW + Theme.frame) * root.slide - tug
             : Theme.barWidth + (root.width - Theme.barWidth - Theme.frame - width) / 2
         y: root.side ? (root.low ? root.height - Theme.frame - height : (root.height - height) / 2)
-            : (root.edge === "top" ? Theme.frame - root.tail - (bodyH + Theme.frame) * root.slide
-                : root.height - Theme.frame - bodyH + (bodyH + Theme.frame) * root.slide)
+            : (root.edge === "top" ? Theme.frame - root.tail - (bodyH + Theme.frame) * root.slide + tug
+                : root.height - Theme.frame - bodyH + (bodyH + Theme.frame) * root.slide - tug)
 
         topLeftRadius: root.edge === "top" ? 0 : Theme.radius
         topRightRadius: root.edge === "bottom" ? Theme.radius : 0
@@ -60,7 +61,25 @@ Item {
         bottomRightRadius: root.edge === "top" ? Theme.radius : 0
 
         HoverHandler { id: hover }
-        MouseArea { anchors.fill: parent }
+        // it gives a little when you drag it: into the screen for more, back to its edge to close it
+        property real tug: 0
+        NumberAnimation { id: back; target: panel; property: "tug"; to: 0; duration: 260 * Config.speed; easing.type: Easing.OutBack }
+        MouseArea {
+            id: grab
+            anchors.fill: parent
+            property point from
+            property bool done: false
+            function way(m) { const p = mapToItem(root, m.x, m.y); return root.side ? from.x - p.x : root.edge === "top" ? p.y - from.y : from.y - p.y; }
+            onPressed: m => { from = mapToItem(root, m.x, m.y); done = false; back.stop(); }
+            onPositionChanged: m => {
+                if (done) return;
+                const d = way(m);
+                panel.tug = Config.calm ? 0 : Math.max(-30, Math.min(34, d * 0.35));
+                if (d > 70) { done = true; back.restart(); root.pulled(); } else if (d < -70) { done = true; back.restart(); Shell.close(); }
+            }
+            onReleased: back.restart()
+            onCanceled: back.restart()
+        }
 
         // isi dipotong mengikuti panel selama ukurannya berubah
         Item {

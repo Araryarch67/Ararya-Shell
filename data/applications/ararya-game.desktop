@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ararya Game
+Comment=How your games run: Proton, GameMode and MangoHud
+Exec=qs ipc call game toggle
+Icon=applications-games
+Categories=Game;Utility;
+Keywords=steam;proton;wine;gamemode;mangohud;fps;compatibility;protonup;

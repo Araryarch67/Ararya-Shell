@@ -23,7 +23,7 @@ CONF, STATE, DATA = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config"),
 QS, KNOWN, KEPT = CONF / "quickshell", STATE / "installed", DATA / "ararya/settings"
 SCRIPTS = QS / "scripts"
 REPO = os.environ.get("ARARYA_REPO", "https://github.com/Araryarch67/Ararya-Shell")
-APPS = "settings hub fonts disks updates monitor dev emulator arcade backup phone restore assist launcher dashboard clipboard displays".split()
+APPS = "settings hub fonts game disks updates monitor dev emulator arcade backup phone restore assist launcher dashboard clipboard displays".split()
 # what the shell writes itself
 MADE = ["quickshell/settings.json*", "quickshell/colors.json*", "hypr/*-data.lua", "hypr/*-data.conf", "hypr/colors.lua", "hypr/hyprtoolkit.conf", "kitty/ararya.conf", "kitty/colors.conf"]
 color = sys.stdout.isatty()

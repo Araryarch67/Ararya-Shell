@@ -11,7 +11,7 @@ var list = [
     { id: "gaming", name: "Gaming", icon: "sports_esports", file: "PageGaming.qml", find: "steam proton wine" },
     { id: "apps", name: "Default apps", icon: "apps", file: "PageApps.qml", find: "browser video image open with" },
     { id: "system", name: "Date and system", icon: "schedule", file: "PageSystem.qml", find: "time zone clock hostname name keyboard" },
-    { id: "look", name: "Appearance", icon: "palette", file: "PageLook.qml", part: "Look", find: "font radius animation motion" },
+    { id: "look", name: "Appearance", icon: "palette", file: "PageLook.qml", part: "Look", find: "font radius animation motion mouse cursor pointer bibata size" },
     { id: "colors", name: "Colors", icon: "wallpaper", file: "PageColor.qml", find: "theme matugen catppuccin everblush gruvbox firefox chatbot gemini ai page" },
     { id: "bar", name: "Bar", icon: "dock_to_right", file: "PageBar.qml", find: "workspace pacman tray clock" },
     { id: "panels", name: "Panels", icon: "dashboard", file: "PagePanel.qml", find: "notifications clipboard recorder dashboard updates" },

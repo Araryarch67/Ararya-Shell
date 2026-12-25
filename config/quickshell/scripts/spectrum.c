@@ -1,7 +1,7 @@
 // Sound spectrum for the Ararya Shell visualizer.
 //   spectrum BANDS FPS [TARGET]
 // Listens to the current output through pw-record and prints one line per frame:
-// BANDS numbers from 0 to 100. The stream is passive, so it never keeps the sound
+// BANDS levels from 0 to 1000, then BANDS peaks that hang a moment and fall. The stream is passive, so it never keeps the sound
 // card awake; with no sound this program just sleeps.
 #include <math.h>
 #include <poll.h>
@@ -72,7 +72,7 @@ int main(int argc, char **argv) {
     prctl(PR_SET_PDEATHSIG, SIGTERM);       // stop with the shell, even while asleep
     if (getppid() == 1) return 0;
     int fd = listen_to(argc > 3 ? argv[3] : NULL), hop = RATE / fps, fresh = 0, at = 0, have = 0;
-    float level[128] = {0}, top = 0.02f, buf[1024];
+    float level[128] = {0}, peak[128] = {0}, drop[128] = {0}, top = 0.02f, buf[1024];
     int quiet = 1;
     for (int i = 0; i < N; i++) win[i] = 0.5f - 0.5f * cosf(2 * (float)M_PI * i / (N - 1));
 
@@ -125,13 +125,17 @@ int main(int argc, char **argv) {
         for (int b = 0; b < bands; b++) {
             float v = now[b];
             level[b] = v > level[b] ? level[b] + (v - level[b]) * rise : fmaxf(v, level[b] * fall);
-            int out = (int)(level[b] * 100 + 0.5f);
+            // a peak waits 0.4 s, then falls faster and faster
+            if (level[b] >= peak[b]) { peak[b] = level[b]; drop[b] = -0.4f; }
+            else { drop[b] += 1.f / fps; if (drop[b] > 0) peak[b] = fmaxf(level[b], peak[b] - drop[b] * 2.2f / fps); }
+            int out = (int)(level[b] * 1000 + 0.5f);
             if (out > 0) up = 1;
             printf(b ? " %d" : "%d", out);
         }
+        for (int b = 0; b < bands; b++) { int out = (int)(peak[b] * 1000 + 0.5f); if (out > 0) up = 1; printf(" %d", out); }
         putchar('\n');
         if (fflush(stdout)) return 0;
         quiet = !sound && !up;
-        if (quiet) memset(level, 0, sizeof level);
+        if (quiet) { memset(level, 0, sizeof level); memset(peak, 0, sizeof peak); }
     }
 }

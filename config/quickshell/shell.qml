@@ -19,6 +19,7 @@ import qs.modules.displays
 import qs.modules.drawers
 import qs.modules.emulator
 import qs.modules.fonts
+import qs.modules.game
 import qs.modules.hub
 import qs.modules.monitor
 import qs.modules.overview
@@ -46,6 +47,7 @@ ShellRoot {
     Process { id: helper; command: ["setpriv", "--pdeathsig", "TERM", "blueman-applet"] }
     // the power button opens the session menu (hyprland.lua) instead of switching off at once
     Process { running: true; command: ["setpriv", "--pdeathsig", "TERM", "systemd-inhibit", "--what=handle-power-key", "--who=Ararya Shell", "--why=The power button opens a menu", "--mode=block", "sleep", "infinity"] }
+    Process { running: true; command: ["python3", "-I", Quickshell.shellPath("scripts/cursor.py"), "start"] }
     readonly property var motion: Motion
     readonly property var score: Score
     readonly property var rounds: Focus
@@ -82,6 +84,7 @@ ShellRoot {
     LazyLoader { active: Shell.dev; DevWindow {} }
     LazyLoader { active: Shell.assist; AssistWindow {} }
     LazyLoader { active: Shell.fonts; FontWindow {} }
+    LazyLoader { active: Shell.game; GameWindow {} }
     LazyLoader { active: Shell.emulator; EmuWindow {} }
     LazyLoader { active: Shell.arcade; ArcadeWindow {} }
     LazyLoader { active: Shell.backup; BackupWindow {} }
@@ -177,6 +180,14 @@ ShellRoot {
     IpcHandler {
         target: "fonts"
         function toggle(): void { Shell.fonts = !Shell.fonts; }
+    }
+    IpcHandler {
+        target: "sound"
+        function step(n: int): void { Sys.changeVolume(n > 0 ? 1 : -1); }
+    }
+    IpcHandler {
+        target: "game"
+        function toggle(): void { Shell.game = !Shell.game; }
     }
     IpcHandler {
         target: "emulator"

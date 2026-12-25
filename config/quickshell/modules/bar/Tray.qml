@@ -1,14 +1,23 @@
 import QtQuick
 import QtQuick.Effects
+import Quickshell
 import Quickshell.Services.SystemTray
 import qs.config
 import qs.components
+import qs.services
 
-// Aplikasi latar dalam wadah sendiri, sejajar dengan ikon status
+// Aplikasi latar dalam wadah sendiri. Paling banyak tiga; sisanya di panel More (popouts/Tray.qml)
 Rectangle {
     id: root
     property var window
     visible: Config.s.showTray && SystemTray.items.values.length > 0
+    readonly property int most: 3
+    // what asks for attention comes first, then the pinned ones
+    readonly property var sorted: {
+        const rank = t => t.status === Status.NeedsAttention ? 0 : Config.s.trayPins.includes(t.id) ? 1 : 2;
+        return [...SystemTray.items.values].map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).map(x => x.t);
+    }
+    readonly property int hidden: Math.max(0, sorted.length - most)
     implicitWidth: Theme.barInner
     implicitHeight: list.implicitHeight + 12
     radius: width / 2
@@ -18,7 +27,7 @@ Rectangle {
         id: list
         anchors { top: parent.top; topMargin: 6; horizontalCenter: parent.horizontalCenter }
         Repeater {
-            model: SystemTray.items
+            model: ScriptModel { values: root.sorted.slice(0, root.most) }
             Item {
                 id: tray
                 required property var modelData
@@ -50,6 +59,19 @@ Rectangle {
                         }
                     }
                 }
+            }
+        }
+        Item {
+            id: more
+            visible: root.hidden > 0
+            width: 32; height: 32
+            readonly property bool on: Shell.open === "tray"
+            Rectangle {
+                anchors.centerIn: parent; width: 28; height: 28; radius: more.on ? 14 : 10; color: more.on ? Theme.accent : Theme.surface
+                Behavior on radius { Anim { type: Anim.FastSpatial } }
+                Behavior on color { CAnim {} }
+                Label { anchors.centerIn: parent; text: "+" + root.hidden; bold: true; color: more.on ? Theme.accentText : Theme.variant; font.pixelSize: Theme.px(11) }
+                StateLayer { radius: parent.radius; tint: more.on ? Theme.accentText : Theme.text; onClicked: Shell.popout("tray", more.mapToItem(null, 0, more.height / 2).y) }
             }
         }
     }

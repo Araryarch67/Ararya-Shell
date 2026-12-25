@@ -5,12 +5,17 @@ import qs.config
 import qs.services
 import qs.components
 
-// Packages games need, with one button that installs whatever is missing
+// What games need, whether it works, and one button that sets up whatever is missing
 Column {
     id: root
     spacing: 18
     property var groups: []
+    property bool inside: false        // shown by Ararya Game
     property int missing: 0
+    property var checks: []
+    readonly property int off: checks.filter(c => !c.ok).length
+    readonly property int todo: missing + checks.filter(c => !c.ok && c.easy).length
+    onMissingChanged: if (loaded) test.running = true
     property bool loaded: false
     readonly property string script: Quickshell.shellPath("scripts/gaming.sh")
     readonly property string launch: "prime-run gamemoderun mangohud %command%"
@@ -37,21 +42,48 @@ Column {
             }
         }
     }
+    // asks the graphics cards themselves, which wakes them, so not every few seconds
+    Process {
+        id: test
+        running: true
+        command: [root.script, "check"]
+        stdout: StdioCollector { onStreamFinished: root.checks = text.trim().split("\n").filter(l => l.includes("|")).map(l => { const [ok, title, note, easy] = l.split("|"); return { ok: ok === "1", title, note, easy: easy === "1" }; }) }
+    }
     // the install runs in a terminal, so keep looking while this page is open
     Timer { running: true; interval: 4000; repeat: true; onTriggered: look.running = true }
 
     Group {
         SetRow {
-            title: !root.loaded ? "Checking packages" : root.missing === 0 ? "Ready for games" : `${root.missing} packages missing`
-            note: root.missing === 0 ? "Everything below is installed." : "Opens a terminal, shows what will be installed, and asks for your password."
+            title: !root.loaded || !root.checks.length ? "Checking" : root.todo ? "Not ready yet" : root.off ? "Almost ready" : "Ready for games"
+            note: root.todo ? `${root.missing ? root.missing + " packages are missing. " : ""}One button does the rest. A terminal shows every step first and asks for your password` : root.off ? "Look at the line below that is not right" : "Vulkan answers, and everything below is installed"
             Rectangle {
-                visible: root.missing > 0
+                visible: root.loaded && root.todo > 0
                 width: word.implicitWidth + 36; height: 38; radius: 19
                 color: Theme.accent
-                Label { id: word; anchors.centerIn: parent; text: "Install all"; bold: true; color: Theme.accentText }
+                Label { id: word; anchors.centerIn: parent; text: "Set it all up"; bold: true; color: Theme.accentText }
                 StateLayer { tint: Theme.accentText; onClicked: Quickshell.execDetached(DefaultApps.terminal([root.script, "install"])) }
             }
-            Icon { visible: root.loaded && root.missing === 0; text: "check_circle"; size: 24; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+            Icon { visible: root.loaded && root.checks.length > 0 && root.off === 0 && root.missing === 0; text: "check_circle"; size: 24; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+        }
+    }
+    Group {
+        visible: !root.inside
+        SetRow {
+            title: "Ararya Game"; note: "Proton, GameMode and MangoHud for each game"
+            Btn { anchors.verticalCenter: parent.verticalCenter; icon: "trophy"; word: "Open"; onClicked: { Shell.settings = false; Shell.game = true; } }
+        }
+    }
+    Group {
+        visible: root.checks.length > 0
+        title: "Does it work?"
+        Repeater {
+            model: root.checks
+            SetRow { id: fact; required property var modelData; title: modelData.title; note: modelData.note; Icon { text: fact.modelData.ok ? "check_circle" : "error"; size: 20; color: fact.modelData.ok ? Theme.dim : Theme.critical; anchors.verticalCenter: parent.verticalCenter } }
+        }
+        SetRow {
+            title: "See for yourself"; note: "A turning cube, drawn with Vulkan"
+            Btn { anchors.verticalCenter: parent.verticalCenter; icon: "refresh"; word: test.running ? "Checking" : "Check again"; onClicked: { look.running = true; test.running = true; } }
+            Btn { anchors.verticalCenter: parent.verticalCenter; icon: "deployed_code"; word: "Show it"; onClicked: Quickshell.execDetached(["vkcube"]) }
         }
     }
     Repeater {
@@ -74,6 +106,7 @@ Column {
         }
     }
     Group {
+        visible: !root.inside
         title: "Steam launch options"
         SetRow {
             title: root.launch

@@ -118,14 +118,18 @@ Column {
                 readonly property bool can: mon.m.hardwareDetails?.hdr ?? false
                 title: "HDR"
                 note: can ? "Brighter highlights and more colors, in 10 bit" : "This screen does not support it"
-                Toggle { visible: parent.parent.can; on: mon.hdr; onToggled: Displays.change(mon.m, mon.hdr ? { cm: undefined, bitdepth: undefined } : { cm: "hdr", bitdepth: 10 }) }
+                Toggle { visible: parent.parent.can; on: mon.hdr; onToggled: Displays.change(mon.m, mon.hdr ? { cm: undefined, bitdepth: undefined, sdr_max_luminance: undefined, sdrbrightness: undefined } : { cm: "hdr", bitdepth: 10, sdr_max_luminance: Displays.builtin(mon.m.name) ? 400 : 203, sdrbrightness: undefined }) }
             }
             PickRow {
                 visible: mon.used && mon.hdr
                 title: "Brightness of normal apps in HDR"
-                options: [0.8, 1, 1.2, 1.4, 1.7, 2].map(v => ({ name: Math.round(v * 100) + "%", value: v }))
-                value: mon.mine.sdrbrightness ?? 1
-                onPicked: v => Displays.change(mon.m, { sdrbrightness: v })
+                options: [{ name: "Dim room, 120 nits", value: 120 }, { name: "Standard, 203 nits", value: 203 }, { name: "Bright, 300 nits", value: 300 }, { name: "Brighter, 400 nits", value: 400 }, { name: "Brightest, 500 nits", value: 500 }]
+                value: mon.mine.sdr_max_luminance ?? 80
+                onPicked: v => Displays.change(mon.m, { sdr_max_luminance: v, sdrbrightness: undefined })
+            }
+            SetRow {
+                visible: mon.used && mon.hdr && Displays.builtin(mon.m.name)
+                title: "The brightness keys do little in HDR"; note: "Many laptop screens set their own light then, so choose it above"
             }
             SetRow {
                 visible: mon.used

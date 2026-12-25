@@ -6,9 +6,16 @@ import qs.services
 Column {
     spacing: 18
     Group {
+        title: "Screen edges"
+        SetToggle { title: "Dashboard"; note: "Hover the middle of the top edge, or drag it down"; key: "peek" }
+        SetToggle { title: "Notifications"; note: "Hover the top right corner, or drag it into the screen"; key: "peekNotes" }
+        SetToggle { title: "Sound and light"; note: "Hover the middle of the right edge. Pull it for the power buttons, and pull again for quick settings"; key: "peekSide" }
+        SetToggle { title: "Quick settings"; note: "Hover the lower right, along the bottom or the side"; key: "peekQuick" }
+        SetRow { title: "Always there"; note: "Drag or scroll up at the bottom: launcher. Scroll at the top left: workspaces. Scroll on the right: volume, and higher up brightness. Drag a panel back to its edge to close it" }
+        SetRow { title: "Touchpad"; note: "3 fingers up: all workspaces, down: dashboard. 4 fingers up: launcher, down: quick settings, left and right: volume"; Btn { icon: "swipe"; word: "Change"; onClicked: Shell.setUp("gestures") } }
+    }
+    Group {
         title: "Panels"
-        SetToggle { title: "Peek dashboard"; note: "Opens when you hover the top edge of the screen"; key: "peek" }
-        SetToggle { title: "Peek quick settings"; note: "Opens when you hover the bottom right corner"; key: "peekQuick" }
         SetToggle { title: "Lyrics"; note: "Sends title and artist to LRCLIB and Better Lyrics while the Media tab is open"; key: "lyrics" }
         SetToggle { title: "Volume and brightness sliders"; note: "Appear on the right when the value changes"; key: "osd" }
         SetToggle { title: "Pop up notifications"; note: "When off, they go straight to the notification center. Critical ones still pop up"; key: "toasts" }

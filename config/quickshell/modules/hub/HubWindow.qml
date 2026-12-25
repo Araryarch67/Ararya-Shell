@@ -22,6 +22,7 @@ FloatingWindow {
         { id: "monitor", name: "Monitor", icon: "monitoring", petals: 5, note: "What uses the computer right now", state: `Processor ${Math.round(Sys.cpu * 100)}%, memory ${Math.round(Sys.ram * 100)}%`, find: "task manager process cpu ram kill", go: () => Shell.monitoring = true },
         { id: "disks", name: "Disks", icon: "hard_drive", petals: 4, note: "Partitions, formats, health", find: "partition format usb iso mount", go: () => Shell.disks = true },
         { id: "fonts", name: "Fonts", icon: "font_download", petals: 7, note: "See, install and remove fonts", state: Config.s.font, find: "google nerd ttf typeface", go: () => Shell.fonts = true },
+        { id: "game", name: "Game", icon: "trophy", petals: 9, note: "How your games run: Proton, GameMode and MangoHud", state: "", find: "steam proton wine gamemode mangohud fps compatibility ge dw protonup", go: () => Shell.game = true },
         { id: "emulator", name: "Emulator", icon: "developer_board", petals: 6, note: "Windows and Linux in a window", find: "qemu virtual machine gpu passthrough", go: () => Shell.emulator = true },
         { id: "assist", name: "Assistant", icon: "auto_awesome", petals: 6, note: "Gemini finds what is wrong", find: "ai gemini help debug error log fix problem", go: () => Shell.assist = true },
         { id: "dev", name: "Dev", icon: "code_blocks", petals: 8, note: "Servers, projects, clean-up", find: "port node_modules cargo neovim", go: () => Shell.dev = true },

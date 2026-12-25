@@ -13,11 +13,11 @@ Singleton {
     readonly property real speed: calm ? 0 : fade                        // everything that moves
     readonly property var defaults: ({
         font: "Space Grotesk", fontScale: 1, radius: 25, frame: 10, speed: 1, calm: false,
-        workspaces: 5, pacman: true, showTitle: true, showTray: true, clockIcon: true, clock12: false,
-        peek: true, peekQuick: true, lyrics: false, osd: true, toasts: true, dnd: 0, eqOn: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], scheme: "scheme-tonal-spot", wallEffect: "reveal", wallMotion: true, wallBattery: true, palette: "wallpaper",
+        workspaces: 5, pacman: true, showTitle: true, showTray: true, trayPins: [], clockIcon: true, clock12: false,
+        peek: true, peekQuick: true, peekSide: true, peekNotes: true, lyrics: false, osd: true, toasts: true, dnd: 0, eqOn: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], scheme: "scheme-tonal-spot", wallEffect: "reveal", wallMotion: true, wallBattery: true, palette: "wallpaper",
         termFont: "Iosevka Nerd Font", termSize: 12, termOpacity: 1,
         boost: false, idleLock: 10, idleScreen: 0, idleSleep: 0, idleSleepAc: 0, clip: true, recSound: "system", updCheck: true, saver: "battery", backupAuto: true, nightAuto: false, nightFrom: 18.5, nightTo: 6, nightTemp: 4000,
-        viz: true, vizStyle: "bars", vizBars: 48, vizMirror: true, vizW: 0.46, vizH: 0.16, vizX: 0.52, vizY: 0.94
+        viz: true, vizStyle: "bars", vizBars: 48, vizMirror: true, vizGlow: 0.6, vizPeaks: true, vizReflect: false, vizW: 0.46, vizH: 0.16, vizX: 0.52, vizY: 0.94
     })
     function reset() { for (const k in defaults) adapter[k] = defaults[k]; }
 
@@ -39,10 +39,13 @@ Singleton {
             property bool pacman: true
             property bool showTitle: true
             property bool showTray: true
+            property list<string> trayPins: []   // the ones that stay in the bar
             property bool clockIcon: true
             property bool clock12: false
             property bool peek: true
             property bool peekQuick: true
+            property bool peekSide: true
+            property bool peekNotes: true
             property bool lyrics: false          // asks LRCLIB and Better Lyrics, with title and artist
             property bool osd: true
             property bool toasts: true
@@ -90,6 +93,9 @@ Singleton {
             property bool firefox: false         // our look in Firefox, scripts/firefox.py
             property bool firefoxClean: false    // and without what is not browsing
             property bool vizMirror: true
+            property real vizGlow: 0.6
+            property bool vizPeaks: true
+            property bool vizReflect: false
             property real vizW: 0.46             // size and place, as fractions of the screen
             property real vizH: 0.16
             property real vizX: 0.52

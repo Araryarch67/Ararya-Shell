@@ -77,8 +77,11 @@ local menu        = "qs ipc call launcher toggle || wofi --show drun --allow-ima
 
 -- See https://wiki.hypr.land/configuring/core/environment-variables/
 
-hl.env("XCURSOR_SIZE", "24")
-hl.env("HYPRCURSOR_SIZE", "24")
+-- The mouse cursor, from Ararya Shell Settings > Appearance. The theme itself is "default" in ~/.local/share/icons
+local hasCursor, mouse = pcall(require, "cursor-data")
+local mouseSize = tostring(hasCursor and type(mouse) == "table" and mouse.size or 24)
+hl.env("XCURSOR_SIZE", mouseSize)
+hl.env("HYPRCURSOR_SIZE", mouseSize)
 hl.env("QT_PLUGIN_PATH", os.getenv("HOME") .. "/.local/lib/qt6/plugins") -- the "Ararya" Qt style
 hl.env("QT_QPA_PLATFORMTHEME", "qt5ct") -- dikenali qt5ct dan qt6ct
 
@@ -262,6 +265,8 @@ hl.config({
     -- and many laptop screens turn dim. HDR stays a choice in Settings, Displays.
     render = {
         cm_auto_hdr = 0,
+        -- in HDR with a brightness of its own, Hyprland drew everything twice, and people saw black boxes and flicker
+        keep_unmodified_copy = 0,
     },
 
     misc = {
@@ -315,6 +320,19 @@ hl.gesture({
     direction = "horizontal",
     action = "workspace"
 })
+-- The rest of the touchpad gestures belong to the shell
+for _, g in ipairs({ { 3, "up", "overview toggle" }, { 3, "down", "dashboard toggle" }, { 4, "up", "launcher toggle" }, { 4, "down", "quick toggle" } }) do
+    hl.gesture({ fingers = g[1], direction = g[2], action = function() hl.exec_cmd("qs ipc call " .. g[3]) end })
+end
+-- 4 fingers left and right: the volume follows them
+local slid = 0
+hl.gesture({ fingers = 4, direction = "horizontal", action = {
+    start = function() slid = 0 end,
+    update = function(e)
+        slid = slid + (e.delta and e.delta.x or 0)
+        if math.abs(slid) >= 40 then hl.exec_cmd("qs ipc call sound step " .. (slid > 0 and 1 or -1)); slid = 0 end
+    end,
+} })
 
 
 
@@ -564,6 +582,7 @@ hl.bind(mainMod .. " + SHIFT + F", hl.dsp.exec_cmd("qs ipc call fonts toggle"), 
 hl.bind(mainMod .. " + slash", hl.dsp.exec_cmd("qs ipc call assist toggle"), { description = "Apps: Ararya Assistant, finds what is wrong" })
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("qs ipc call dev toggle"), { description = "Apps: Ararya Dev" })
 hl.bind(mainMod .. " + G", hl.dsp.exec_cmd("qs ipc call emulator toggle"), { description = "Apps: Ararya Emulator" })
+hl.bind(mainMod .. " + SHIFT + G", hl.dsp.exec_cmd("qs ipc call game toggle"), { description = "Apps: Ararya Game" })
 hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot-area.sh salin"), { description = "System: Screenshot area to clipboard" })
 
 -- These animate themselves
