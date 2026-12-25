@@ -3,6 +3,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.config
 import qs.components
+import qs.services
 
 // Ikon dan judul jendela aktif, dibaca dari atas ke bawah
 Item {
@@ -25,6 +26,13 @@ Item {
     implicitWidth: Theme.barInner
     implicitHeight: 24 + 8 + (one.current ? one : two).length
 
+    Rectangle {
+        anchors { fill: parent; topMargin: -8; bottomMargin: -10 }
+        radius: width / 2
+        color: Shell.open === "window" ? Theme.selected : "transparent"
+        Behavior on color { CAnim {} }
+        StateLayer { tint: Theme.accent; onClicked: Shell.popout("window", root.mapToItem(null, 0, root.height / 2).y) }
+    }
     Icon { id: icon; anchors.horizontalCenter: parent.horizontalCenter; height: 24; text: root.glyph; color: Theme.accent }
 
     component Title: Label {

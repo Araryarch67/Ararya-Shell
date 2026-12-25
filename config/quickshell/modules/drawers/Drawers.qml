@@ -36,6 +36,9 @@ PanelWindow {
         item: barBox
         regions: [
             Region { item: strip },
+            Region { item: nookA },
+            Region { item: nookB },
+            Region { item: quick.shown ? quick.panel : null },
             Region { item: dash.shown ? dash.panel : null },
             Region { item: osdDrawer.shown ? osdDrawer.panel : null },
             Region { item: toasts.item?.shown ? toasts.item.panel : null }
@@ -84,9 +87,15 @@ PanelWindow {
         content: Center { room: win.height - 120 }
     }
     Drawer {
+        id: quick
+        edge: "right"; low: true
+        open: win.open === "quick"
+        content: Quick { room: win.height - 90 }
+    }
+    Drawer {
         id: osdDrawer
         edge: "right"
-        open: osd.active && Config.s.osd && win.here && win.open !== "session" && win.open !== "notifs"
+        open: osd.active && Config.s.osd && win.here && win.open !== "session" && win.open !== "notifs" && win.open !== "quick"
         content: Osd {}
     }
     Popout { wanted: Shell.popouts.includes(win.open) ? win.open : "" }
@@ -97,7 +106,7 @@ PanelWindow {
         id: toasts
         anchors.fill: parent
         active: Hyprland.focusedMonitor?.name === win.screen?.name
-        sourceComponent: Toasts { allowed: !dash.shown && !center.shown }
+        sourceComponent: Toasts { allowed: !dash.shown && !center.shown && !quick.shown }
     }
 
     // ---- bingkai
@@ -119,6 +128,19 @@ PanelWindow {
         width: 420
         height: Theme.frame
         HoverHandler { id: stripHover }
+    }
+    // the bottom right corner opens the switches and what came in
+    Item { id: nookA; x: win.width - width; y: win.height - height; width: 150; height: Theme.frame; HoverHandler { id: nookAHover } }
+    Item { id: nookB; x: win.width - width; y: win.height - height; width: Theme.frame; height: 150; HoverHandler { id: nookBHover } }
+    readonly property bool called: nookAHover.hovered || nookBHover.hovered || quick.hovered
+    onCalledChanged: linger.restart()
+    Timer {
+        id: linger
+        interval: win.called ? 150 : 450
+        onTriggered: {
+            if (win.called && Config.s.peekQuick && Shell.open === "") Shell.show("quick", true, win.screen.name);
+            else if (!win.called && Shell.peek && Shell.open === "quick" && win.here) Shell.close();
+        }
     }
     readonly property bool wanted: stripHover.hovered || dash.hovered
     onWantedChanged: wait.restart()

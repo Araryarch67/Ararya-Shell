@@ -6,7 +6,7 @@
   emu.py share NAME                                    shows the machine in virt-manager too
 Every machine is a folder in ~/VMs: machine.json, disk.img, vars.fd (firmware settings), tpm/, saves/.
 """
-import contextlib, json, os, re, resource, shutil, signal, socket, subprocess, sys, time
+import contextlib, json, os, re, resource, shutil, signal, socket, subprocess, sys, time, tempfile
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -134,11 +134,16 @@ def saved(name, i):
 
 
 # ---- virt-manager, through the part of libvirt that runs as you
+def libvirt(*a, t=20):
+    """Into files: the first call starts a service that would keep a pipe open for minutes."""
+    with tempfile.TemporaryFile("w+") as o, tempfile.TemporaryFile("w+") as e:
+        code = subprocess.run(["virsh", "-q", "-c", "qemu:///session", *a], stdin=subprocess.DEVNULL, stdout=o, stderr=e, timeout=t, env=dict(os.environ, LC_ALL="C")).returncode
+        o.seek(0); e.seek(0); return code, o.read().strip(), e.read().strip()
 def virsh(*a):
     if not shutil.which("virsh"): return ""
-    try: r = subprocess.run(["virsh", "-q", "-c", "qemu:///session", *a], capture_output=True, text=True, timeout=20, env=dict(os.environ, LC_ALL="C"))
+    try: code, said, _ = libvirt(*a)
     except subprocess.TimeoutExpired: return ""
-    return r.stdout.strip() if r.returncode == 0 else ""
+    return said if code == 0 else ""
 def unshare(name): virsh("undefine", name, "--keep-nvram", "--keep-tpm")
 def share(name):
     m = clean(off(name)); at, win = ROOT / name, m["kind"].startswith("windows")
@@ -149,7 +154,7 @@ def share(name):
     xml = f"""<domain type='kvm'><name>{p(name)}</name><title>{p(name)} (Ararya Emulator)</title><memory unit='GiB'>{m['ram']}</memory><vcpu>{cores * 2}</vcpu>
 <os><type arch='x86_64' machine='q35'>hvm</type><loader readonly='yes' secure='yes' type='pflash'>{FW}/OVMF_CODE.secboot.4m.fd</loader><nvram>{p(at / 'vars.fd')}</nvram><bootmenu enable='yes'/></os>
 <features><acpi/><apic/>{hv}<smm state='on'/><vmport state='off'/></features><cpu mode='host-passthrough' migratable='off'><topology sockets='1' cores='{cores}' threads='2'/></cpu>
-<clock offset='{'localtime' if win else 'utc'}'/><devices>
+<clock offset='{'localtime' if win else 'utc'}'>{"<timer name='hypervclock' present='yes'/>" if win else ''}</clock><devices>
 <disk type='file' device='disk'><driver name='qemu' type='raw' cache='none' io='native' discard='unmap'/><source file='{p(at / 'disk.img')}'/><target dev='nvme0n1' bus='nvme'/><serial>ararya</serial><boot order='2'/></disk>
 <disk type='file' device='cdrom'><driver name='qemu' type='raw'/>{f"<source file='{p(m['iso'])}'/>" if m['iso'] else ''}<target dev='sda' bus='sata'/><readonly/><boot order='1'/></disk>
 {f"<interface type='user'><model type='{'virtio' if m['kind'] == 'linux' else 'e1000e'}'/></interface>" if m['net'] else ''}
@@ -158,8 +163,11 @@ def share(name):
 <sound model='ich9'/><channel type='spicevmc'><target type='virtio' name='com.redhat.spice.0'/></channel><redirdev bus='usb' type='spicevmc'/><rng model='virtio'><backend model='random'>/dev/urandom</backend></rng>
 </devices></domain>"""
     unshare(name)
-    r = subprocess.run(["virsh", "-q", "-c", "qemu:///session", "define", "/dev/stdin"], input=xml, capture_output=True, text=True, timeout=60)
-    if r.returncode: raise Stop("virt-manager did not take it: " + r.stderr.strip().removeprefix("error: ").splitlines()[-1][:200])
+    f = at / "libvirt.xml"; f.write_text(xml)
+    try: code, _, wrong = libvirt("define", str(f), t=60)
+    except subprocess.TimeoutExpired: raise Stop("libvirt does not answer. Restart the computer and try again")
+    finally: f.unlink(missing_ok=True)
+    if code: raise Stop("virt-manager did not take it: " + (wrong or "no reason given").removeprefix("error: ").splitlines()[-1][:200])
 
 
 def write(name, m):

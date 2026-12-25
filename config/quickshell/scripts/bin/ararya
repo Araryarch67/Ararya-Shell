@@ -11,6 +11,7 @@
 
   ararya doctor             looks for common problems
   ararya ask "QUESTION"     asks Ararya Assistant
+  ararya mcp                the assistant's tools, for another coding agent that speaks MCP
   ararya open [APP]         opens an app: settings, hub, monitor, updates, emulator, ...
   ararya restart            starts the shell again
   ararya version"""
@@ -190,6 +191,7 @@ def main():
     elif what == "restore": bring(more[0]) if more else defaults()
     elif what == "doctor": doctor()
     elif what == "ask" and more: sys.exit(run("qs", "ipc", "call", "assist", "ask", " ".join(more)))
+    elif what == "mcp": os.execv("/usr/bin/python3", ["python3", "-I", str(SCRIPTS / "assist.py"), "mcp"])
     elif what == "open":
         app = {"assistant": "assist"}.get((more or ["hub"])[0], (more or ["hub"])[0])
         if app not in APPS: stop("There is: " + ", ".join(APPS))

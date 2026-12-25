@@ -18,7 +18,7 @@ Singleton {
     property real before: 0          // the time before that: newer ones get a dot
     property var replying: null      // the note whose reply box is open
     readonly property int most: 4
-    readonly property bool open: Shell.open === "notifs"
+    readonly property bool open: Shell.open === "notifs" || Shell.open === "quick"
     readonly property int unread: history.filter(t => !t.closing && t.time > seen).length
     readonly property var apps: history.reduce((a, t) => a.includes(t.app) ? a : a.concat([t.app]), [])
     function from(app) { return history.filter(t => t.app === app); }

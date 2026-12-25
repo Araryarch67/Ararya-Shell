@@ -12,12 +12,13 @@ cat > /tmp/shots/in.sh <<'X'
 export WAYLAND_DISPLAY=$(ls "$XDG_RUNTIME_DIR" | grep -m1 '^wayland-[0-9]*$')
 qs > /tmp/shots/qs.log 2>&1 & p=$!
 for _ in $(seq 60); do grep -q "Configuration Loaded" /tmp/shots/qs.log && break; sleep 1; done; sleep 4
-for t in settings hub fonts disks updates monitor dev assist emulator arcade backup phone notifs dashboard launcher clipboard session displays; do
+for t in quick theme settings hub fonts disks updates monitor dev assist emulator arcade backup phone notifs dashboard launcher clipboard session displays; do
     qs ipc call $t toggle || echo "FAIL $t does not answer" >> /tmp/shots/qs.log
     sleep 2.5; grim /tmp/shots/$t.png; kill -0 $p 2>/dev/null || { echo "FAIL died at $t" >> /tmp/shots/qs.log; break; }
     qs ipc call $t toggle; sleep .5
 done
 for t in network bluetooth sound displays drivers checkup shortcuts look; do qs ipc call settings open $t; sleep 1.5; grim /tmp/shots/settings-$t.png; done; qs ipc call settings toggle; sleep .5
+qs ipc call panel toggle window; sleep 2; grim /tmp/shots/window.png; qs ipc call panel toggle window; sleep .5
 qs ipc call launcher emoji; sleep 2; grim /tmp/shots/emoji.png; qs ipc call launcher emoji
 mkdir -p /tmp/shots/ask; echo '{"windows":[{"id":1,"app":"kitty","title":"one","address":"1"}],"screens":[{"name":"HEADLESS-1","x":0,"y":0,"w":1600,"h":1000}],"spaces":[],"remember":false}' > /tmp/shots/ask/ask.json
 [ "$(qs ipc call share ask /tmp/shots/ask $$)" = ok ] || echo "FAIL share does not ask" >> /tmp/shots/qs.log

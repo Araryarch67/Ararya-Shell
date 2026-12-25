@@ -7,7 +7,7 @@ import qs.services
 import qs.modules.auth
 import qs.modules.settings
 
-// Ararya Assistant: Gemini reads the logs and says what is wrong. scripts/assist.py does the talking and decides what may be read
+// Ararya Assistant: Gemini, or a coding agent you have, reads the logs and says what is wrong. scripts/assist.py does the talking and decides what may be read
 FloatingWindow {
     id: win
     title: "Ararya Assistant"
@@ -23,6 +23,13 @@ FloatingWindow {
     property bool key: false
     property string model
     property var models: []
+    property string engine: "gemini"
+    property string to: "Google"           // who gets what is sent
+    property var engines: []
+    readonly property bool google: engine === "gemini"
+    readonly property var others: engines.filter(e => e.id !== "gemini")
+    readonly property string engineName: engines.find(e => e.id === engine)?.name ?? "Gemini"
+    function use(e) { if (busy) return; if (!e.have) { Qt.openUrlExternally(e.site); return; } setup = false; tell({ engine: e.id }); if (e.id !== "gemini") choosing = false; }
     property bool busy: false
     property string doing                  // what is being read right now
     property string refused
@@ -30,7 +37,7 @@ FloatingWindow {
     property bool setup: false             // the key
     property bool choosing: false          // the model
     readonly property bool connect: ready && (!key || setup)
-    readonly property string modelName: models.find(m => m.id === model)?.name ?? (model || "Gemini")
+    readonly property string modelName: google ? models.find(m => m.id === model)?.name ?? (model || "Gemini") : engineName + (model ? ", " + (models.find(m => m.id === model)?.name ?? model) : "")
     property string fixing
     property var states: ({})              // what became of the buttons
     function mark(id, s) { const o = Object.assign({}, states); o[id] = s; states = o; }
@@ -65,9 +72,10 @@ FloatingWindow {
             if (m.text !== undefined) { win.fresh += m.text; win.doing = ""; if (!pace.running) pace.start(); return; }
             win.flush();
             if (m.view) { log.clear(); for (const e of m.view) if (e.text !== "") log.append(win.row(e)); list.positionViewAtEnd(); }
-            else if (m.state) { win.key = m.state.key; win.model = m.state.model; win.models = m.state.models; if (!win.ready) { win.ready = true; } win.checking = false; Qt.callLater(win.waiting); }
+            else if (m.state) { win.key = m.state.key; win.model = m.state.model; win.models = m.state.models; win.engine = m.state.engine; win.to = m.state.to; win.engines = m.state.engines; if (!win.ready) { win.ready = true; } win.checking = false; Qt.callLater(win.waiting); }
             else if (m.doing !== undefined) win.doing = m.doing;
             else if (m.done) { win.busy = false; win.doing = ""; }
+            else if (m.open) Quickshell.execDetached(DefaultApps.terminal(m.open));
             else if (m.saved) { win.setup = false; win.refused = ""; secret.text = ""; }
             else if (m.refused) win.refused = m.refused;
             else if (m.ran) win.mark(m.ran, m.code === 0 ? "ran" : "failed");
@@ -131,8 +139,8 @@ FloatingWindow {
             }
             Row {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 8
-                Btn { visible: win.key; implicitHeight: 38; radius: 19; color: Theme.card; icon: win.choosing ? "expand_less" : "expand_more"; word: win.modelName; onClicked: win.choosing = !win.choosing }
-                IconButton { visible: win.key; implicitWidth: 38; implicitHeight: 38; color: Theme.card; icon: "key"; onClicked: { win.refused = ""; win.setup = !win.setup; } }
+                Btn { visible: win.ready; implicitHeight: 38; radius: 19; color: Theme.card; icon: win.choosing ? "expand_less" : "expand_more"; word: win.modelName; onClicked: win.choosing = !win.choosing }
+                IconButton { visible: win.key && win.google; implicitWidth: 38; implicitHeight: 38; color: Theme.card; icon: "key"; onClicked: { win.refused = ""; win.setup = !win.setup; } }
                 IconButton { visible: log.count > 0; implicitWidth: 38; implicitHeight: 38; color: Theme.card; icon: "edit_square"; onClicked: if (!win.busy) { win.states = {}; win.tell({ new: true }); } }
             }
         }
@@ -197,7 +205,7 @@ FloatingWindow {
                         Rectangle {
                             visible: one.open
                             width: one.width; height: Math.min(260, sent.implicitHeight + 58); radius: 16; color: Theme.card; clip: true
-                            Label { x: 16; y: 10; text: "This was sent to Google"; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                            Label { x: 16; y: 10; text: "This was sent to " + win.to; color: Theme.dim; font.pixelSize: Theme.px(12) }
                             Flickable {
                                 x: 16; y: 34; width: parent.width - 32; height: parent.height - 46; contentHeight: sent.implicitHeight; clip: true; boundsBehavior: Flickable.StopAtBounds
                                 Label { id: sent; width: parent.width; wrapMode: Text.WrapAnywhere; text: one.open ? one.more : ""; font { family: "Iosevka Nerd Font"; pixelSize: Theme.px(11) } }
@@ -211,7 +219,7 @@ FloatingWindow {
                         height: Math.max(56, wrong.implicitHeight + 28); radius: 20; color: Qt.tint(Theme.card, Qt.alpha(Theme.critical, 0.14))
                         Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; text: "error"; size: 20; filled: true; color: Theme.critical }
                         Label { id: wrong; anchors { left: parent.left; leftMargin: 50; right: act.left; rightMargin: 12; verticalCenter: parent.verticalCenter } wrapMode: Text.Wrap; text: one.body }
-                        Btn { id: act; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } visible: one.more !== ""; width: visible ? implicitWidth : 0; word: one.more === "key" ? "Change key" : "Choose model"; onClicked: if (one.more === "key") win.setup = true; else win.choosing = true }
+                        Btn { id: act; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } visible: one.more !== ""; width: visible ? implicitWidth : 0; word: one.more === "key" ? "Change key" : one.more === "login" ? "Sign in" : "Choose model"; onClicked: if (one.more === "key") win.setup = true; else if (one.more === "login") win.tell({ login: true }); else win.choosing = true }
                     }
                 }
                 Component {
@@ -283,28 +291,38 @@ FloatingWindow {
                     }
                 }
             }
-            Label { width: parent.width; wrapMode: Text.Wrap; color: Theme.dim; font.pixelSize: Theme.px(12); text: "Logs and settings files it reads go to Google. Your name, passwords, addresses and Wi-Fi names are taken out first, as far as they can be recognized. Click a step to see what was sent. Nothing on your computer changes until you press a button." }
+            Label { width: parent.width; wrapMode: Text.Wrap; color: Theme.dim; font.pixelSize: Theme.px(12); text: "Logs and settings files it reads go to " + win.to + ". Your name, passwords, addresses and Wi-Fi names are taken out first, as far as they can be recognized. Click a step to see what was sent. Nothing on your computer changes until you press a button." }
         }
 
         // the key
         Column {
             visible: win.connect
             anchors { left: list.left; right: list.right; verticalCenter: list.verticalCenter; leftMargin: 90; rightMargin: 90 } spacing: 16
-            Label { text: win.key ? "Your API key" : "Connect Gemini"; bold: true; font.pixelSize: Theme.px(26) }
-            Label { width: parent.width; wrapMode: Text.Wrap; color: Theme.variant; text: "The assistant uses Google Gemini with a key of your own. A key is free and has a limit per day. It is kept with your saved passwords." }
+            Label { text: win.key ? "Your API key" : win.google ? "Connect Gemini" : win.engineName + " is not installed"; bold: true; font.pixelSize: Theme.px(26) }
+            Label { width: parent.width; wrapMode: Text.Wrap; color: Theme.variant; text: !win.google ? "Install it, or choose something else at the top right." : "The assistant uses Google Gemini with a key of your own. A key is free and has a limit per day. It is kept with your saved passwords." }
             Row {
-                width: parent.width; spacing: 10
+                visible: win.google; width: parent.width; spacing: 10
                 Field { id: secret; width: parent.width - save.width - 10; implicitHeight: 46; radius: 23; color: Theme.card; echoMode: TextInput.Password; hint: win.key ? "Paste a new key" : "Paste the key here"; wrong: win.refused !== ""; onSent: save.clicked() }
                 Btn { id: save; implicitHeight: 46; radius: 23; main: true; icon: win.checking ? "hourglass_top" : "check"; word: win.checking ? "Checking" : "Save"; onClicked: if (secret.text.trim() && !win.checking) { win.refused = ""; win.checking = true; win.tell({ key: secret.text.trim() }); } }
             }
             Label { visible: win.refused !== ""; width: parent.width; wrapMode: Text.Wrap; color: Theme.critical; text: win.refused }
             Row {
                 spacing: 8
-                Btn { icon: "open_in_new"; word: "Get a key from Google"; onClicked: Qt.openUrlExternally("https://aistudio.google.com/apikey") }
-                Btn { visible: win.key; icon: "delete"; word: "Remove the key"; onClicked: { win.tell({ key: "" }); } }
+                Btn { visible: win.google; icon: "open_in_new"; word: "Get a key from Google"; onClicked: Qt.openUrlExternally("https://aistudio.google.com/apikey") }
+                Btn { visible: win.key && win.google; icon: "delete"; word: "Remove the key"; onClicked: { win.tell({ key: "" }); } }
                 Btn { visible: win.key; word: "Back"; onClicked: win.setup = false }
             }
-            Label { width: parent.width; wrapMode: Text.Wrap; color: Theme.dim; font.pixelSize: Theme.px(12); text: "With a free key Google may use what you send to improve its products." }
+            Label { width: parent.width; wrapMode: Text.Wrap; color: Theme.dim; font.pixelSize: Theme.px(12); visible: win.google; text: "With a free key Google may use what you send to improve its products." }
+            Item { width: 1; height: 4 }
+            Label { visible: !win.key; text: "Or use what you already have"; bold: true; font.pixelSize: Theme.px(16) }
+            Flow {
+                visible: !win.key; width: parent.width; spacing: 8
+                Repeater {
+                    model: win.others
+                    Btn { required property var modelData; implicitHeight: 42; radius: 21; main: modelData.have; icon: modelData.have ? "terminal" : "open_in_new"; word: modelData.have ? modelData.name : "Get " + modelData.name; onClicked: win.use(modelData) }
+                }
+            }
+            Label { visible: !win.key; width: parent.width; wrapMode: Text.Wrap; color: Theme.dim; font.pixelSize: Theme.px(12); text: "They answer with your own account there. Here they have no shell and no files, only what the assistant may read." }
         }
 
         Rectangle {
@@ -344,18 +362,36 @@ FloatingWindow {
             visible: opacity > 0; opacity: win.choosing ? 1 : 0; scale: win.choosing ? 1 : 0.92; transformOrigin: Item.TopRight
             Behavior on opacity { Anim { type: Anim.Effects } } Behavior on scale { Anim { type: Anim.FastSpatial } }
             anchors { top: top.bottom; topMargin: 6; right: parent.right; rightMargin: 24 }
-            width: 300; height: Math.min(420, picks.contentHeight + 16); radius: 24; color: Theme.surface; clip: true
+            width: 320; height: Math.min(520, picks.contentHeight + 16); radius: 24; color: Theme.surface; clip: true
             ListView {
                 id: picks
                 anchors { fill: parent; margins: 8 } clip: true; boundsBehavior: Flickable.StopAtBounds
                 model: win.models
+                header: Column {
+                    width: picks.width; spacing: 4; bottomPadding: 6
+                    Label { x: 14; height: 28; verticalAlignment: Text.AlignVCenter; text: "Who answers"; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                    Repeater {
+                        model: win.engines
+                        Rectangle {
+                            id: who
+                            required property var modelData
+                            readonly property bool on: modelData.id === win.engine
+                            width: picks.width; height: 44; radius: 16; color: on ? Theme.selected : "transparent"
+                            Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; text: who.modelData.id === "gemini" ? "auto_awesome" : "terminal"; size: 18; color: who.on ? Theme.selectedText : Theme.accent }
+                            Label { x: 44; anchors.verticalCenter: parent.verticalCenter; text: who.modelData.name; color: who.on ? Theme.selectedText : who.modelData.have ? Theme.text : Theme.dim }
+                            Label { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } visible: !who.modelData.have; text: "Get it"; color: Theme.accent; font.pixelSize: Theme.px(12) }
+                            StateLayer { onClicked: win.use(who.modelData) }
+                        }
+                    }
+                    Label { visible: win.models.length > 0; x: 14; height: 32; verticalAlignment: Text.AlignBottom; text: "Model"; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                }
                 delegate: Rectangle {
                     required property var modelData
                     readonly property bool on: modelData.id === win.model
                     width: picks.width; height: 50; radius: 17; color: on ? Theme.selected : "transparent"
                     Column { x: 14; width: parent.width - 28; anchors.verticalCenter: parent.verticalCenter
                         Label { width: parent.width; elide: Text.ElideRight; text: modelData.name; color: parent.parent.on ? Theme.selectedText : Theme.text }
-                        Label { width: parent.width; elide: Text.ElideRight; text: modelData.id; color: Theme.dim; font.pixelSize: Theme.px(11) } }
+                        Label { width: parent.width; elide: Text.ElideRight; visible: text !== ""; text: modelData.id; color: Theme.dim; font.pixelSize: Theme.px(11) } }
                     StateLayer { onClicked: { win.tell({ model: modelData.id }); win.choosing = false; } }
                 }
             }

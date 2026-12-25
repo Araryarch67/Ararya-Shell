@@ -13,6 +13,7 @@ Item {
     property alias panel: panel
     property alias hovered: hover.hovered
 
+    property bool low: false             // with edge "right": down in the corner
     readonly property bool side: edge === "right"
     readonly property int outer: Theme.padding - Theme.frame   // jarak isi ke bingkai
     readonly property int tail: 60        // bagian yang tersembunyi di balik tepi, menutup celah saat memantul
@@ -49,13 +50,13 @@ Item {
 
         x: root.side ? root.width - Theme.frame - bodyW + (bodyW + Theme.frame) * root.slide
             : Theme.barWidth + (root.width - Theme.barWidth - Theme.frame - width) / 2
-        y: root.side ? (root.height - height) / 2
+        y: root.side ? (root.low ? root.height - Theme.frame - height : (root.height - height) / 2)
             : (root.edge === "top" ? Theme.frame - root.tail - (bodyH + Theme.frame) * root.slide
                 : root.height - Theme.frame - bodyH + (bodyH + Theme.frame) * root.slide)
 
         topLeftRadius: root.edge === "top" ? 0 : Theme.radius
         topRightRadius: root.edge === "bottom" ? Theme.radius : 0
-        bottomLeftRadius: root.edge === "bottom" ? 0 : Theme.radius
+        bottomLeftRadius: root.edge === "bottom" || root.low ? 0 : Theme.radius
         bottomRightRadius: root.edge === "top" ? Theme.radius : 0
 
         HoverHandler { id: hover }
@@ -102,8 +103,8 @@ Item {
     Corner {
         opacity: root.veil
         size: root.shown ? root.corner : 0
-        rotation: root.edge === "top" ? 0 : (root.edge === "bottom" ? 270 : 90)
-        x: root.side ? root.width - Theme.frame - size : panel.x + panel.width
-        y: root.side ? panel.y + panel.height : (root.edge === "top" ? Theme.frame : root.height - Theme.frame - size)
+        rotation: root.edge === "top" ? 0 : (root.edge === "bottom" ? 270 : root.low ? 180 : 90)
+        x: root.low ? panel.x - size : root.side ? root.width - Theme.frame - size : panel.x + panel.width
+        y: root.low ? root.height - Theme.frame - size : root.side ? panel.y + panel.height : (root.edge === "top" ? Theme.frame : root.height - Theme.frame - size)
     }
 }

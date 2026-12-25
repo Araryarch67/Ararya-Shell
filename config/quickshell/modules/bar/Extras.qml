@@ -45,6 +45,10 @@ Column {
         StateLayer { radius: width / 2; onClicked: Shell.backup = !Shell.backup }
     }
     Spot {
+        on: Awake.on
+        IconButton { anchors.centerIn: parent; icon: "coffee"; size: 19; tone: Theme.accent; onClicked: Awake.on = false }
+    }
+    Spot {
         on: Emu.running.length > 0
         IconButton { anchors.centerIn: parent; icon: "stadia_controller"; size: 19; tone: Theme.accent; onClicked: Shell.emulator = !Shell.emulator }
     }

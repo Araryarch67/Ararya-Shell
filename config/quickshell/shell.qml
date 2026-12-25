@@ -97,6 +97,12 @@ ShellRoot {
         function closeMenu(): void { if (Shell.open === "launcher") Shell.close(); }
     }
     IpcHandler {
+        target: "theme"
+        function toggle(): void { Shell.launcher(">theme "); }
+        function set(id: string): void { Wallpapers.theme(id); }
+        function get(): string { return Config.s.palette; }
+    }
+    IpcHandler {
         target: "wallpaper"
         function toggle(): void { Shell.launcher(">wallpaper "); }
         function set(path: string): void { Wallpapers.apply(path); }
@@ -123,6 +129,11 @@ ShellRoot {
     IpcHandler {
         target: "session"
         function toggle(): void { Shell.toggle("session"); }
+    }
+    IpcHandler {
+        target: "quick"
+        function toggle(): void { Shell.toggle("quick"); }
+        function awake(): bool { Awake.toggle(); return Awake.on; }
     }
     IpcHandler {
         target: "panel"

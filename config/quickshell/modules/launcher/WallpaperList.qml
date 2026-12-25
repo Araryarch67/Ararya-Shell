@@ -12,9 +12,9 @@ PathView {
     // what stands in the middle hangs on the wall a moment later, without a click
     property bool own: false            // you moved it, not the search
     function step(n) { own = true; if (n > 0) incrementCurrentIndex(); else decrementCurrentIndex(); }
-    onCurrentIndexChanged: if (own) settle.restart()
+    onCurrentIndexChanged: if (own) { Wallpapers.glance = model[currentIndex] ?? ""; settle.restart(); }
     onMovementStarted: own = true
-    Timer { id: settle; interval: 380; onTriggered: if (root.moving) restart(); else { const p = root.model[root.currentIndex]; if (root.own && p && p !== Wallpapers.current) Wallpapers.choose(p); } }
+    Timer { id: settle; interval: 250; onTriggered: if (root.moving) restart(); else { const p = root.model[root.currentIndex]; if (root.own && p && p !== Wallpapers.current) Wallpapers.choose(p); } }
     Component.onDestruction: if (settle.running && own && model[currentIndex] && model[currentIndex] !== Wallpapers.current) Wallpapers.choose(model[currentIndex])
     readonly property int itemWidth: 280 * 0.8 + 24
     readonly property int shown: {
@@ -63,7 +63,7 @@ PathView {
             Icon { anchors.centerIn: parent; text: "image"; size: 50; color: Theme.dim }
             Image {
                 anchors.fill: parent
-                source: Wallpapers.url(Wallpapers.picture(item.modelData))
+                source: Wallpapers.url(Wallpapers.small(item.modelData))
                 sourceSize: Qt.size(640, 360)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true

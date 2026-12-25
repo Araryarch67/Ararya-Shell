@@ -16,12 +16,14 @@ FocusScope {
     readonly property int maxRows: 7
     readonly property bool commands: input.text.startsWith(">")
     readonly property bool deep: input.text.startsWith("/")          // only files
-    readonly property string wanted: input.text.startsWith(">wallpaper ") ? "walls" : input.text.startsWith(":") ? "emoji" : "list"
-    property string mode: Shell.query.startsWith(">wallpaper ") ? "walls" : Shell.query.startsWith(":") ? "emoji" : "list"
+    readonly property string wanted: input.text.startsWith(">wallpaper ") ? "walls" : input.text.startsWith(">theme ") ? "themes" : input.text.startsWith(":") ? "emoji" : "list"
+    property string mode: Shell.query.startsWith(">wallpaper ") ? "walls" : Shell.query.startsWith(">theme ") ? "themes" : Shell.query.startsWith(":") ? "emoji" : "list"
     readonly property bool walls: mode === "walls"
+    readonly property bool themes: mode === "themes"
+    readonly property var round: walls ? wallpapers : themes ? looks : null       // the carousel on screen
     readonly property bool faces: mode === "emoji"
-    readonly property real listHeight: walls ? 204 : faces ? emoji.implicitHeight : (list.count > 0 ? Math.min(list.count, maxRows) * row : 88)
-    implicitWidth: walls ? Math.max(720, wallpapers.implicitWidth) : 600
+    readonly property real listHeight: round ? 204 : faces ? emoji.implicitHeight : (list.count > 0 ? Math.min(list.count, maxRows) * row : 88)
+    implicitWidth: round ? Math.max(720, round.implicitWidth) : 600
     implicitHeight: listHeight + 16 + field.height
 
     // ganti isi: pudar, tukar, muncul lagi; ukuran panel ikut beranimasi
@@ -48,8 +50,11 @@ FocusScope {
         if (path !== Wallpapers.current) Wallpapers.choose(path);
     }
 
+    function wear(theme) { if (!theme) return; looks.own = true; looks.take(); Shell.close(); }
+
     readonly property var actions: [
         { name: "Wallpaper", comment: "Change wallpaper and colors", glyph: "wallpaper", run: () => { input.text = ">wallpaper "; } },
+        { name: "Theme", comment: "Change the colors of everything", glyph: "palette", run: () => { input.text = ">theme "; } },
         { name: "Dashboard", comment: "Calendar, media, and system", glyph: "dashboard", run: () => Shell.show("dashboard") },
         { name: "Sound", comment: "Volume, output, equalizer, and microphone", glyph: "volume_up", run: () => Shell.popout("audio") },
         { name: "Internet", comment: "Wi-Fi and Ethernet", glyph: "wifi", run: () => Shell.popout("network") },
@@ -164,6 +169,14 @@ FocusScope {
         filter: root.walls ? input.text.slice(11).trim().toLowerCase() : ""
         onPicked: path => root.pick(path)
     }
+    ThemeList {
+        id: looks
+        anchors { top: parent.top; bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+        width: implicitWidth
+        visible: root.themes
+        filter: root.themes ? input.text.slice(7).trim().toLowerCase() : ""
+        onPicked: theme => root.wear(theme)
+    }
     EmojiGrid {
         id: emoji
         anchors.fill: parent
@@ -265,7 +278,7 @@ FocusScope {
     Row {
         anchors.centerIn: parent
         spacing: 12
-        readonly property bool empty: root.walls ? wallpapers.count === 0 : root.faces ? emoji.count === 0 : list.count === 0
+        readonly property bool empty: root.round ? root.round.count === 0 : root.faces ? emoji.count === 0 : list.count === 0
         opacity: empty ? 1 : 0
         scale: empty ? 1 : 0.5
         Behavior on opacity { Anim { type: Anim.Effects } }
@@ -273,8 +286,8 @@ FocusScope {
         Icon { anchors.verticalCenter: parent.verticalCenter; text: "search"; size: 36; color: Theme.variant }
         Column {
             anchors.verticalCenter: parent.verticalCenter
-            Label { text: root.walls ? "No wallpapers" : root.deep && input.text.length < 2 ? "Search your files" : "No results"; color: Theme.variant; font { pixelSize: Theme.px(16) } }
-            Label { text: root.walls ? "Add images to ~/Pictures/Wallpapers" : root.deep && input.text.length < 2 ? "Type a part of the name" : root.commands || root.deep ? "Try another word" : "Put / in front to look in your files"; color: Theme.dim }
+            Label { text: root.themes ? "No such theme" : root.walls ? "No wallpapers" : root.deep && input.text.length < 2 ? "Search your files" : "No results"; color: Theme.variant; font { pixelSize: Theme.px(16) } }
+            Label { text: root.themes ? "Try another word" : root.walls ? "Add images to ~/Pictures/Wallpapers" : root.deep && input.text.length < 2 ? "Type a part of the name" : root.commands || root.deep ? "Try another word" : "Put / in front to look in your files"; color: Theme.dim }
         }
     }
     }
@@ -311,10 +324,10 @@ FocusScope {
             selectedTextColor: Theme.accentText
             font { family: Theme.textFont; pixelSize: Theme.px(14); weight: Font.Medium; variableAxes: ({ wght: 500 }) }
             Keys.onPressed: ev => {
-                if (root.walls) {
-                    if (ev.key === Qt.Key_Right || ev.key === Qt.Key_Down || ev.key === Qt.Key_Tab) wallpapers.step(1);
-                    else if (ev.key === Qt.Key_Left || ev.key === Qt.Key_Up || ev.key === Qt.Key_Backtab) wallpapers.step(-1);
-                    else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) root.pick(wallpapers.currentItem?.modelData);
+                if (root.round) {
+                    if (ev.key === Qt.Key_Right || ev.key === Qt.Key_Down || ev.key === Qt.Key_Tab) root.round.step(1);
+                    else if (ev.key === Qt.Key_Left || ev.key === Qt.Key_Up || ev.key === Qt.Key_Backtab) root.round.step(-1);
+                    else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) { if (root.themes) root.wear(looks.currentItem?.modelData); else root.pick(wallpapers.currentItem?.modelData); }
                     else return;
                     ev.accepted = true;
                     return;

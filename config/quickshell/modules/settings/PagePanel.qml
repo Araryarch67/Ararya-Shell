@@ -8,6 +8,8 @@ Column {
     Group {
         title: "Panels"
         SetToggle { title: "Peek dashboard"; note: "Opens when you hover the top edge of the screen"; key: "peek" }
+        SetToggle { title: "Peek quick settings"; note: "Opens when you hover the bottom right corner"; key: "peekQuick" }
+        SetToggle { title: "Lyrics"; note: "Sends title and artist to LRCLIB and Better Lyrics while the Media tab is open"; key: "lyrics" }
         SetToggle { title: "Volume and brightness sliders"; note: "Appear on the right when the value changes"; key: "osd" }
         SetToggle { title: "Pop up notifications"; note: "When off, they go straight to the notification center. Critical ones still pop up"; key: "toasts" }
     }

@@ -105,7 +105,7 @@ Column {
                     ClippingRectangle {
                         anchors.fill: parent
                         radius: 14; color: Theme.surface
-                        Image { anchors.fill: parent; source: Wallpapers.url(Wallpapers.picture(pic.modelData)); sourceSize: Qt.size(480, 270); fillMode: Image.PreserveAspectCrop; asynchronous: true }
+                        Image { anchors.fill: parent; source: Wallpapers.url(Wallpapers.small(pic.modelData)); sourceSize: Qt.size(480, 270); fillMode: Image.PreserveAspectCrop; asynchronous: true }
                     }
                     Rectangle { anchors.fill: parent; radius: 14; color: "transparent"; border { width: pic.on ? 3 : 0; color: Theme.accent } }
                     Rectangle { visible: Wallpapers.moves(pic.modelData); anchors { left: parent.left; top: parent.top; margins: 8 } width: 26; height: 26; radius: 13; color: Qt.alpha(Theme.base, 0.82); Icon { anchors.centerIn: parent; text: "play_arrow"; size: 17; color: Theme.text } }

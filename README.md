@@ -44,7 +44,10 @@ One click changes the colors of the shell and your apps together:
 **Settings without editing files**
 
 - **Check-up** looks for what people on Hyprland and Arch run into most: screen sharing, sleep, NVIDIA, sound, Bluetooth, clashing programs, missing letters, a full disk. Most findings come with a button that repairs them.
-- **Ararya Assistant** (`Super+/`): describe what does not work. Google Gemini reads the logs, finds the cause and offers repairs as buttons. Nothing runs until you press one.
+- **Quick settings** (`Super+Z`, or hover the bottom right corner): notifications, Wi-Fi, Bluetooth, keep awake, night light, power mode, sliders.
+- **Window panel**: click the title in the bar for everything about that window: floating, tab groups, opacity, workspaces, and rules that stay.
+- **Media with lyrics** in the dashboard, line by line with the song.
+- **Ararya Assistant** (`Super+/`): describe what does not work. Google Gemini, or the Claude Code, OpenCode, Codex or Gemini CLI you already have, reads the logs, finds the cause and offers repairs as buttons. Nothing runs until you press one.
 - **Displays** (`Super+P`): drag the screens to match your desk, with resolution, refresh rate, scale, HDR and more. Changes undo themselves unless you confirm.
 - **Wi-Fi and internet**: also for campus and office networks (WPA Enterprise with PEAP, TTLS or TLS, and eduroam), hotspot, VPN and DNS.
 - **Drivers**: which graphics drivers are missing, whether games and video use the right card, and setup for CUDA and Intel NPUs.
@@ -54,7 +57,7 @@ One click changes the colors of the shell and your apps together:
 
 **Apps**, all in Ararya Hub (`Super+H`)
 
-- **Fonts** (`Super+T`): see, install and remove fonts, and choose the ones for the desktop and the terminal.
+- **Fonts** (`Super+Shift+F`): see, install and remove fonts, and choose the ones for the desktop and the terminal.
 - **Disks**: create, format, merge and grow partitions. Changes are collected in a plan and only run after you confirm.
 - **Updates and Restore**: waiting updates, new versions of the shell, Arch news, and on btrfs a snapshot before every update that you can go back to.
 - **Monitor**: every processor core, memory, graphics card, disk, network and sensor, which app uses them and on which core, and a way to stop it.
@@ -108,17 +111,18 @@ files in `~/.config/quickshell` are moved to the backup folder. The history is i
 | `Super + Enter` / `E` / `B` | Terminal, files, browser |
 | `Super + Tab` | All workspaces and their windows |
 | `Alt + Tab` | Next window on this workspace |
-| `Super + W` | Wallpapers |
+| `Super + W` / `T` | Wallpapers, themes |
 | `Super + P` | Displays |
 | `Super + F` | Float a window, or put it back |
 | `Super + A` | Notification center |
-| `Super + H` / `T` | Ararya Hub, Fonts |
+| `Super + H` / `Super + Shift + F` | Ararya Hub, Fonts |
 | `Super + .` | Emoji |
 | `Super + V` | Clipboard history |
 | `Super + Shift + S` / `D` | Screenshot of an area, or draw on it |
 | `Super + Shift + T` / `C` | Copy text from the screen, pick a color |
 | `Super + Shift + R` | Record the screen, and stop |
 | `Super + N` | Night light |
+| `Super + Z` | Quick settings, or hover the bottom right corner |
 | `Super + /` | Ararya Assistant |
 | `Super + U` / `G` / `C` | Updates, Emulator, Dev |
 | `Ctrl + Shift + Esc` | Monitor |
@@ -140,7 +144,8 @@ Search for "Ararya" in the launcher to find the apps, or for "Welcome" to take t
 ## Good to know
 
 - Something does not work? Open Settings, then **Check-up**, or ask the Assistant.
-- Ararya Assistant sends parts of logs and config files to Google when you ask something. Names, addresses, passwords and Wi-Fi names are replaced first, but no filter is perfect: click a step to see what was sent. With a free key Google may use it to improve its products. The key is kept in your keyring, or in a file only you can read if there is none.
+- Lyrics are off until you turn them on. Then LRCLIB, and Better Lyrics if LRCLIB has nothing, get the title, artist, album and length of what plays while the Media tab is open.
+- Ararya Assistant sends parts of logs and config files to Google, or to the service of the coding agent you picked, when you ask something. Names, addresses, passwords and Wi-Fi names are replaced first, but no filter is perfect: click a step to see what was sent. With a free key Google may use it to improve its products. The key is kept in your keyring, or in a file only you can read if there is none.
 - Machines shown in virt-manager use the same disk as in Ararya Emulator. Run them in one place at a time.
 - Open GTK 3 and most Qt apps change color right away. Dolphin and Firefox have to be opened again.
 - Gemini in Firefox's sidebar is off until you turn it on under Colors in Settings. It needs your own API key from Google. The text of the page you have open, up to 60,000 characters, goes to Google with your question. With a free key Google may use it to improve its products. The key and your chats are kept in your Firefox profile, not encrypted.

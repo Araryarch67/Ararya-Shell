@@ -11,7 +11,7 @@ jobs:
   arch:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    container: { image: "archlinux:base-devel", options: "--device /dev/kvm" }
+    container: { image: "archlinux:base-devel", options: "--init --device /dev/kvm" }
     steps:
       - run: |
           pacman -Syu --noconfirm --needed git sudo sway grim dbus
@@ -41,6 +41,10 @@ jobs:
       - name: The command ararya
         timeout-minutes: 4
         run: sudo -iu rara bash /tmp/tests/cli.sh
+      - name: The assistant with coding agents
+        if: ${{ !cancelled() }}
+        timeout-minutes: 6
+        run: pacman -S --noconfirm --needed openai-codex gemini-cli opencode > /dev/null && sudo -iu rara bash /tmp/tests/harness.sh codex gemini-cli opencode
       - name: Start the shell
         if: ${{ !cancelled() }}
         timeout-minutes: 6

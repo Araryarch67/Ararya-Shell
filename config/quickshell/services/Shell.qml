@@ -63,11 +63,13 @@ Singleton {
         show("launcher");
     }
     // panel di sebelah bar: audio, network, bluetooth, battery
-    readonly property var popouts: ["audio", "network", "bluetooth", "battery"]
+    readonly property var popouts: ["audio", "network", "bluetooth", "battery", "window"]
+    property string about: ""        // the window the "window" panel is about
     property real popAt: 0
     function popout(name, y = 0) {
         if (!popouts.includes(name)) return;
         if (open === name) { close(); return; }
+        if (name === "window") about = (Hyprland.focusedWorkspace?.toplevels.values.length ?? 0) > 0 ? Hyprland.activeToplevel?.address ?? "" : "";
         popAt = y;
         show(name);
     }

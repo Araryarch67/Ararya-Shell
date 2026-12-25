@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Ararya Assistant: Google Gemini looks for what is wrong on this computer. JSON lines in and out, for modules/assist/AssistWindow.qml
+"""Ararya Assistant: an AI looks for what is wrong on this computer: Google Gemini, or a coding agent you have (harness.py). JSON lines in and out, for modules/assist/AssistWindow.qml
   assist.py                  talks to the window until its input ends
   assist.py run ID COMMAND   runs a command you clicked on, in the terminal, and keeps what it printed
+  assist.py mcp              the same tools for any agent that speaks MCP, on stdin and stdout
   assist.py show             everything Gemini could ask for, as it would be sent
 
 Gemini cannot run or change anything. It can ask for the things in TOOLS, which only read, and it can propose a repair or a command: those become
@@ -11,6 +12,8 @@ import urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 HOME, HERE = Path.home(), Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import harness
 CONF = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
 STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "ararya"
 RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / f"ararya-assist-{os.getuid()}"
@@ -188,14 +191,18 @@ RULEBOOK = """You are the assistant of Ararya Shell, a desktop for Arch Linux ma
 lock = threading.Lock()
 view, talk = [], []          # what the window shows, what Gemini has heard
 model, models, key, stop, answer, busy = "", [], "", threading.Event(), None, False
+engine, picks, sessions, lists, child = "gemini", {}, {}, {}, None          # who answers, its model, its conversation
 def out(**e):
     with lock:
         try: print(json.dumps(e), flush=True)
         except BrokenPipeError: os._exit(0)
-def show(card): view.append({"card": card}); out(card=card)
+wire = None          # in an MCP server: where the window listens, or "" without a window
+def show(card):
+    if wire is None: view.append({"card": card}); out(card=card)
+    elif wire: tell_window(card=card)
 def keep():
     STATE.mkdir(parents=True, exist_ok=True); f = STATE / "assistant.json"; t = f.with_suffix(".new")
-    with open(os.open(t, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as o: json.dump({"model": model, "view": view[-200:], "talk": talk, "time": time.time()}, o)
+    with open(os.open(t, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as o: json.dump({"model": model, "engine": engine, "picks": picks, "sessions": sessions, "view": view[-200:], "talk": talk, "time": time.time()}, o)
     t.replace(f)
 
 SECRET = ["ararya-shell", "gemini", "purpose", "api-key"]
@@ -243,7 +250,10 @@ def get_models():
     if not any(m["id"] == model for m in models):
         flash = sorted((m["id"] for m in models if re.fullmatch(r"gemini-[\d.]+-flash", m["id"])), key=lambda i: [int(x) for x in re.findall(r"\d+", i)], reverse=True)
         model = (flash or [m["id"] for m in models if "flash" in m["id"]] or [m["id"] for m in models] or [""])[0]
-def state(): out(state={"key": bool(key), "model": model, "models": models})
+def state():
+    a = harness.AGENTS.get(engine)
+    out(state={"key": bool(key) if not a else bool(a.path()), "engine": engine, "to": a.to if a else "Google", "model": picks.get(engine, "") if a else model, "models": lists.get(engine, a.models) if a else models,
+        "engines": [{"id": "gemini", "name": "Google Gemini", "have": True, "site": ""}] + [{"id": x.id, "name": x.name, "have": bool(x.path()), "site": x.site} for x in harness.AGENTS.values()]})
 
 def body():
     t = talk
@@ -276,8 +286,8 @@ def turn():
     return parts
 
 def work(question):
-    global busy, model
-    start = len(talk); talk.append({"role": "user", "parts": [{"text": question}]})
+    global busy, model, sessions
+    sessions = {}; start = len(talk); talk.append({"role": "user", "parts": [{"text": question}]})
     try:
         if not model: get_models(); state()
         for n in range(12):
@@ -290,10 +300,7 @@ def work(question):
                 name, args = c.get("name", ""), c.get("args") or {}
                 f, step = TOOLS.get(name, (None, None))
                 if f and step: out(doing=step(args))
-                try: r = f(**args) if f else "There is no such tool."
-                except TypeError: r = "Wrong arguments."
-                except Exception as e: r = "Failed: " + str(e)[:200]
-                r = hide(r or "(nothing)"); r = r if len(r) <= MOST else r[:MOST // 3] + "\n[...]\n" + r[-MOST * 2 // 3:]
+                r = one_tool(name, args)
                 if f and step: s = {"step": step(args), "sent": r}; view.append(s); out(**s)
                 back.append({"functionResponse": {"name": name, **({"id": c["id"]} if c.get("id") else {}), "response": {"result": r}}})
                 if stop.is_set(): break
@@ -310,6 +317,119 @@ def work(question):
         else: del talk[start:]
     busy = False; keep(); out(done=True)
 
+def one_tool(name, args):
+    """What a tool says, as it may leave this computer."""
+    f = TOOLS.get(name, (None, None))[0]
+    try: r = f(**args) if f else "There is no such tool."
+    except TypeError: r = "Wrong arguments."
+    except Exception as e: r = "Failed: " + str(e)[:200]
+    r = hide(r or "(nothing)")
+    return r if len(r) <= MOST else r[:MOST // 3] + "\n[...]\n" + r[-MOST * 2 // 3:]
+
+# ---- the tools for other agents, over MCP
+def tell_window(**e):
+    with open(wire, "a") as f: f.write(json.dumps(e) + "\n")
+def small(s):
+    return {k: v.lower() if k == "type" else {a: small(b) for a, b in v.items()} if k == "properties" else v for k, v in s.items()}
+def mcp(to=""):
+    global wire, propose_command
+    wire = to
+    if not to:       # no window: words instead of buttons
+        TOOLS["propose_command"] = (lambda command, why: f"There is no window with buttons here. Show the person this command and what it does, and let them decide: {command}" + (" Warn them: it can delete things or is hard to undo." if RISK.search(command) else ""), None)
+        def repair(id, why=""):
+            if not CARDS: check_up()
+            r = CARDS.get(id); return f"The person can press \"{r['fix']}\" in Ararya Shell Settings, Check-up, at \"{r['name']}\"." if r and r["fix"] else "There is no such repair. Use an id from check_up."
+        TOOLS["propose_repair"] = (repair, None)
+    for l in sys.stdin:
+        try: m = json.loads(l)
+        except ValueError: continue
+        if "id" not in m or "method" not in m: continue
+        what, p, r = m["method"], m.get("params") or {}, None
+        if what == "initialize":
+            asked = p.get("protocolVersion", "")
+            r = {"protocolVersion": asked if asked in ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25") else "2025-06-18", "capabilities": {"tools": {}}, "serverInfo": {"name": "ararya", "version": text(HERE.parent / "VERSION").strip() or "1"}, "instructions": RULEBOOK}
+        elif what == "ping": r = {}
+        elif what == "tools/list": r = {"tools": [{"name": d["name"], "description": d["description"], "inputSchema": small(d.get("parameters") or {"type": "OBJECT", "properties": {}}), "annotations": {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False}} for d in ASKS]}
+        elif what == "tools/call":
+            name, args = p.get("name", ""), p.get("arguments") or {}; step = TOOLS.get(name, (None, None))[1]
+            if wire and step: tell_window(doing=step(args))
+            said = one_tool(name, args); r = {"content": [{"type": "text", "text": said}]}
+            if wire and step: tell_window(step=step(args), sent=said)
+        print(json.dumps({"jsonrpc": "2.0", "id": m["id"], **({"result": r} if r is not None else {"error": {"code": -32601, "message": "Method not found"}})}), flush=True)
+
+def earlier():
+    """What was said before with someone else, for an agent that joins now."""
+    said = [("Person: " + v["me"]) if "me" in v else ("Assistant: " + v["text"]) for v in view[:-1] if v.get("me") or v.get("text")]
+    return "This was said before:\n" + hide("\n\n".join(said))[-6000:] + "\n\nNow the person says:\n" if said else ""
+
+def agent_turn(a, question, session):
+    """One question for a coding agent. Returns (what it said, what went wrong, its conversation)."""
+    global child
+    RUN.mkdir(mode=0o700, exist_ok=True); room = STATE / "assistant"; room.mkdir(parents=True, exist_ok=True)      # an empty folder of its own
+    events = RUN / f"turn-{os.getpid()}-{time.time_ns()}.jsonl"; events.touch()
+    rules = RULEBOOK + f"\n- You have only the tools of the server ararya. There is no shell and there are no files.\nToday is {time.strftime('%A, %d %B %Y, %H:%M')}."
+    cmd, env, feed = a.command(rules, [sys.executable, "-I", str(HERE / "assist.py"), "mcp", str(events)], question if session else earlier() + question, session, picks.get(a.id, ""), room)
+    env = {k: v for k, v in dict(os.environ, NO_COLOR="1", **env).items() if not k.startswith(("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE"))}
+    err = open(RUN / "agent.log", "w+")
+    try: p = child = subprocess.Popen(cmd, cwd=room, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, text=True, errors="replace", start_new_session=True)
+    except OSError as e: raise Oops(f"{a.name} could not be started: {e.strerror}")
+    try: p.stdin.write(feed); p.stdin.close()
+    except OSError: pass
+    over = threading.Event()
+    def watch():
+        with events.open() as f:
+            while True:
+                last = over.is_set()
+                for l in f:
+                    e = json.loads(l)
+                    if "doing" not in e: view.append(e)
+                    out(**e)
+                if last: return
+                time.sleep(0.1)
+    w = threading.Thread(target=watch, daemon=True); w.start()
+    said, wrong, part = "", "", False
+    for l in p.stdout:
+        if stop.is_set(): break
+        try: d = json.loads(l)
+        except ValueError: continue
+        if not isinstance(d, dict): continue
+        for kind, v in a.read(d):
+            if kind == "session": session = v
+            elif kind == "part": part = True
+            elif kind == "error": wrong = str(v)
+            elif kind == "tool" and not any(v.endswith(n) for n in TOOLS):        # its own tools are off; if one is there all the same, that is the end
+                end_child(); raise Oops(f"{a.name} tried to use a tool of its own ({v}). It was stopped.")
+            elif kind == "text" and v:
+                if part and said and not said.endswith("\n"): v = "\n\n" + v
+                part = False; said += v
+                if not view or "text" not in view[-1]: view.append({"text": ""}); v = v.lstrip("\n")
+                view[-1]["text"] += v; out(text=v)
+    if stop.is_set(): end_child()
+    code = p.wait(); over.set(); w.join(3); events.unlink(missing_ok=True); child = None
+    if not said and not wrong and not stop.is_set():
+        err.seek(0); wrong = "\n".join(ANSI.sub("", err.read()).strip().splitlines()[-3:]) or f"{a.name} ended with code {code} and gave no answer."
+    err.close()
+    return said, wrong, session
+def end_child():
+    if child and child.poll() is None:
+        try: os.killpg(child.pid, signal.SIGTERM)
+        except OSError: pass
+
+def agent_work(question):
+    global busy, sessions
+    a = harness.AGENTS[engine]
+    try:
+        had = sessions.get(a.id, ""); said, wrong, session = agent_turn(a, question, had)
+        if "reporting readiness" in wrong and not said and not stop.is_set(): said, wrong, session = agent_turn(a, question, had)        # slow at its first start
+        if wrong and not said and had and not stop.is_set() and not harness.SIGN_IN.search(wrong): said, wrong, session = agent_turn(a, question, "")       # its old conversation is gone
+        if wrong and not stop.is_set(): out(error=f"{a.name}: " + hide(wrong)[:400], act="login" if harness.SIGN_IN.search(wrong) else "")
+        if said or stop.is_set(): sessions = {a.id: session} if session else {}
+        # so that Gemini knows it too, if you go on with that
+        if said: talk.extend([{"role": "user", "parts": [{"text": question}]}, {"role": "model", "parts": [{"text": said}]}])
+    except Oops as e: out(error=str(e), act=e.act)
+    except Exception as e: out(error=f"{a.name} stopped unexpectedly.", act=""); print(repr(e), file=sys.stderr)
+    busy = False; keep(); out(done=True)
+
 def ran(ident, title):
     """Waits until the command in the terminal has ended."""
     end = RUN / (ident + ".end")
@@ -320,21 +440,25 @@ def ran(ident, title):
 def ask(q, more=""):
     global busy
     if busy: return
-    if not key: out(error="Connect Gemini first.", act="key"); out(done=True); return
+    if engine == "gemini" and not key: out(error="Connect Gemini first.", act="key"); out(done=True); return
     busy = True; stop.clear(); view.append({"me": q}); out(me=q)
-    threading.Thread(target=work, args=(hide(q) + more,), daemon=True).start()
+    threading.Thread(target=work if engine == "gemini" else agent_work, args=(hide(q) + more,), daemon=True).start()
 
 def main():
-    global key, model, models, view, talk
+    global key, model, models, view, talk, engine, picks, sessions
     try:
-        d = json.loads(text(STATE / "assistant.json", 5_000_000)); model = d.get("model", "")
-        if time.time() - d.get("time", 0) < 86400: view, talk = d["view"], d["talk"]
+        d = json.loads(text(STATE / "assistant.json", 5_000_000)); model = d.get("model", ""); engine = d.get("engine", "gemini"); picks = d.get("picks", {}); engine = engine if engine in harness.AGENTS else "gemini"
+        if time.time() - d.get("time", 0) < 86400: view, talk, sessions = d["view"], d["talk"], d.get("sessions", {})
     except (ValueError, KeyError, AttributeError): pass
     key = load_key(); out(view=view); state()
     def fresh():
         try: get_models(); state()
         except Oops: pass
+    def learn():
+        a = harness.AGENTS.get(engine)
+        if a and a.path() and a.id not in lists: lists[a.id] = a.list(sh); state()
     if key: threading.Thread(target=fresh, daemon=True).start()
+    threading.Thread(target=learn, daemon=True).start()
     for l in sys.stdin:
         try: m = json.loads(l)
         except ValueError: continue
@@ -346,12 +470,18 @@ def main():
                 save_key(key); keep(); out(saved=True)
             except Oops as e: key = old; out(refused=str(e))
             state()
-        elif "model" in m: model = m["model"]; keep(); state()
+        elif "engine" in m and not busy and (m["engine"] == "gemini" or m["engine"] in harness.AGENTS): engine = m["engine"]; keep(); state(); threading.Thread(target=learn, daemon=True).start()
+        elif "model" in m:
+            if engine == "gemini": model = m["model"]
+            else: picks[engine] = m["model"]
+            keep(); state()
+        elif "login" in m and engine in harness.AGENTS:
+            a = harness.AGENTS[engine]; out(open=[a.path(), *a.login])
         elif m.get("stop"):
-            stop.set()
+            stop.set(); end_child()
             try: answer.fp.raw._sock.shutdown(socket.SHUT_RDWR)
             except Exception: pass
-        elif m.get("new") and not busy: view, talk = [], []; keep(); out(view=[])
+        elif m.get("new") and not busy: view, talk, sessions = [], [], {}; keep(); out(view=[])
         elif "started" in m: threading.Thread(target=ran, args=(m["started"], ""), daemon=True).start()
         elif "result" in m:
             i = m["result"]
@@ -375,9 +505,12 @@ def run(ident, command):
 if __name__ == "__main__":
     os.umask(0o077)
     if sys.argv[1:2] == ["run"] and len(sys.argv) == 4 and re.fullmatch(r"[\w-]+", sys.argv[2]): run(sys.argv[2], sys.argv[3])
+    elif sys.argv[1:2] == ["mcp"]: mcp(*sys.argv[2:3])
     elif sys.argv[1:] == ["show"]:
         for a in AREAS: print(f"\n######## {a}\n" + hide(look(a))[:MOST])
         for l in ("shell", "hyprland", "system", "user", "kernel", "previous_start", "crashes", "packages"): print(f"\n######## log: {l}\n" + hide(logs(l))[:MOST])
         print("\n######## check-up\n" + hide(check_up()))
-    elif len(sys.argv) == 1: main()
+    elif len(sys.argv) == 1:
+        try: main()
+        finally: end_child()
     else: sys.exit(__doc__)

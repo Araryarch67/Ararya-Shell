@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fixed color themes for Ararya Shell.
   palette.py apply ID                fill every matugen template with a theme from config/palettes.json
+  palette.py taste ID PICTURE SCHEME fill only the one of the shell; ID can be "wallpaper"
   palette.py one ID TEMPLATE FILE    fill only this one
 The same templates as for wallpaper colors, so apps follow either way."""
 import json, os, re, subprocess, sys, tomllib
@@ -68,6 +69,15 @@ def apply(ident):
         if t.get("post_hook"): subprocess.run(["sh", "-c", t["post_hook"]], capture_output=True, timeout=20, env=os.environ | {"ARARYA_MODE": "light" if p["light"] else "dark"})
 
 
-if len(sys.argv) == 3 and sys.argv[1] == "apply": apply(sys.argv[2])
+def taste(ident, picture, scheme):
+    t = tomllib.loads(MATUGEN.read_text())["templates"]["quickshell"]; source, to = (Path(t[k]).expanduser() for k in ("input_path", "output_path"))
+    if ident != "wallpaper": to.write_text(fill(source.read_text(), named(ident))); return
+    RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "ararya-taste.toml"
+    RUN.write_text(f"[config]\n[templates.quickshell]\ninput_path = {json.dumps(str(source))}\noutput_path = {json.dumps(str(to))}\n")
+    subprocess.run(["matugen", "image", picture, "-c", str(RUN), "--mode", "dark", "--source-color-index", "0", "--type", scheme], capture_output=True, timeout=20)
+
+
+if len(sys.argv) == 5 and sys.argv[1] == "taste": taste(*sys.argv[2:])
+elif len(sys.argv) == 3 and sys.argv[1] == "apply": apply(sys.argv[2])
 elif len(sys.argv) == 5 and sys.argv[1] == "one": Path(sys.argv[4]).write_text(fill(Path(sys.argv[3]).read_text(), named(sys.argv[2])))
 else: sys.exit(__doc__)

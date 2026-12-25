@@ -30,8 +30,16 @@ PanelWindow {
     }
     function begin() {
         if (run.running || other.path === "" || other.status !== Image.Ready) return;
+        if (glancing) { if (!dash.running) swap(); return; }       // it is on screen already, in small; its transition needs the old one until the end
         blend.t = 0;
         run.restart();
+    }
+
+    function swap() {
+        const old = shown;
+        shown = other;
+        old.path = "";
+        Qt.callLater(load);      // in here the animation still counts as running
     }
 
     component Wall: Image {
@@ -73,12 +81,7 @@ PanelWindow {
         duration: (blend.style === 3 ? 800 : 1400) * Math.max(0.3, Config.fade)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: [0.4, 0, 0.3, 1, 1, 1]
-        onFinished: {
-            const old = win.shown;
-            win.shown = win.other;
-            old.path = "";
-            Qt.callLater(win.load);      // in here the animation still counts as running
-        }
+        onFinished: win.swap()
     }
 
     // the film of a moving wallpaper, over its still picture
@@ -102,4 +105,64 @@ PanelWindow {
     property string broken: ""
     onFilmChanged: roll()
     function roll() { if (film !== "" && film !== broken && !reel.active) reel.file = film; else if (film === "" && !reel.active) reel.file = ""; }
+
+    // Going through the list: the small copy of what is in the middle, at once. It leaves when the sharp one hangs behind it.
+    readonly property string glance: Wallpapers.glance
+    readonly property bool glancing: glance !== ""
+    readonly property bool hung: glancing && glance === current && shown.path === still && shown.status === Image.Ready && !run.running
+    property Glance top: g1
+    property Item under: a          // what it moves in over
+    property bool small: false      // a small copy is on screen
+    onGlanceChanged: if (glance !== "") { if (dash.running) dash.complete(); (top === g1 ? g2 : g1).show(Wallpapers.small(glance)); }
+    onHungChanged: if (hung) leave.restart()
+    Timer { id: leave; interval: 160; onTriggered: if (dash.running) restart(); else if (win.hung) { fade.restart(); Wallpapers.glance = ""; } }
+    function arrive(next) {
+        fade.stop(); quick.opacity = 1; g1.opacity = 1; g2.opacity = 1;
+        under = small ? top : shown;
+        top = next; small = true; quick.t = 0;
+        dash.restart();
+    }
+    component Glance: Image {
+        id: copy
+        property string path: ""
+        readonly property vector2d crop: {
+            const image = implicitWidth / Math.max(1, implicitHeight), screen = win.width / Math.max(1, win.height);
+            return image > screen ? Qt.vector2d(screen / image, 1) : Qt.vector2d(1, image / screen);
+        }
+        function show(p) { if (path === p && status === Image.Ready) win.arrive(copy); else path = p; }
+        anchors.fill: parent
+        source: Wallpapers.url(path)
+        sourceSize.width: 1280
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true; cache: false
+        visible: win.small && win.top === copy && !dash.running
+        onStatusChanged: if (status === Image.Ready && win.top !== copy && win.glancing) win.arrive(copy)
+    }
+    Glance { id: g1 }
+    Glance { id: g2 }
+    NumberAnimation { id: fade; target: win.top; property: "opacity"; to: 0; duration: 220; onFinished: { win.small = false; g1.path = ""; g2.path = ""; } }
+    ShaderEffect {
+        id: quick
+        property real t: 0
+        property real style: blend.style
+        property real aspect: blend.aspect
+        property vector2d cropA: win.under.crop
+        property vector2d cropB: win.top.crop
+        property vector2d origin: blend.origin
+        property var before: win.under
+        property var after: win.top
+        anchors.fill: parent
+        visible: dash.running
+        fragmentShader: "transition.frag.qsb"
+    }
+    // the same transition, but short: the next one can come at any moment
+    NumberAnimation {
+        id: dash
+        target: quick; property: "t"
+        from: 0; to: 1
+        duration: (blend.style === 3 ? 350 : 700) * Math.max(0.3, Config.fade)
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: [0.3, 0, 0.2, 1, 1, 1]
+        onFinished: Qt.callLater(win.begin)
+    }
 }

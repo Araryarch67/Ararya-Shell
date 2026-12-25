@@ -14,7 +14,7 @@ Singleton {
     readonly property var defaults: ({
         font: "Space Grotesk", fontScale: 1, radius: 25, frame: 10, speed: 1, calm: false,
         workspaces: 5, pacman: true, showTitle: true, showTray: true, clockIcon: true, clock12: false,
-        peek: true, osd: true, toasts: true, dnd: 0, eqOn: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], scheme: "scheme-tonal-spot", wallEffect: "reveal", wallMotion: true, wallBattery: true, palette: "wallpaper",
+        peek: true, peekQuick: true, lyrics: false, osd: true, toasts: true, dnd: 0, eqOn: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], scheme: "scheme-tonal-spot", wallEffect: "reveal", wallMotion: true, wallBattery: true, palette: "wallpaper",
         termFont: "Iosevka Nerd Font", termSize: 12, termOpacity: 1,
         boost: false, idleLock: 10, idleScreen: 0, idleSleep: 0, idleSleepAc: 0, clip: true, recSound: "system", updCheck: true, saver: "battery", backupAuto: true, nightAuto: false, nightFrom: 18.5, nightTo: 6, nightTemp: 4000,
         viz: true, vizStyle: "bars", vizBars: 48, vizMirror: true, vizW: 0.46, vizH: 0.16, vizX: 0.52, vizY: 0.94
@@ -42,6 +42,8 @@ Singleton {
             property bool clockIcon: true
             property bool clock12: false
             property bool peek: true
+            property bool peekQuick: true
+            property bool lyrics: false          // asks LRCLIB and Better Lyrics, with title and artist
             property bool osd: true
             property bool toasts: true
             property real dnd: 0                 // do not disturb: 0 off, -1 on, or when it ends

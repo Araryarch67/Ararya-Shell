@@ -4,19 +4,25 @@
 
 ### New
 - **Ararya Assistant** on `Super+/`: tell it what does not work, and Google Gemini reads the logs and settings that matter, says what the cause is and offers repairs. Nothing runs until you press a button, commands that can delete things only get a copy button, and every step shows exactly what was sent. Your name, passwords, addresses and Wi-Fi names are taken out first, as far as they can be recognized. Check-up has a button that asks it about a finding. Needs a free API key from Google.
+- **It works with coding agents you already use**: Claude Code, OpenCode, Codex and Gemini CLI, with your own account there. In the assistant they have no shell and no files, only what the assistant may read, and commands stay buttons. `ararya mcp` offers the same tools to any other agent that speaks MCP.
+- **Themes** on `Super+T`: go through them like the wallpapers, and the shell takes the colors at once. Ararya Fonts moved to `Super+Shift+F`.
+- **Window panel**: click the title in the bar. It shows the app, size, process and memory, and makes the window float, fill the screen, stay on every workspace, join a tab group, turn see-through, hide from screen sharing or keep the computer awake. It puts it on a half or a corner, on another workspace or screen, and remembers all that for the app.
+- **Quick settings** in the bottom right corner: hover it, or `Super+Z`. What came in, Wi-Fi, Bluetooth, keep awake, do not disturb, night light, microphone, recording, power mode, volume and brightness.
+- **Media** has a wave that moves with the song, and buttons for shuffle, repeat and 10 seconds back and ahead. The button on top shows the **lyrics**, line by line with the song: from a .lrc file beside it, LRCLIB, or Better Lyrics with KuGou and QQ Music. They get title, artist, album and length, and only once you turn it on.
 - **The command `ararya`**: `ararya update`, `ararya install`, `ararya backup`, and `ararya restore`, which deletes all settings and goes back to how the shell comes, after asking and with a backup. Also `ararya doctor`, `ararya ask` and `ararya open`. `ararya help` lists them.
 - **Emulator**: sets up virt-manager for you and can show your machines there. States to go back to, copies of a machine, a shared folder for Linux, pause and restart, other discs, a bigger disk, a new name, no internet, and systems other than Windows and Linux.
 - **Moving wallpapers**: put an MP4, WebM, MKV, MOV or GIF in Pictures/Wallpapers and choose it like any picture; its colors come along. It plays without sound, and stands still behind a full screen, while locked and on battery. The switches are under Colors.
 - **Monitor** says much more: every processor core with its load and clock, on which core a program runs, its processes and threads, where the memory went, disks, network, temperatures and fans.
 
 ### Changed
-- A wallpaper hangs as soon as you stop at it, and its colors come along. Turn "Colors follow the wallpaper" off under Colors to keep a fixed theme.
+- Wallpapers show on the desktop at once while you go through the list, with your transition, and the one you stop at hangs, with its colors. Turn "Colors follow the wallpaper" off under Colors to keep a fixed theme.
 - The visualizer keeps going behind open apps, and shows between and around them. It stops only while something is full screen.
 - Thicker window borders.
 
 ### Fixed
 - Choosing another wallpaper during a transition could leave the earlier one hanging.
 - Dolphin: the folder colors in the menu were all the same color, and choosing one changed nothing you could see. Those under "Other" have their own color and sign now, and icons in menus are larger.
+- Windows machines could not be shared with virt-manager.
 - An old virtual machine did not start when its ISO file was gone.
 
 ## 1.3.1

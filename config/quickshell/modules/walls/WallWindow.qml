@@ -94,7 +94,7 @@ AppWindow {
             clip: true; boundsBehavior: Flickable.StopAtBounds
             cellWidth: width / 3; cellHeight: cellWidth * 9 / 16
             model: Wallpapers.files
-            delegate: Poster { required property string modelData; width: g0.cellWidth; height: g0.cellHeight; source: Wallpapers.url(Wallpapers.picture(modelData)); film: Wallpapers.moves(modelData); on: modelData === Wallpapers.current; name: modelData.split("/").pop().replace(/\.\w+$/, ""); onClicked: Wallpapers.choose(modelData) }
+            delegate: Poster { required property string modelData; width: g0.cellWidth; height: g0.cellHeight; source: Wallpapers.url(Wallpapers.small(modelData)); film: Wallpapers.moves(modelData); on: modelData === Wallpapers.current; name: modelData.split("/").pop().replace(/\.\w+$/, ""); onClicked: Wallpapers.choose(modelData) }
             Column { visible: g0.count === 0; anchors.centerIn: parent; spacing: 14; Label { anchors.horizontalCenter: parent.horizontalCenter; text: "No pictures yet"; color: Theme.dim } Btn { main: true; icon: "travel_explore"; word: "Get some"; onClicked: win.page = 1 } }
         }
     }

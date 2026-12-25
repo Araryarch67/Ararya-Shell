@@ -19,6 +19,10 @@ Singleton {
     function moves(path) { return /\.(mp4|m4v|webm|mkv|mov|gif)$/i.test(path); }
     property var stills: ({})
     function picture(path) { return !moves(path) ? path : stills[path] ?? (path === state.path ? state.still : ""); }
+    // a small copy, which is there at once
+    property var smalls: ({})
+    function small(path) { return smalls[path] ?? picture(path); }
+    property string glance: ""          // the one in the middle of the list, shown before it hangs
     property bool held: false           // the screen is locked
     function refresh() { scan.running = true; }
     // chosen by hand: the colors come along
@@ -41,6 +45,14 @@ Singleton {
     property var palettes: []
     FileView { path: Quickshell.shellPath("config/palettes.json"); blockLoading: true; onLoaded: root.palettes = JSON.parse(text()) }
     function theme(id) { Config.s.palette = id; recolor(); }
+    // only the shell, at once, while you go through the themes; the apps follow with theme()
+    function taste(id) { taster.next = id; if (!taster.running) taster.go(); }
+    Process {
+        id: taster
+        property string next: ""
+        function go() { command = ["python3", "-I", root.themes, "taste", next, root.small(root.current), Config.s.scheme]; next = ""; running = true; }
+        onExited: if (next) Qt.callLater(go)
+    }
 
     function recolor() {
         if (matugen.running) again = true;
@@ -76,8 +88,8 @@ Singleton {
             onStreamFinished: {
                 const all = text.split("\n").filter(f => f !== "").sort((a, b) => a.localeCompare(b));
                 const mine = all.filter(f => f.startsWith(root.folder + "/"));
-                still.want(...mine.filter(root.moves));
                 root.files = mine.concat(all.filter(f => f.startsWith("/usr/share/hypr/wall")));
+                still.want(...root.files);
                 if (root.files.length && (!state.path || !all.includes(state.path) && state.path.startsWith(root.folder + "/"))) root.apply(root.files[0]);     // the first night, or the picture is gone
             }
         }
@@ -87,17 +99,19 @@ Singleton {
         id: still
         property var queue: []
         property string missed: ""
+        property var fresh: ({})
         function want(...paths) {
-            const p = paths.filter(f => !root.stills[f] && !queue.includes(f));
+            const p = paths.filter(f => !root.smalls[f] && !queue.includes(f));
             if (p.length) queue = queue.concat(p);
             if (!running && queue.length) go();
         }
         function go() { command = ["bash", Quickshell.shellPath("scripts/stills.sh"), Quickshell.cachePath("stills"), ...queue]; queue = []; running = true; }
         stdout: SplitParser {
             onRead: line => {
-                const [file, picture] = line.split("\t");
-                root.stills = Object.assign({}, root.stills, { [file]: picture });
-                if (file === state.path && state.still !== picture) root.apply(file);
+                const [file, picture, small] = line.split("\t");
+                if (root.moves(file)) root.stills = Object.assign({}, root.stills, { [file]: picture });
+                still.fresh[file] = small; soon.start();
+                if (file === state.path && root.moves(file) && state.still !== picture) root.apply(file);
             }
         }
         onExited: {
@@ -106,9 +120,11 @@ Singleton {
         }
     }
 
+    Timer { id: soon; interval: 60; onTriggered: { root.smalls = Object.assign({}, root.smalls, still.fresh); still.fresh = {}; } }      // many at once
+
     Process {
         id: matugen
-        command: root.fixed ? ["python3", root.themes, "apply", Config.s.palette] : ["matugen", "image", root.picture(root.current), "--mode", "dark", "--source-color-index", "0", "--type", Config.s.scheme]
+        command: root.fixed ? ["python3", root.themes, "apply", Config.s.palette] : ["matugen", "image", root.small(root.current), "--mode", "dark", "--source-color-index", "0", "--type", Config.s.scheme]
         stderr: StdioCollector { id: err }
         onExited: code => {
             if (code !== 0) {

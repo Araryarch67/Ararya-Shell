@@ -63,7 +63,7 @@ echo "== moving wallpapers"
 if command -v ffmpeg > /dev/null; then
     ffmpeg -loglevel error -y -f lavfi -i testsrc=s=320x180:d=1 "$T/a b #1.mp4" && ffmpeg -loglevel error -y -f lavfi -i testsrc=s=160x90:r=5:d=1 "$T/b.gif"; echo no > "$T/c.mp4"
     bash "$S/stills.sh" "$T/stills" "$T/a b #1.mp4" "$T/b.gif" "$T/c.mp4" > "$T/out"
-    [ "$(wc -l < "$T/out")" = 2 ] && while IFS=$'\t' read -r _ p; do [ -s "$p" ] || exit 1; done < "$T/out" && ok "a picture of each, and none of a broken one" || no "stills"
+    [ "$(wc -l < "$T/out")" = 2 ] && while IFS=$'\t' read -r _ p q; do [ -s "$p" ] && [ -s "$q" ] || exit 1; done < "$T/out" && ok "a picture of each, and none of a broken one" || no "stills"
 fi
 
 echo "== broken settings"
@@ -75,3 +75,27 @@ echo "== Gemini for Firefox"
 A=$S/../assets/firefox-gemini
 python3 -c 'import json,sys,os; m=json.load(open(sys.argv[1]+"/manifest.json")); sys.exit(not all(os.path.exists(sys.argv[1]+"/"+f) for f in [m["sidebar_action"]["default_panel"], m["browser_action"]["default_icon"], *m["background"]["scripts"]]))' "$A" && ok "its files are there" || no "manifest"
 python3 -I "$S/firefox.py" state | grep -q '"gemini"' && ok "Settings can ask for it" || no "state"
+
+echo "== lyrics"
+cat > "$T/songs.py" <<'X'
+import json, sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import urlsplit, parse_qs
+T = '<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata"><body><div><p begin="1.5"><span begin="1.5">Hello</span> <span begin="2">you</span><span ttm:role="x-bg">(ooh)</span></p><p begin="1:02.25">Bye</p></div></body></tt>'
+class H(BaseHTTPRequestHandler):
+    def log_message(s, *a): pass
+    def do_GET(s):
+        u = urlsplit(s.path); q = {k: v[0] for k, v in parse_qs(u.query).items()}; d = None
+        if u.path == "/api/get" and q.get("track_name") == "KING" and q.get("artist_name") == "Someone": d = {"syncedLyrics": "[00:02.50]two\n[00:01.00][00:09.00]one <00:01.20>more", "duration": 100}
+        if u.path == "/api/search": d = []
+        if u.path == "/getLyrics" and q.get("s") == "Other": d = {"ttml": T}
+        s.send_response(200 if d is not None else 404); s.end_headers(); s.wfile.write(json.dumps(d).encode())
+h = HTTPServer(("127.0.0.1", 0), H); print(h.server_port, flush=True); h.serve_forever()
+X
+exec 7< <(exec python3 "$T/songs.py"); songs=$!; read -r port <&7; export ARARYA_LRCLIB=http://127.0.0.1:$port ARARYA_BETTER=http://127.0.0.1:$port
+l() { python3 -I "$S/lyrics.py" "$@"; }
+l "Someone - KING (Official Video)" "Someone - Topic" "" 100 | val '[(x["at"], x["text"]) for x in d["lines"]] == [(1, "one more"), (2.5, "two"), (9, "one more")] and d["synced"]' | grep -qx True && ok "cleans the title, reads the times" || no "lrc"
+l Other Someone "" 100 | val '[(x["at"], x["text"]) for x in d["lines"]] == [(1.5, "Hello you"), (62.25, "Bye")] and d["source"] == "Better Lyrics"' | grep -qx True && ok "the next service, without the voices behind it" || no "ttml"
+l Nothing Someone "" 100 | grep -q "No lyrics found" && ok "says when there are none" || no "none"
+printf '[00:03.00]mine\n' > "$HOME/work/a b.lrc"; l x y "" 5 "file://$HOME/work/a%20b.mp3" | grep -q '"mine"' && ok "the file beside the song first" || no "beside"
+kill $songs; ARARYA_LRCLIB=http://127.0.0.1:1 ARARYA_BETTER=http://127.0.0.1:1 l New One "" 10 | grep -q '"again"' && ok "no network is not kept" || no "offline"

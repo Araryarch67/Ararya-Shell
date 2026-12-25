@@ -10,9 +10,10 @@ import qs.modules.settings
 FocusScope {
     id: root
     property real room: 900
+    property bool slim: false       // in the corner, with the switches below
     readonly property bool none: Notifs.history.length === 0
     implicitWidth: 400
-    implicitHeight: top.height + 14 + (none ? 210 : Math.min(room - top.height - 14, body.height))
+    implicitHeight: top.height + 14 + (none ? (slim ? 104 : 210) : Math.min(room - top.height - 14, body.height))
     focus: true
     Keys.onPressed: ev => nav.press(ev)
     Keys.onReleased: ev => nav.release(ev)
@@ -36,6 +37,7 @@ FocusScope {
         }
         Rectangle {
             id: calm
+            visible: !root.slim
             width: parent.width; height: Notifs.dnd ? 104 : 58; radius: 22; clip: true
             color: Notifs.dnd ? Theme.selected : Theme.card
             Behavior on height { Anim {} }
@@ -134,10 +136,10 @@ FocusScope {
         }
     }
     Column {
-        anchors { horizontalCenter: parent.horizontalCenter; top: top.bottom; topMargin: 56 } spacing: 24
+        anchors { horizontalCenter: parent.horizontalCenter; top: top.bottom; topMargin: root.slim ? 6 : 56 } spacing: root.slim ? 10 : 24
         opacity: root.none ? 1 : 0; visible: opacity > 0
         Behavior on opacity { Anim { type: Anim.Effects } }
-        Rara { anchors.horizontalCenter: parent.horizontalCenter; size: 72; mood: "sleep" }
+        Rara { anchors.horizontalCenter: parent.horizontalCenter; size: root.slim ? 54 : 72; mood: "sleep" }
         Label { anchors.horizontalCenter: parent.horizontalCenter; text: "All quiet in the arcade"; color: Theme.dim }
     }
 }
