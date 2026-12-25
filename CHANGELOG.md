@@ -1,5 +1,13 @@
 # Changes
 
+## 1.5.2
+
+### New
+- **All workspaces** (`Super+Tab`) has a new look: the ones with windows are large, the empty ones wait in a row below, and the wallpaper is blurred behind them. Type to find a window and press Enter to go there. Point at a window to see its whole title and to close it, or close it with the middle button. The time and the music are at the top.
+
+### Fixed
+- Steam games are shown there with their own name and icon.
+
 ## 1.5.1
 
 ### New
