@@ -70,7 +70,7 @@ Singleton {
     property real popAt: 0
     function popout(name, y = 0) {
         if (!popouts.includes(name)) return;
-        if (open === name) { close(); return; }
+        if (open === name) { if (peek) peek = false; else close(); return; }      // it was only there while you pointed at it: now it stays
         if (name === "window") {
             const here = Hyprland.focusedWorkspace?.toplevels.values ?? [];
             about = here.length ? (Hyprland.activeToplevel ?? here.find(t => t.activated) ?? here.find(t => t.wayland && t.wayland === ToplevelManager.activeToplevel) ?? here[0]).address : "";
@@ -78,6 +78,19 @@ Singleton {
         popAt = y;
         show(name);
     }
+    // pointing at an icon in the bar opens its panel, and leaving both closes it
+    property string near: ""
+    property real nearY: 0
+    property string nearScreen: ""
+    property bool inside: false
+    readonly property bool hung: peek && popouts.includes(open)
+    function point(name, on, y, screen) {
+        if (on) { nearY = y; nearScreen = screen; near = name; } else if (near === name) near = "";
+    }
+    onNearChanged: { arrive.restart(); depart.restart(); }
+    onInsideChanged: depart.restart()
+    Timer { id: arrive; interval: root.hung ? 90 : 180; onTriggered: if (root.near !== "" && root.near !== root.open && Config.s.peekBar && (root.open === "" || root.hung)) { root.popAt = root.nearY; root.show(root.near, true, root.nearScreen); } }
+    Timer { id: depart; interval: 420; onTriggered: if (root.near === "" && !root.inside && root.hung) root.close() }
     function close() { open = ""; peek = false; }
     // the screen it was open on has been unplugged
     Connections {

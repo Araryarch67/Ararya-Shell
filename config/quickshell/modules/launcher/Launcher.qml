@@ -325,7 +325,8 @@ FocusScope {
             font { family: Theme.textFont; pixelSize: Theme.px(14); weight: Font.Medium; variableAxes: ({ wght: 500 }) }
             Keys.onPressed: ev => {
                 if (root.round) {
-                    if (ev.key === Qt.Key_Right || ev.key === Qt.Key_Down || ev.key === Qt.Key_Tab) root.round.step(1);
+                    if (root.walls && ev.key === Qt.Key_P && ev.modifiers & Qt.ControlModifier) wallpapers.turn(wallpapers.currentIndex);
+                    else if (ev.key === Qt.Key_Right || ev.key === Qt.Key_Down || ev.key === Qt.Key_Tab) root.round.step(1);
                     else if (ev.key === Qt.Key_Left || ev.key === Qt.Key_Up || ev.key === Qt.Key_Backtab) root.round.step(-1);
                     else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) { if (root.themes) root.wear(looks.currentItem?.modelData); else root.pick(wallpapers.currentItem?.modelData); }
                     else return;

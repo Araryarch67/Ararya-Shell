@@ -100,3 +100,11 @@ l Other Someone "" 100 | val '[(x["at"], x["text"]) for x in d["lines"]] == [(1.
 l Nothing Someone "" 100 | grep -q "No lyrics found" && ok "says when there are none" || no "none"
 printf '[00:03.00]mine\n' > "$HOME/work/a b.lrc"; l x y "" 5 "file://$HOME/work/a%20b.mp3" | grep -q '"mine"' && ok "the file beside the song first" || no "beside"
 kill $songs; ARARYA_LRCLIB=http://127.0.0.1:1 ARARYA_BETTER=http://127.0.0.1:1 l New One "" 10 | grep -q '"again"' && ok "no network is not kept" || no "offline"
+
+echo "== riflay"
+R=$T/rel; mkdir -p "$R"; file=Riflay-linux-x86_64.pkg.tar.zst; echo package > "$R/$file"; (cd "$R"; sha256sum "$file" > SHA256SUMS-linux)
+printf '#!/bin/sh\necho "$*" >> %s/did\n' "$R" > "$T/bin/sudo"; chmod +x "$T/bin/sudo"
+f() { PATH=$T/bin:/usr/bin ARARYA_RIFLAY=file://$R bash <(sed 's/command -v riflay/false/; s/uname -m/echo x86_64/' "$S/riflay.sh") install; }
+echo n | f | grep -q "Nothing was changed" && [ ! -e "$R/did" ] && ok "a no changes nothing" || no "no"
+printf 'y\n\n' | f > "$T/out" 2>&1 && grep -q "^pacman -U .*/$file$" "$R/did" && ok "installs what it checked" || { cat "$T/out"; no "install"; }
+rm "$R/did"; echo changed > "$R/$file"; printf 'y\n\n' | f > "$T/out" 2>&1 && no "took a changed file" || { grep -q "does not match" "$T/out" && [ ! -e "$R/did" ] && ok "refuses a changed file" || no "changed"; }

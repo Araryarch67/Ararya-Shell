@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import Quickshell
+import Quickshell.Io
 import Quickshell.Widgets
 import qs.config
 import qs.components
@@ -20,12 +21,19 @@ FloatingWindow {
     function leave() { Config.s.welcome = false; Shell.welcome = false; }
     onClosed: leave()
     function go(n) { if (n < 0 || n === page) return; if (n >= chapters.length) { leave(); return; } last = page; page = n; }
+    // the music player is offered to those who do not have it
+    property bool offer: false
+    property bool music_: false             // it is there now
+    readonly property string riflay: Quickshell.shellPath("scripts/riflay.sh")
+    Process { id: look; running: true; command: [win.riflay, "have"]; onExited: code => { win.music_ = code === 0; if (code === 1) win.offer = true; } }
+    Timer { interval: 2000; repeat: true; running: win.offer && !win.music_ && win.now.body === music; onTriggered: look.running = true }
     readonly property var chapters: [
         { name: "Closing time", mood: "happy", body: intro, words: "Oh, you are here! The last visitor just left. The machines are still on, and the lights hum a little. I am Rara, I look after this arcade at night. It is yours now. Shall I show you around?" },
         { name: "Set the lights", mood: "idle", body: lights, words: "First, the lights. Every sign, every window and every app takes the color you choose. Try a few, I will wait." },
         { name: "Hang a poster", mood: "idle", body: posters, words: "This wall is a bit bare. Hang something up. If you chose the colors of the wallpaper, the lights follow it." },
         { name: "Paint the signs", mood: "work", body: signs, words: "Now the lettering. The big signs use one font, the terminal uses another. I have my paint ready." },
         { name: "Learn the buttons", mood: "idle", body: keys, words: "Every machine has buttons. These are the ones I use all night. Forget one? Super and K shows them all." },
+        ...(offer ? [{ name: "Put on some music", mood: "happy", body: music, words: "It is a little quiet in here, is it not? The jukebox in the corner is called Riflay. The same person built it. Take it with you if you like, or leave it, the arcade runs without it too." }] : []),
         { name: "Press start", mood: "happy", body: ready, words: "That is all. I will be in the corners: saving the game before updates, watching the power room, and eating dots on the way to your next workspace. Good night, and have fun!" }]
     readonly property var now: chapters[page]
 
@@ -274,6 +282,42 @@ FloatingWindow {
                     }
                     Label { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } text: row.modelData[1]; color: Theme.variant; font.pixelSize: Theme.px(12) }
                 }
+            }
+        }
+    }
+    Component {
+        id: music
+        Item {
+            Column {
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; verticalCenterOffset: -14 } spacing: 22
+                Row {
+                    spacing: 20
+                    Rectangle { width: 84; height: 84; radius: 28; color: Theme.accent; Icon { anchors.centerIn: parent; text: "library_music"; size: 42; filled: true; color: Theme.accentText } }
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                        Label { text: "Riflay"; bold: true; font.pixelSize: Theme.px(34) }
+                        Label { text: "A free and open music player"; color: Theme.variant; font.pixelSize: Theme.px(14) }
+                    }
+                }
+                Repeater {
+                    model: [["queue_music", "Your own files and YouTube Music in one library"], ["lyrics", "Lyrics that move along with the song"], ["graphic_eq", "FLAC and other lossless music"], ["dashboard", "Play, shuffle, repeat and seek from the dashboard, Super and D"]]
+                    Row {
+                        id: fact
+                        required property var modelData
+                        required property int index
+                        spacing: 14
+                        Enter { of: fact; order: 2 + fact.index * 2; dx: 40; dy: 0 }
+                        Rectangle { width: 40; height: 40; radius: 14; color: Theme.card; Icon { anchors.centerIn: parent; text: fact.modelData[0]; size: 20; color: Theme.accent } }
+                        Label { height: 40; verticalAlignment: Text.AlignVCenter; text: fact.modelData[1]; font.pixelSize: Theme.px(15) }
+                    }
+                }
+                Row {
+                    spacing: 10
+                    Btn { implicitHeight: 44; radius: 22; main: !win.music_; icon: win.music_ ? "play_arrow" : "download"; word: win.music_ ? "Open Riflay" : "Get Riflay"
+                        onClicked: Quickshell.execDetached(win.music_ ? ["riflay"] : DefaultApps.terminal([win.riflay, "install"])) }
+                    Btn { implicitHeight: 44; radius: 22; icon: "open_in_new"; word: "Read about it"; onClicked: Quickshell.execDetached(["xdg-open", "https://github.com/Araryarch67/Riflay"]) }
+                }
+                Label { width: parent.width; wrapMode: Text.WordWrap; text: win.music_ ? "It is installed, and in the launcher" : "About 45 MB from GitHub. A terminal shows every step and asks first"; color: Theme.dim; font.pixelSize: Theme.px(12) }
             }
         }
     }

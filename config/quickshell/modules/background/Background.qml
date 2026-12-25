@@ -87,7 +87,7 @@ PanelWindow {
     // the film of a moving wallpaper, over its still picture
     readonly property var screenNow: Hyprland.monitorFor(screen)
     readonly property bool full: screenNow?.activeWorkspace?.toplevels.values.some(w => w.lastIpcObject?.fullscreen > 1) ?? false
-    readonly property string film: Config.s.wallMotion && !Config.calm && Wallpapers.moves(current) && still !== "" && shown.path === still && !run.running ? current : ""
+    readonly property string film: Wallpapers.lively(current) && !Config.calm && Wallpapers.moves(current) && still !== "" && shown.path === still && !run.running ? current : ""
     Loader {
         id: reel
         property string file: ""

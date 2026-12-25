@@ -9,8 +9,11 @@
 - **Mouse cursor** in Settings, Appearance. Bibata Modern Ice is the new default, unless you had chosen another. Six kinds of Bibata, every theme you have, and four sizes.
 - **Screen edges do more**. Hover the right side for sound and light, pull it for the power buttons with Rara beside them, and pull again for the notifications. Quick settings open from the whole lower right. Drag up at the bottom for the launcher, scroll on the right for the volume, and drag a panel back to close it.
 - **Notifications are a sidebar** on the right, as high as the screen. Open it by pulling the power buttons, with one long pull from the right edge that brings everything at once, with the bell in the bar, or with `Super+Shift+A`. The top right corner no longer opens it on hover, only when you drag it. The power buttons, sound and light stay to its left, drag them to the right to hide them, and pull the sidebar to bring them back. Quick settings only has the switches now.
-- **Shuffle and repeat work with Riflay** in the Media tab. The buttons for 10 seconds back and ahead are gone.
+- **Shuffle and repeat work with Riflay** in the Media tab, and the time and the lyrics follow it closely. The buttons for 10 seconds back and ahead are gone.
+- **Riflay in the tour**: the welcome tour offers the music player to those who do not have it. It comes from its latest release on GitHub, and is checked before it is installed.
 - **Rara dances** under the player in the dashboard while music plays, and sleeps when it stops.
+- **Sound, network, Bluetooth and battery** open when you point at their icons in the bar, and close when you leave. A click keeps them open.
+- **Wallpaper cards have a back**: hold one on `Super+W`, or press `Ctrl+P`, to pin it to the front and choose whether it moves.
 - **Touchpad gestures**: 3 fingers up for all workspaces and down for the dashboard, 4 fingers up for the launcher, down for quick settings, left and right for the volume.
 - **The panel of a window** is larger, with a live picture and more places to put it. Settings moved from the bar to quick settings.
 - **A new visualizer**, drawn on the graphics card, with a glow, peaks that fall and a reflection. Three new styles: Blocks, Ribbon and Orb. Settings shows it live, also without music.
@@ -20,6 +23,7 @@
 
 ### Fixed
 - A click on the name of the window in the bar did nothing.
+- When you paused the music, the player could switch to another app with nothing to play, and its buttons stopped working.
 - HDR made normal apps dim, and black boxes could flicker. Their brightness is now chosen in nits, and starts brighter on laptops.
 
 ## 1.5.0

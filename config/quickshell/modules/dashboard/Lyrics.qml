@@ -10,7 +10,7 @@ Item {
     readonly property var lines: d?.lines ?? []
     readonly property int now: {
         if (!d?.synced) return -1;
-        const t = (Media.player?.position ?? 0) + 0.25; let n = -1;
+        const t = Media.position + 0.25; let n = -1;
         for (let i = 0; i < lines.length && lines[i].at <= t; i++) n = i;
         return n;
     }
@@ -48,7 +48,7 @@ Item {
             Behavior on scale { Anim { type: Anim.FastSpatial } }
             Behavior on color { CAnim {} }
             Behavior on opacity { Anim { type: Anim.Effects } }
-            MouseArea { anchors.fill: parent; enabled: line.modelData.at !== null && (Media.player?.canSeek ?? false); cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: { rest.stop(); Media.player.position = line.modelData.at; } }
+            MouseArea { anchors.fill: parent; enabled: line.modelData.at !== null && (Media.player?.canSeek ?? false); cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: { rest.stop(); Media.seek(line.modelData.at); } }
         }
     }
     Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 34; visible: list.contentY > list.originY + 4; gradient: Gradient { GradientStop { position: 0; color: Theme.base } GradientStop { position: 1; color: Qt.alpha(Theme.base, 0) } } }

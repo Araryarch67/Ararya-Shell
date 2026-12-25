@@ -10,6 +10,7 @@ Column {
     Anim on opacity { from: 0; to: 1; type: Anim.Effects }
     required property var modelData
     property bool asking: false
+    onAskingChanged: if (asking) Shell.peek = false       // typing needs the keyboard, so the panel stays
     property string problem: ""
     readonly property int sec: modelData.security
     readonly property bool free: sec === WifiSecurityType.Open || sec === WifiSecurityType.Owe

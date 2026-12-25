@@ -15,6 +15,17 @@ Singleton {
     function url(path) {
         return path ? "file://" + path.split("/").map(encodeURIComponent).join("/") : "";
     }
+    // ---- the ones you pinned come first
+    function pinned(path) { return Array.from(Config.s.wallPins).includes(path); }
+    function pin(path) { const l = Array.from(Config.s.wallPins); Config.s.wallPins = l.includes(path) ? l.filter(p => p !== path) : [...l, path]; }
+    function sorted(pins) { return pins.length ? [...pins.filter(p => files.includes(p)), ...files.filter(f => !pins.includes(f))] : files; }
+    // whether a moving one moves: all of them, and this one
+    function lively(path) { return Config.s.wallMotion && !Array.from(Config.s.wallStill).includes(path); }
+    function enliven(path, on) {
+        const l = Array.from(Config.s.wallStill).filter(p => p !== path);
+        if (on) Config.s.wallMotion = true; else l.push(path);
+        Config.s.wallStill = l;
+    }
     // moving ones have a still picture, for previews, colors and the transition
     function moves(path) { return /\.(mp4|m4v|webm|mkv|mov|gif)$/i.test(path); }
     property var stills: ({})

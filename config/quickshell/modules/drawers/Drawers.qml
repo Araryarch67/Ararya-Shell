@@ -29,7 +29,7 @@ PanelWindow {
     WlrLayershell.namespace: "ararya-shell"
     // Hyprland lets go of a drag when the window changes its layer, so that waits until you do.
     // It does the same when the pointer leaves the mask, so there is none during a drag
-    readonly property bool dragging: [side, dim, nookA, nookB, nookC, nookD, up, strip, osdDrawer, power, center, quick, dash].some(x => x.grabbed)
+    readonly property bool dragging: [side, dim, nookA, nookB, nookC, nookD, up, strip, osdDrawer, power, center, quick, dash, pop].some(x => x.grabbed)
     property bool raised: false
     function raise() { if (!dragging) raised = modal; }
     onModalChanged: raise()
@@ -54,6 +54,7 @@ PanelWindow {
             Region { item: spaces },
             Region { item: center.shown ? center.panel : null },
             Region { item: quick.shown ? quick.panel : null },
+            Region { item: pop.shown ? pop.panel : null },
             Region { item: dash.shown ? dash.panel : null },
             Region { item: power.shown ? power.panel : null },
             Region { item: osdDrawer.shown ? osdDrawer.panel : null },
@@ -127,7 +128,7 @@ PanelWindow {
         open: win.open === "quick"
         content: Quick {}
     }
-    Popout { wanted: Shell.popouts.includes(win.open) ? win.open : "" }
+    Popout { id: pop; onHeldChanged: Shell.inside = held; wanted: Shell.popouts.includes(win.open) ? win.open : "" }
     OsdTrigger { id: osd; hold: osdDrawer.hovered }
 
     // notifikasi, hanya di monitor yang sedang dipakai

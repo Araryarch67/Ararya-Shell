@@ -8,6 +8,9 @@ import qs.services
 Item {
     id: root
     property string wanted: ""       // nama panel, kosong bila tertutup
+    property alias panel: panel
+    readonly property bool grabbed: press.active
+    readonly property bool held: over.hovered || press.active
     readonly property bool open: wanted !== ""
     property string name: ""
     property real offsetScale: open ? 0 : 1
@@ -54,6 +57,8 @@ Item {
         topRightRadius: Theme.radius
         bottomRightRadius: Theme.radius
         MouseArea { anchors.fill: parent }
+        HoverHandler { id: over }
+        PointHandler { id: press }
         Item {
             x: root.tail
             width: panel.bodyW; height: panel.height

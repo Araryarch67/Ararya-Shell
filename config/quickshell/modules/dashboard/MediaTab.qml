@@ -37,12 +37,12 @@ Item {
             width: parent.width
             value: Media.progress; moving: Media.playing
             enabled: Media.player?.canSeek ?? false
-            onMoved: v => Media.player.position = v * Media.player.length
+            onMoved: v => Media.seek(v * Media.player.length)
             onNudged: n => Media.skip(n * 5)
         }
         Item {
             width: parent.width; height: 16
-            Label { text: Media.clock(wave.dragging ? wave.held * (Media.player?.length ?? 0) : Media.player?.position); color: Theme.dim; font.pixelSize: Theme.px(12) }
+            Label { text: Media.clock(wave.dragging ? wave.held * (Media.player?.length ?? 0) : Media.position); color: Theme.dim; font.pixelSize: Theme.px(12) }
             Label { anchors.right: parent.right; text: Media.clock(Media.player?.length); color: Theme.dim; font.pixelSize: Theme.px(12) }
         }
         Controls { full: true; anchors.horizontalCenter: parent.horizontalCenter }

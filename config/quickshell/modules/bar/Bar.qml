@@ -116,24 +116,28 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     icon: ""
                     VolumeIcon { anchors.centerIn: parent; level: Sys.volume / 100; muted: Sys.muted }
+                    panel: "audio"
                     onClicked: mouse => mouse.button === Qt.RightButton ? Sys.toggleMute() : open("audio")
                 }
                 StatusButton {
                     anchors.horizontalCenter: parent.horizontalCenter
                     icon: Sys.netIcon
                     tone: Sys.net === "" ? Theme.critical : (Sys.vpn ? Theme.accent : Theme.variant)
+                    panel: "network"
                     onClicked: open("network")
                 }
                 StatusButton {
                     anchors.horizontalCenter: parent.horizontalCenter
                     icon: Sys.btIcon
                     tone: Sys.btUsed ? Theme.accent : Theme.variant
+                    panel: "bluetooth"
                     onClicked: open("bluetooth")
                 }
                 StatusButton {
                     visible: Sys.hasBattery
                     icon: ""
                     Battery { anchors.centerIn: parent; upright: true }
+                    panel: "battery"
                     onClicked: open("battery")
                 }
             }

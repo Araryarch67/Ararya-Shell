@@ -12,7 +12,7 @@ PathView {
     // what stands in the middle hangs on the wall a moment later, without a click
     property bool own: false            // you moved it, not the search
     function step(n) { own = true; if (n > 0) incrementCurrentIndex(); else decrementCurrentIndex(); }
-    onCurrentIndexChanged: if (own) { Wallpapers.glance = model[currentIndex] ?? ""; settle.restart(); }
+    onCurrentIndexChanged: if (own) { turned = ""; Wallpapers.glance = model[currentIndex] ?? ""; settle.restart(); }
     onMovementStarted: own = true
     Timer { id: settle; interval: 250; onTriggered: if (root.moving) restart(); else { const p = root.model[root.currentIndex]; if (root.own && p && p !== Wallpapers.current) Wallpapers.choose(p); } }
     Component.onDestruction: if (settle.running && own && model[currentIndex] && model[currentIndex] !== Wallpapers.current) Wallpapers.choose(model[currentIndex])
@@ -21,9 +21,13 @@ PathView {
         const n = Math.min(5, count);
         return n === 2 ? 1 : (n > 1 && n % 2 === 0 ? n - 1 : n);
     }
-    model: Wallpapers.files.filter(f => f.split("/").pop().toLowerCase().includes(filter))
+    property var pins: []               // as they were when the list opened, so a card does not run away while you pin it
+    property string turned: ""          // the card that shows its back
+    function turn(i) { const p = model[i] ?? ""; turned = turned === p ? "" : p; }
+    function middle(i) { if (turned !== "" && i !== currentIndex) { own = false; currentIndex = i; } }      // the turned card, without hanging it
+    model: Wallpapers.sorted(pins).filter(f => f.split("/").pop().toLowerCase().includes(filter))
     onModelChanged: Qt.callLater(() => { if (root) root.own = false; if (root) root.currentIndex = filter ? 0 : Math.max(0, model.indexOf(Wallpapers.current)); })
-    Component.onCompleted: Wallpapers.refresh()
+    Component.onCompleted: { pins = Array.from(Config.s.wallPins); Wallpapers.refresh(); }
     implicitWidth: Math.max(1, shown) * itemWidth + 60
     pathItemCount: Math.max(1, shown)
     cacheItemCount: 4
@@ -55,7 +59,16 @@ PathView {
         opacity: ready && PathView.onPath ? 1 : 0
         Behavior on scale { Anim {} }
         Behavior on opacity { Anim { type: Anim.Effects } }
+        readonly property bool flipped: root.turned === modelData
+        property real side: flipped ? 180 : 0
+        Behavior on side { Anim { duration: 520 * Config.speed } }
+        Item {
+        id: card
+        readonly property string path: item.modelData
+        width: parent.width; height: 182
+        transform: Rotation { origin.x: 152; origin.y: 91; axis { x: 0; y: 1; z: 0 } angle: item.side }
         ClippingRectangle {
+            visible: item.side < 90
             x: 12; y: 12
             width: 280; height: 157.5
             radius: 16
@@ -71,7 +84,10 @@ PathView {
                 Behavior on opacity { Anim { type: Anim.Effects } }
             }
         }
-        Item { x: 12; y: 12; width: 280; height: 157; Rectangle { visible: Wallpapers.moves(item.modelData); anchors { left: parent.left; top: parent.top; margins: 8 } width: 26; height: 26; radius: 13; color: Qt.alpha(Theme.base, 0.82); Icon { anchors.centerIn: parent; text: "play_arrow"; size: 17; color: Theme.text } } }
+        Item { visible: item.side < 90; x: 12; y: 12; width: 280; height: 157
+            Rectangle { visible: Wallpapers.pinned(item.modelData); anchors { right: parent.right; top: parent.top; margins: 8 } width: 26; height: 26; radius: 13; color: Qt.alpha(Theme.base, 0.82); Icon { anchors.centerIn: parent; text: "push_pin"; size: 15; filled: true; color: Theme.accent } }
+            Rectangle { visible: Wallpapers.moves(item.modelData); anchors { left: parent.left; top: parent.top; margins: 8 } width: 26; height: 26; radius: 13; color: Qt.alpha(Theme.base, 0.82); Icon { anchors.centerIn: parent; text: "play_arrow"; size: 17; color: Theme.text } } }
+        }
         Label {
             y: 175; x: 24; width: 256
             horizontalAlignment: Text.AlignHCenter; elide: Text.ElideMiddle
@@ -82,8 +98,17 @@ PathView {
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
-            onClicked: { if (item.PathView.isCurrentItem) root.picked(item.modelData); else { root.own = true; root.currentIndex = item.index; } }
+            pressAndHoldInterval: 420
+            onPressAndHold: root.turn(item.index)
+            onReleased: if (item.flipped) { const i = item.index; Qt.callLater(() => root?.middle(i)); }
+            onClicked: { if (item.flipped) root.turned = ""; else if (item.PathView.isCurrentItem) root.picked(item.modelData); else { root.own = true; root.currentIndex = item.index; } }
             onWheel: wheel => root.step(wheel.angleDelta.y > 0 ? -1 : 1)
+        }
+        Item {
+            width: parent.width; height: 182
+            visible: item.side >= 90
+            transform: Rotation { origin.x: 152; origin.y: 91; axis { x: 0; y: 1; z: 0 } angle: item.side - 180 }
+            Loader { x: 12; y: 12; active: item.side > 0; sourceComponent: WallBack { path: card.path; onClose: root.turned = ""; onScrolled: n => root.step(n) } }
         }
     }
 }

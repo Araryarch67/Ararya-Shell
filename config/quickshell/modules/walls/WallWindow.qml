@@ -66,6 +66,7 @@ AppWindow {
         property bool on: false
         property bool dim: false
         property bool film: false
+        property bool pin: false
         property string name
         property string tag
         property string mark: "check"
@@ -78,6 +79,7 @@ AppWindow {
             Image { id: pic; anchors.fill: parent; source: poster.source; sourceSize: Qt.size(480, 270); fillMode: Image.PreserveAspectCrop; asynchronous: true; opacity: status === Image.Ready ? (poster.dim ? 0.45 : 1) : 0; scale: hover.containsMouse ? 1.05 : 1
                 Behavior on opacity { Anim { type: Anim.Effects; duration: 400 } }
                 Behavior on scale { Anim {} } }
+            Rectangle { visible: poster.pin; anchors { left: parent.left; top: parent.top; margins: 10; leftMargin: poster.film ? 42 : 10 } width: 26; height: 26; radius: 13; color: Qt.alpha(Theme.base, 0.82); Icon { anchors.centerIn: parent; text: "push_pin"; size: 15; filled: true; color: Theme.accent } }
             Rectangle { visible: poster.film; anchors { left: parent.left; top: parent.top; margins: 10 } width: 26; height: 26; radius: 13; color: Qt.alpha(Theme.base, 0.82); Icon { anchors.centerIn: parent; text: "play_arrow"; size: 17; color: Theme.text } }
             Rectangle { anchors { left: parent.left; bottom: parent.bottom; margins: 10 } visible: poster.name !== ""; width: Math.min(nm.implicitWidth + 22, parent.width - 20); height: 26; radius: 13; color: Qt.alpha(Theme.base, 0.82); opacity: hover.containsMouse || poster.on || pic.status !== Image.Ready ? 1 : 0
                 Behavior on opacity { Anim { type: Anim.Effects } }
@@ -93,8 +95,8 @@ AppWindow {
             id: g0
             clip: true; boundsBehavior: Flickable.StopAtBounds
             cellWidth: width / 3; cellHeight: cellWidth * 9 / 16
-            model: Wallpapers.files
-            delegate: Poster { required property string modelData; width: g0.cellWidth; height: g0.cellHeight; source: Wallpapers.url(Wallpapers.small(modelData)); film: Wallpapers.moves(modelData); on: modelData === Wallpapers.current; name: modelData.split("/").pop().replace(/\.\w+$/, ""); onClicked: Wallpapers.choose(modelData) }
+            model: Wallpapers.sorted(Array.from(Config.s.wallPins))
+            delegate: Poster { required property string modelData; width: g0.cellWidth; height: g0.cellHeight; source: Wallpapers.url(Wallpapers.small(modelData)); film: Wallpapers.moves(modelData); pin: Wallpapers.pinned(modelData); on: modelData === Wallpapers.current; name: modelData.split("/").pop().replace(/\.\w+$/, ""); onClicked: Wallpapers.choose(modelData) }
             Column { visible: g0.count === 0; anchors.centerIn: parent; spacing: 14; Label { anchors.horizontalCenter: parent.horizontalCenter; text: "No pictures yet"; color: Theme.dim } Btn { main: true; icon: "travel_explore"; word: "Get some"; onClicked: win.page = 1 } }
         }
     }
