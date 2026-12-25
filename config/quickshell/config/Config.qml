@@ -47,6 +47,7 @@ Singleton {
             property bool eqOn: false
             property list<real> eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
             property var displayModes: ({})      // monitor: mode
+            property var displayPlaces: ({})     // set of monitors: { monitor: "XxY" }
             property var displaySaved: ({})      // monitor: resolution, scale, rotation, position
             property var binds: ({})             // original keys: new keys, or false
             property var hypr: ({})              // Hyprland settings, see services/Hypr.qml

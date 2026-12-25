@@ -4,6 +4,7 @@ import Quickshell
 import qs.config
 import qs.components
 import qs.services
+import "../../services/pages.js" as Pages
 
 // Jendela Ararya Shell Settings
 FloatingWindow {
@@ -16,27 +17,7 @@ FloatingWindow {
     maximumSize: Qt.size(920, 640)
     onClosed: Shell.settings = false
 
-    readonly property var pages: [
-        { id: "network", name: "Wi-Fi and internet", icon: "wifi", file: "PageNetwork.qml", part: "System", find: "network ethernet vpn hotspot campus eduroam enterprise dns ip password iwd" },
-        { id: "bluetooth", name: "Bluetooth", icon: "bluetooth", file: "PageBluetooth.qml", find: "headphones mouse controller pair" },
-        { id: "sound", name: "Sound", icon: "volume_up", file: "PageSound.qml", find: "audio volume microphone speaker equalizer" },
-        { id: "displays", name: "Displays", icon: "desktop_windows", file: "PageDisplays.qml", find: "monitor screen resolution hz scale hdmi night light rotation" },
-        { id: "power", name: "Power and battery", icon: "battery_charging_full", file: "PagePower.qml", find: "charge brightness sleep lock idle performance" },
-        { id: "drivers", name: "Drivers", icon: "memory", file: "PageDrivers.qml", find: "nvidia intel amd gpu vulkan opengl graphics firmware" },
-        { id: "gaming", name: "Gaming", icon: "sports_esports", file: "PageGaming.qml", find: "steam proton wine" },
-        { id: "apps", name: "Default apps", icon: "apps", file: "PageApps.qml", find: "browser video image open with" },
-        { id: "system", name: "Date and system", icon: "schedule", file: "PageSystem.qml", find: "time zone clock hostname name keyboard" },
-        { id: "look", name: "Appearance", icon: "palette", file: "PageLook.qml", part: "Look", find: "font radius animation motion" },
-        { id: "colors", name: "Colors", icon: "wallpaper", file: "PageColor.qml", find: "theme matugen catppuccin everblush gruvbox" },
-        { id: "bar", name: "Bar", icon: "dock_to_right", file: "PageBar.qml", find: "workspace pacman tray clock" },
-        { id: "panels", name: "Panels", icon: "dashboard", file: "PagePanel.qml", find: "notifications clipboard recorder dashboard updates" },
-        { id: "visualizer", name: "Visualizer", icon: "graphic_eq", file: "PageVisualizer.qml", find: "music bars" },
-        { id: "lock", name: "Lock screen", icon: "lock", file: "PageLock.qml", find: "login sddm" },
-        { id: "shortcuts", name: "Shortcuts", icon: "keyboard", file: "PageShortcuts.qml", part: "Desktop", find: "keys binds" },
-        { id: "hyprland", name: "Hyprland", icon: "water_drop", file: "PageHyprland.qml", find: "window rules gaps border blur input touchpad gestures" },
-        { id: "terminal", name: "Terminal", icon: "terminal", file: "PageTerm.qml", find: "kitty font opacity" },
-        { id: "about", name: "About", icon: "info", file: "PageAbout.qml", find: "version reset" }
-    ]
+    readonly property var pages: Pages.list
     readonly property int page: Math.max(0, pages.findIndex(p => p.id === Shell.settingsPage))
     readonly property var rows: { let y = 0; return pages.map(p => { if (p.part) y += y ? 40 : 26; const at = y; y += 43; return at; }); }
     function turn(n) { Shell.settingsPage = pages[(page + n + pages.length) % pages.length].id; }

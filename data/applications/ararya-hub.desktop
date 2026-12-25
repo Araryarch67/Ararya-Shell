@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ararya Hub
+Comment=All Ararya apps in one place
+Exec=qs ipc call hub toggle
+Icon=applications-all
+Categories=System;
+Keywords=ararya;apps;settings;tools;

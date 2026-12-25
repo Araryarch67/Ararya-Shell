@@ -19,7 +19,9 @@ Singleton {
     property bool updates: false       // Ararya Updates and Restore
     property int updatesPage: 0
     property bool monitoring: false    // Ararya Monitor
+    property bool hub: false           // Ararya Hub, all of them together
     property bool dev: false           // Ararya Dev
+    property bool fonts: false         // Ararya Fonts
     property bool arcade: false        // Ararya Arcade
     property int arcadePage: 0
     property bool backup: false        // Ararya Backup

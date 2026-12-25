@@ -478,6 +478,8 @@ hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("qs ipc call notifs toggle"), { descr
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("qs ipc call night toggle"), { description = "System: Night light" })
 hl.bind(mainMod .. " + U", hl.dsp.exec_cmd("qs ipc call updates toggle"), { description = "Apps: Ararya Updates" })
 hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd("qs ipc call monitor toggle"), { description = "Apps: Ararya Monitor" })
+hl.bind(mainMod .. " + H", hl.dsp.exec_cmd("qs ipc call hub toggle"), { description = "Apps: Ararya Hub, all Ararya apps" })
+hl.bind(mainMod .. " + T", hl.dsp.exec_cmd("qs ipc call fonts toggle"), { description = "Apps: Ararya Fonts" })
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("qs ipc call dev toggle"), { description = "Apps: Ararya Dev" })
 hl.bind(mainMod .. " + G", hl.dsp.exec_cmd("qs ipc call emulator toggle"), { description = "Apps: Ararya Emulator" })
 hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot-area.sh salin"), { description = "System: Screenshot area to clipboard" })

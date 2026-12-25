@@ -14,8 +14,11 @@ import qs.modules.cheatsheet
 import qs.modules.dev
 import qs.modules.dialogs
 import qs.modules.disks
+import qs.modules.displays
 import qs.modules.drawers
 import qs.modules.emulator
+import qs.modules.fonts
+import qs.modules.hub
 import qs.modules.monitor
 import qs.modules.overview
 import qs.modules.phone
@@ -59,11 +62,15 @@ ShellRoot {
     Share {}
     Dialogs {}
     ConfigErrors {}
+    Variants { model: Displays.naming ? Quickshell.screens : []; ScreenName {} }
+    Variants { model: Displays.pending ? Quickshell.screens : []; Confirm {} }
     LazyLoader { active: Shell.settings; Settings {} }
     LazyLoader { active: Shell.disks; DiskWindow {} }
     LazyLoader { active: Shell.updates; UpdateWindow {} }
     LazyLoader { active: Shell.monitoring; MonitorWindow {} }
+    LazyLoader { active: Shell.hub; HubWindow {} }
     LazyLoader { active: Shell.dev; DevWindow {} }
+    LazyLoader { active: Shell.fonts; FontWindow {} }
     LazyLoader { active: Shell.emulator; EmuWindow {} }
     LazyLoader { active: Shell.arcade; ArcadeWindow {} }
     LazyLoader { active: Shell.backup; BackupWindow {} }
@@ -131,6 +138,14 @@ ShellRoot {
     IpcHandler {
         target: "dev"
         function toggle(): void { Shell.dev = !Shell.dev; }
+    }
+    IpcHandler {
+        target: "hub"
+        function toggle(): void { Shell.hub = !Shell.hub; }
+    }
+    IpcHandler {
+        target: "fonts"
+        function toggle(): void { Shell.fonts = !Shell.fonts; }
     }
     IpcHandler {
         target: "emulator"

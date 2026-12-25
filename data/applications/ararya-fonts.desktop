@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ararya Fonts
+Comment=See, install and remove fonts
+Exec=qs ipc call fonts toggle
+Icon=preferences-desktop-font
+Categories=System;
+Keywords=font;type;google;nerd;ttf;otf;

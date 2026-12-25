@@ -4,7 +4,8 @@
 -- and turns it back on as soon as that monitor goes away.
 local ok, data = pcall(require, "displays-data")
 if not ok or type(data) ~= "table" then data = {} end
-local saved, modes = data.monitors or {}, data.modes or {}
+local saved, modes, places = data.monitors or {}, data.modes or {}, data.places or {}
+local spot = {} -- where the screens of this set belong
 
 local function internal(name)
     if data.internal then return name == data.internal end
@@ -13,12 +14,13 @@ end
 local function placeholder(name) return name == "" or name:match("^FALLBACK") end
 
 local function rule(name, desc, extra)
-    local s = saved[desc] or saved[name] or {}
+    local s = saved[desc] or {}
+    if s.off and not (extra and extra.disabled == false) then return hl.monitor({ output = name, disabled = true }) end
     local r = {
-        output = name, mode = s.mode or "preferred", position = s.position or (extra and extra.at) or "auto",
+        output = name, mode = s.mode or "preferred", position = spot[desc] or s.position or (extra and extra.at) or "auto",
         scale = s.scale or (extra and extra.zoom) or 1, transform = s.transform or 0,
     }
-    for k, v in pairs(s) do if r[k] == nil then r[k] = v end end -- color, HDR, refresh rate, reserved space
+    for k, v in pairs(s) do if r[k] == nil and k ~= "off" then r[k] = v end end -- color, HDR, refresh rate, reserved space
     for k, v in pairs(extra or {}) do if k ~= "at" and k ~= "zoom" then r[k] = v end end
     hl.monitor(r)
 end
@@ -30,6 +32,14 @@ local function apply(first)
         if internal(m.name) then panel = m.name; dark = m.enabled == false
         elseif not placeholder(m.name) then others[#others + 1] = { name = m.name, desc = (m.description or "") ~= "" and m.description or m.name } end
     end
+    -- two of the same kind without a serial number: only their plug tells them apart
+    local many = {}
+    for _, o in ipairs(others) do many[o.desc] = (many[o.desc] or 0) + 1 end
+    for _, o in ipairs(others) do if many[o.desc] > 1 then o.desc = o.name end end
+    local set = {}
+    for i, o in ipairs(others) do set[i] = o.desc end
+    table.sort(set)
+    spot = places[table.concat(set, "|")] or {}
     table.sort(others, function(a, b) return a.name < b.name end)
     -- every monitor remembers its own mode
     local mode = others[1] and modes[others[1].desc] or "extend"

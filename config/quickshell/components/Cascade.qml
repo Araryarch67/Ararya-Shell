@@ -8,7 +8,7 @@ QtObject {
     property var live: []
     property Component one: Component { Enter { when: false; fade: false; zoom: 0.96 } }
     function run(item) {
-        live.forEach(e => e.destroy());
+        live.forEach(e => { try { e.destroy(); } catch (gone) {} });     // a page that closed took them along
         live = [];
         if (!item) return;
         let n = 0;
