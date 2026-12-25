@@ -16,7 +16,7 @@ say() { printf '\033[1;36m::\033[0m %s\n' "$*"; }
 packages=(
     hyprland hyprlock hypridle hyprpolkitagent quickshell matugen xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
     qt6-multimedia qt6-multimedia-ffmpeg qt6-5compat qt6-svg qt6-wayland qt5-wayland qt5ct qt6ct breeze
-    kitty neovim ripgrep lazygit nodejs npm tree-sitter-cli jq unzip dolphin ark ffmpegthumbs kio-extras fastfetch vim
+    kitty neovim ripgrep lazygit nodejs npm tree-sitter-cli jq unzip dolphin ark ffmpegthumbs kio-extras fastfetch btop htop vim
     pipewire wireplumber pipewire-pulse pavucontrol networkmanager network-manager-applet bluez blueman upower power-profiles-daemon brightnessctl
     fd grim slurp wl-clipboard wf-recorder hyprsunset tesseract tesseract-data-eng pacman-contrib pciutils libnotify xdg-utils udisks2 python-gobject alsa-utils libsecret restic kdeconnect sshfs dosfstools efibootmgr python gcc pkgconf qt6-base
     xdg-user-dirs qt6-imageformats rtkit wireless-regdb adwaita-cursors xorg-xrandr mesa-utils
@@ -170,7 +170,7 @@ if [ -d "$conf/quickshell" ] && [ ! -e "$conf/quickshell/modules/drawers/Drawers
 fi
 step 72 Copying files
 say "Copying files"
-for d in quickshell hypr ararya-lock matugen kitty fastfetch gtk-3.0 gtk-4.0 xdg-desktop-portal; do tree "$here/config/$d" "$conf/$d"; done
+for d in quickshell hypr ararya-lock matugen kitty btop htop fastfetch gtk-3.0 gtk-4.0 xdg-desktop-portal; do tree "$here/config/$d" "$conf/$d"; done
 tree "$here/data" "$data"
 # Neovim: only when there is no other setup, or when you chose ours in the window
 vi="$conf/nvim/init.lua"

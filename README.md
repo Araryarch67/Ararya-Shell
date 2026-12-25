@@ -1,65 +1,78 @@
+<div align="center">
+
 # Ararya Shell
 
-**An arcade after closing time.** An animated desktop shell for [Hyprland](https://hypr.land), built with [Quickshell](https://quickshell.org).
+**A complete, animated desktop shell for [Hyprland](https://hypr.land), built with [Quickshell](https://quickshell.org).**
 
-![Welcome](docs/welcome.jpg)
+[![Release](https://img.shields.io/github/v/release/Araryarch67/Ararya-Shell?style=flat-square&color=bac3ff&labelColor=121318)](https://github.com/Araryarch67/Ararya-Shell/releases/latest)
+[![Fresh install](https://img.shields.io/github/actions/workflow/status/Araryarch67/Ararya-Shell/install.yml?branch=main&style=flat-square&label=fresh%20install&labelColor=121318)](https://github.com/Araryarch67/Ararya-Shell/actions/workflows/install.yml)
+[![License](https://img.shields.io/github/license/Araryarch67/Ararya-Shell?style=flat-square&color=bac3ff&labelColor=121318)](LICENSE)
 
-> The last visitor has left. The machines are still on, and the lights hum a little.
-> Rara, a small ghost, looks after the place at night. From tonight on it is yours.
+[Features](#features) · [Apps](#apps) · [Installation](#installation) · [Shortcuts](#shortcuts) · [Privacy](#privacy-and-security) · [Changelog](CHANGELOG.md)
 
-That is the story behind the desktop, and you meet it everywhere. Pac-Man eats his way to your next workspace. Rara shows you around on
-the first evening, saves the game before every update, watches the power room when something eats your processor, and sleeps on the lock
-screen until you are back. Colors are the lights of the arcade: they follow your wallpaper or one of 15 fixed themes, in the shell and in your apps.
+[![Preview of the showcase: the arcade after closing time](docs/showcase.webp)](docs/showcase.mp4)
 
-![Desktop](docs/desktop.jpg)
+**[Watch the full showcase](docs/showcase.mp4)** · 1:44, with sound
 
-| Every workspace at a glance | Ararya Hub, all apps in one place |
-| --- | --- |
-| ![Overview](docs/overview.jpg) | ![Hub](docs/hub.jpg) |
-| **Dashboard** | **Launcher** |
+</div>
+
+## Overview
+
+Ararya Shell turns Hyprland into a full desktop. It has a bar, a launcher, a dashboard and a lock screen, settings for the whole computer,
+and thirteen apps for the things you would otherwise do in a terminal. Everything shares one look, which follows your wallpaper or a fixed theme, also in
+Dolphin, Firefox, VLC, kitty, Neovim, btop, htop, and GTK and Qt apps.
+
+The theme behind it is an arcade after closing time: Pac-Man shows your workspaces, and Rara, a small ghost, looks after the place.
+
+## Features
+
+### Desktop
+
+![The desktop with a terminal and the file manager](docs/desktop.jpg)
+
+- **Bar** on any side of the screen, with workspaces, the open window, status icons and the tray.
+- **Launcher** for apps, files, sums, units, currencies, commands and emoji.
+- **Dashboard** with calendar, media, lyrics, how busy the computer is, and quick actions.
+- **Workspace overview** with live windows and search.
+- **Notification center** grouped by app, with replies and a do not disturb that ends by itself.
+- **Screen tools**: screenshots with drawing, text recognition, color picker, screen recorder and clipboard history.
+- **System dialogs**: password prompts, file choosers, screen sharing and the lock screen in the same style.
+- **Touchpad gestures and screen edges** for volume, brightness, power, workspaces and the launcher.
+
+| Dashboard | Launcher |
+| :---: | :---: |
 | ![Dashboard](docs/dashboard.jpg) | ![Launcher](docs/launcher.jpg) |
-| **Screens you arrange by dragging** | **Check-up: finds problems and repairs them** |
-| ![Displays](docs/displays.jpg) | ![Check-up](docs/checkup.jpg) |
-| **Ararya Fonts** | **Ararya Disks** |
-| ![Fonts](docs/fonts.jpg) | ![Disks](docs/disks.jpg) |
-| **Neovim** | **Firefox** |
-| ![Neovim](docs/nvim.jpg) | ![Firefox](docs/firefox.jpg) |
-| **VLC** | **Lock screen** |
-| ![VLC](docs/vlc.jpg) | ![Lock screen](docs/lock.jpg) |
+| **Workspace overview** | **Lock screen** |
+| ![Workspace overview](docs/overview.jpg) | ![Lock screen](docs/lock.jpg) |
 
-One click changes the colors of the shell and your apps together:
+### Appearance
 
-![Themes](docs/themes.jpg)
+- **Colors from your wallpaper** in ten styles, or one of 15 fixed themes: Catppuccin, Everblush, Everforest, Gruvbox, Tokyo Night, Nord, Rosé Pine, Dracula, Kanagawa and One Dark.
+- **Four bar layouts**: left, bottom, right and top. Panels and notifications follow.
+- **Moving wallpapers** from videos and GIFs, which pause behind a full screen, while locked and on battery.
+- **Audio visualizer**, mouse cursors, fonts, and a switch that reduces motion.
 
-## What is in it
+![One click changes the colors everywhere](docs/themes.jpg)
 
-**The shell**
+![The bar on the left, at the top, on the right and at the bottom](docs/bars.jpg)
 
-- **Bar, launcher, dashboard**: the bar on any side of the screen, Pac-Man workspaces, apps, sums, commands and (after a `/`) files from one field, media, how busy the computer is, session menu and an audio visualizer.
-- **Screen edges and touchpad**: hover the right side for sound and light, pull it for the power buttons, pull again for the notifications, or scroll there for the volume. Swipe up with 3 fingers for all workspaces and with 4 for the launcher.
-- **Notification center** (`Super+Shift+A`, or pull the power buttons): a sidebar as high as the screen with what you missed, by app, with buttons and replies that still work, and a do not disturb that ends by itself.
-- **Screen tools**: screenshots, drawing and hiding things on them, copying text out of a picture, a color picker, a screen recorder, and a clipboard history that skips what a password manager marks as secret.
-- **Screen sharing**: when an app wants to see your screen, you pick from live pictures of screens, windows and workspaces, or draw an area.
-- **Dialogs of the system**: passwords, opening and saving files, choosing an app and error messages all have the same style, and so does the lock screen.
+### Settings
 
-**Settings without editing files**
+- **Check-up** finds common problems with screen sharing, sleep, NVIDIA, sound, Bluetooth and more. Most come with a button that repairs them.
+- **Displays**: arrange screens by dragging, with resolution, refresh rate, scale and HDR. Changes undo themselves unless you confirm.
+- **Network**: Wi-Fi, campus and office networks (WPA Enterprise, eduroam), hotspot, VPN and DNS.
+- **Drivers**: missing graphics drivers, the right card for games and video, CUDA and Intel NPUs.
+- **Hyprland**: its options, shortcuts, window rules and animations, without editing files.
 
-- **Check-up** looks for what people on Hyprland and Arch run into most: screen sharing, sleep, NVIDIA, sound, Bluetooth, clashing programs, missing letters, a full disk. Most findings come with a button that repairs them.
-- **Quick settings** (`Super+Z`, or hover the lower right): Wi-Fi, Bluetooth, keep awake, night light, power mode, sliders.
-- **Window panel**: click the title in the bar for everything about that window: floating, tab groups, opacity, workspaces, and rules that stay.
-- **Media with lyrics** in the dashboard, line by line with the song.
-- **Displays** (`Super+P`): drag the screens to match your desk, with resolution, refresh rate, scale, HDR and more. Changes undo themselves unless you confirm.
-- **Wi-Fi and internet**: also for campus and office networks (WPA Enterprise with PEAP, TTLS or TLS, and eduroam), hotspot, VPN and DNS.
-- **Drivers**: which graphics drivers are missing, whether games and video use the right card, and setup for CUDA and Intel NPUs.
-- **Hyprland**: all of its options, shortcuts, window rules and animations.
-- **Moving wallpapers**: videos and GIFs from Pictures/Wallpapers, which stand still behind a full screen, while locked and on battery.
-- **Themes**: colors from your wallpaper through matugen, or Catppuccin (Mocha, Macchiato, Frappé, Latte), Everblush, Everforest, Gruvbox, Tokyo Night, Nord, Rosé Pine, Dracula, Kanagawa and One Dark.
+| Colors | Check-up |
+| :---: | :---: |
+| ![Colors](docs/colors.jpg) | ![Check-up](docs/checkup.jpg) |
+| **Displays** | **First start** |
+| ![Displays](docs/displays.jpg) | ![Welcome](docs/welcome.jpg) |
 
-**Your other apps in the same style**: Dolphin with its own folder and line icons, Firefox without ads and widgets, VLC with a wavy progress bar, kitty, Neovim set up for web development, Vim, and GTK and Qt apps in general.
+## Apps
 
-## Ararya Hub
-
-Press `Super+H` for every Ararya app, the quick tools and all settings in one window. Type to search, `Enter` opens the first result.
+`Super + H` opens **Ararya Hub** with every app, the quick tools and all settings in one window. Type to search, and press `Enter` to open the first result.
 
 | App | What it does |
 | --- | --- |
@@ -77,7 +90,18 @@ Press `Super+H` for every Ararya app, the quick tools and all settings in one wi
 | **Phone** | Files, clipboard and notifications between phone and computer, also those of calls and messages. Uses KDE Connect and is off until you turn it on. |
 | **Arcade** (`Super+O`) | Focus rounds, stages that put a set of apps back on their workspaces, and a high score with badges. |
 
-The quick tools below them:
+| Hub | Assistant |
+| :---: | :---: |
+| ![Hub](docs/hub.jpg) | ![Assistant](docs/assistant.jpg) |
+| **Updates** | **Dev** |
+| ![Updates](docs/updates.jpg) | ![Dev](docs/dev.jpg) |
+| **Game** | **Disks** |
+| ![Game](docs/game.jpg) | ![Disks](docs/disks.jpg) |
+| **Fonts** | **Files (Dolphin)** |
+| ![Fonts](docs/fonts.jpg) | ![Dolphin](docs/files.jpg) |
+
+<details>
+<summary><b>Quick tools in the Hub</b></summary>
 
 | Tool | What it does |
 | --- | --- |
@@ -88,9 +112,29 @@ The quick tools below them:
 | **Night light** | Warmer colors, on or off |
 | **Shortcuts**, **Screens** | All keys with search, and how your screens are arranged |
 
-## Install
+</details>
 
-For Arch Linux and distributions based on it, with Hyprland 0.57 or newer (the config is written in Lua).
+<details>
+<summary><b>Your other apps in the same style</b></summary>
+
+Dolphin has its own folders and line icons, Firefox comes without ads and widgets, VLC has a wavy progress bar, Neovim is set up for web development, and btop and htop follow the colors.
+
+| Firefox | Neovim |
+| :---: | :---: |
+| ![Firefox](docs/firefox.jpg) | ![Neovim](docs/nvim.jpg) |
+| **VLC** | **btop and htop** |
+| ![VLC](docs/vlc.jpg) | ![btop and htop](docs/monitors.jpg) |
+
+</details>
+
+## Installation
+
+### Requirements
+
+- Arch Linux or a distribution based on it
+- Hyprland 0.57 or newer (the config is written in Lua)
+
+### Install
 
 ```bash
 git clone https://github.com/Araryarch67/Ararya-Shell
@@ -98,24 +142,33 @@ cd Ararya-Shell
 ./install.sh
 ```
 
-![Installer](docs/installer.jpg)
+A window asks which extra apps, colors and wallpapers you want. pacman asks for your password in the terminal first.
 
-A window asks what you want: extra apps, colors, and wallpapers from [Wallpaper-Bank](https://github.com/JaKooLit/Wallpaper-Bank) if you like. It also works from a console without a desktop. pacman asks for your password in the terminal first.
-Prefer text? Use `./install.sh --text`, or `./install.sh --emulator` to get QEMU as well.
+| Option | What it does |
+| --- | --- |
+| `./install.sh --text` | Asks in the terminal instead of a window |
+| `./install.sh --emulator` | Also installs QEMU for Ararya Emulator |
 
-It also turns on what a new Arch still lacks, such as Bluetooth, the clock from the internet, power modes, compressed memory and weekly SSD care,
-and installs the processor fixes and missing fonts. The window has a switch for it, the terminal asks first. At the end it runs the check-up and shows what is left.
+Log out afterwards and choose Hyprland.
 
-Files that are replaced, including your Hyprland config, are kept in `~/.local/share/ararya/backup-<time>`. Log out and choose Hyprland afterwards.
-Your keyboard layout is taken over from the system.
+![The installer](docs/installer.jpg)
 
-New versions show up in Ararya Updates, with what changed and a button to install them. Your settings are kept. If you changed a config file
-yourself, for example `hyprland.lua`, it stays as it is and the new version is put next to it as `hyprland.lua.new`. Changes to the shell's own
-files in `~/.config/quickshell` are moved to the backup folder. The history is in [CHANGELOG.md](CHANGELOG.md).
+### What the installer changes
 
-## In the terminal
+- Files it replaces, including your Hyprland config, are kept in `~/.local/share/ararya/backup-<time>`.
+- It turns on what a new Arch still lacks, such as Bluetooth, network time, power modes, compressed memory and weekly SSD care, and installs processor fixes and missing fonts. You can switch this off.
+- Your keyboard layout is taken over from the system.
+- At the end it runs the check-up and shows what is left.
 
-| Command | |
+### Updating
+
+New versions show up in **Ararya Updates** with what changed and a button to install them, or run `ararya update`. Your settings are kept.
+A config file you changed yourself, for example `hyprland.lua`, stays as it is, and the new version is put next to it as `hyprland.lua.new`.
+Changes to the shell's own files in `~/.config/quickshell` are moved to the backup folder.
+
+## Command line
+
+| Command | What it does |
 | --- | --- |
 | `ararya update` | The newest version. `--all` updates the system too |
 | `ararya install` | Repairs packages and files, keeps your settings. `ararya install virt-manager`, `emulator`, `drivers` or `games` adds those |
@@ -128,7 +181,7 @@ files in `~/.config/quickshell` are moved to the backup folder. The history is i
 
 ## Shortcuts
 
-| Keys | |
+| Keys | Action |
 | --- | --- |
 | `Super` | Launcher |
 | `Super + Enter` / `E` / `B` | Terminal, files, browser |
@@ -155,36 +208,45 @@ files in `~/.config/quickshell` are moved to the backup folder. The history is i
 | `Super + Shift + Esc` | Send all keys to the app, for virtual machines. The same keys end it |
 | `Super + K` | All shortcuts, with search |
 
-Every window also works without a mouse: `Tab` goes through the controls, the arrows go to the nearest one, `Enter` or `Space` presses it,
-`Left` and `Right` move a slider, `Ctrl + Tab` changes the page and `Esc` closes. Buttons that must be held are held with `Enter`.
+**Without a mouse:** `Tab` goes through the controls, the arrows go to the nearest one, and `Enter` or `Space` presses it. `Left` and `Right` move a slider,
+`Ctrl + Tab` changes the page and `Esc` closes. Buttons that must be held are held with `Enter`.
 
-If animations bother you, turn on **Reduce motion** in Settings, under Appearance. Things then fade instead of moving.
+**In the launcher:** type a sum (`15% of 240`) or convert units and money (`5 mi to km`, `100 usd to idr`). Start with `>` for commands, `:` for emoji or `/` for files only.
 
-The launcher also finds files, works out sums (`15% of 240`), and converts units and money (`5 mi to km`, `100 usd to idr`).
-Start with `>` for commands, `:` for emoji or `/` for only files. Exchange rates come from the European Central Bank, and are asked for only when you type an amount of money.
+## Privacy and security
 
-Search for "Ararya" in the launcher to find the apps, or for "Welcome" to take the tour again.
+These features use the internet or an outside service:
 
-## Good to know
+| Feature | What is sent, and when |
+| --- | --- |
+| **Assistant** | Parts of logs and config files go to Google, or to the service of the coding agent you picked, when you ask something. Names, addresses, passwords and Wi-Fi names are replaced first, but no filter is perfect: click a step to see what was sent. The key is kept in your keyring, or in a file only you can read if there is none. |
+| **Gemini in Firefox** | Off until you turn it on under Colors in Settings, with your own API key. The text of the open page, up to 60,000 characters, goes to Google with your question. The key and your chats are kept in your Firefox profile, not encrypted. |
+| **Lyrics** | Off until you turn them on. LRCLIB, and Better Lyrics if it has nothing, get the title, artist, album and length of what plays while the Media tab is open. |
+| **Exchange rates** | Come from the European Central Bank, and are asked for only when you type an amount of money. |
+| **Firefox** | Asks Cloudflare for addresses (DNS), and falls back to your network's own. Turn its style off under Colors in Settings. |
 
-- Something does not work? Open Settings, then **Check-up**, or ask the Assistant.
-- Lyrics are off until you turn them on. Then LRCLIB, and Better Lyrics if LRCLIB has nothing, get the title, artist, album and length of what plays while the Media tab is open.
-- Ararya Assistant sends parts of logs and config files to Google, or to the service of the coding agent you picked, when you ask something. Names, addresses, passwords and Wi-Fi names are replaced first, but no filter is perfect: click a step to see what was sent. With a free key Google may use it to improve its products. The key is kept in your keyring, or in a file only you can read if there is none.
-- Machines shown in virt-manager use the same disk as in Ararya Emulator. Run them in one place at a time.
-- Open GTK 3 and most Qt apps change color right away. Dolphin and Firefox have to be opened again.
-- Gemini in Firefox's sidebar is off until you turn it on under Colors in Settings. It needs your own API key from Google. The text of the page you have open, up to 60,000 characters, goes to Google with your question. With a free key Google may use it to improve its products. The key and your chats are kept in your Firefox profile, not encrypted.
-- Firefox asks Cloudflare for addresses (DNS), and falls back to your network's own. Turn its style off under Colors in Settings.
-- Campus and office Wi-Fi was tested with made-up networks only. Please [tell](https://github.com/Araryarch67/Ararya-Shell/issues) if yours does not connect.
-- Ararya Disks can not shrink partitions, and disks with an old MBR table can only be formatted. It refuses to erase partitions in use, and
-  saves the old partition table in `/var/backups/ararya-disks`. Still, back up what matters first.
-- Ararya Restore needs btrfs with the system in its own subvolume. Your home folder is never changed, so it is not a backup of your files.
-- Setting a graphics card aside for Ararya Emulator counts from the next restart and needs a computer with two cards and IOMMU. It was
-  tested with an emulated card; laptops differ. Add `ararya_nogpu` to the kernel line at start-up to skip it once.
-- If a lock screen theme misbehaves, press `F12` for the built-in one.
+With a free Gemini key, Google may use what you send to improve its products.
 
-## Where things are
+## Known limits
 
-| | |
+- **Disks** can not shrink partitions, and disks with an old MBR table can only be formatted. It refuses to erase partitions in use and saves the old partition table in `/var/backups/ararya-disks`. Still, back up what matters first.
+- **Restore** needs btrfs with the system in its own subvolume. Your home folder is never changed, so it is not a backup of your files.
+- **Emulator**: setting a graphics card aside counts from the next restart, and needs two cards and IOMMU. It was tested with an emulated card; laptops differ. Add `ararya_nogpu` to the kernel line at start-up to skip it once.
+- **virt-manager** uses the same disks as Ararya Emulator. Run a machine in one place at a time.
+- **Campus and office Wi-Fi** was tested with made-up networks only. Please [report](https://github.com/Araryarch67/Ararya-Shell/issues) if yours does not connect.
+- **Colors**: open GTK 3 and most Qt apps change right away. Dolphin and Firefox have to be opened again.
+
+## Help
+
+1. Open Settings, then **Check-up**, or run `ararya doctor`.
+2. Ask the **Assistant** (`Super + /`).
+3. Still stuck? [Open an issue](https://github.com/Araryarch67/Ararya-Shell/issues) with your version and what you did.
+
+If a lock screen theme misbehaves, press `F12` for the built-in one. To take the tour again, search for "Welcome" in the launcher.
+
+## Project structure
+
+| Path | Contents |
 | --- | --- |
 | `config/quickshell` | The shell: `modules`, `services`, `components`, `scripts` |
 | `config/hypr` | Hyprland config and scripts |
@@ -193,8 +255,19 @@ Search for "Ararya" in the launcher to find the apps, or for "Welcome" to take t
 | `qtstyle` | The Qt style |
 | `packaging` | Files for an AUR package |
 
-## Credits and license
+## Credits
 
-[GPL-3.0](LICENSE). The layout, animation curves and timings come from [caelestia-shell](https://github.com/caelestia-dots/shell) (GPL-3.0).
-The lock screen is based on a theme from [qylock](https://github.com/Darkkal44/qylock) by Darkkal44 (GPL-3.0). `dolphinui.rc` comes from
-[Dolphin](https://apps.kde.org/dolphin/). Emoji names come from Unicode CLDR through [emojibase](https://emojibase.dev) (MIT). The Cinzel font is under the SIL Open Font License. The mouse cursor is [Bibata](https://github.com/ful1e5/Bibata_Cursor) by Abdulkaiz Khatri (GPL-3.0). The visualizer takes ideas from [Ryoku](https://github.com/Ryoku-dev/ryoku) (GPL-3.0). The panels at the edges follow [caelestia-shell](https://github.com/caelestia-dots/shell) (GPL-3.0). The wallpapers you can download come from [Wallpaper-Bank](https://github.com/JaKooLit/Wallpaper-Bank) and belong to their makers. The one in the screenshots comes with Hyprland.
+- [caelestia-shell](https://github.com/caelestia-dots/shell) (GPL-3.0): layout, animation curves, timings and the panels at the edges
+- [qylock](https://github.com/Darkkal44/qylock) by Darkkal44 (GPL-3.0): base of the lock screen
+- [Ryoku](https://github.com/Ryoku-dev/ryoku) (GPL-3.0): ideas for the visualizer
+- [Bibata](https://github.com/ful1e5/Bibata_Cursor) by Abdulkaiz Khatri (GPL-3.0): mouse cursor
+- [Dolphin](https://apps.kde.org/dolphin/): `dolphinui.rc`
+- [emojibase](https://emojibase.dev) (MIT): emoji names from Unicode CLDR
+- Cinzel (SIL Open Font License): font of the lock screen
+- [Wallpaper-Bank](https://github.com/JaKooLit/Wallpaper-Bank): wallpapers you can download, which belong to their makers
+
+The wallpaper in the screenshots comes with Hyprland.
+
+## License
+
+Ararya Shell is free software under the [GPL-3.0](LICENSE).

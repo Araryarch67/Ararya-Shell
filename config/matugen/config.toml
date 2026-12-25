@@ -17,6 +17,11 @@ input_path = "~/.config/matugen/templates/kitty.conf"
 output_path = "~/.config/kitty/colors.conf"
 post_hook = "pkill -USR1 -x kitty || true"
 
+[templates.btop]
+input_path = "~/.config/matugen/templates/btop.theme"
+output_path = "~/.config/btop/themes/ararya.theme"
+post_hook = "pkill -USR2 -x btop || true"
+
 [templates.gtk3]
 input_path = "~/.config/matugen/templates/gtk.css"
 output_path = "~/.config/gtk-3.0/colors.css"

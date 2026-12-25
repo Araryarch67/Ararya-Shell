@@ -1,5 +1,11 @@
 # Changes
 
+## 1.5.3
+
+### New
+- **btop and htop in the colors of the shell.** They follow your wallpaper or theme, and btop changes while it is open.
+- The README has a video of everything, new pictures and a clearer order.
+
 ## 1.5.2
 
 ### New

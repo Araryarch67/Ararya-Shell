@@ -12,7 +12,7 @@ depends=(
     qt6-wayland qt5-wayland qt5ct qt6ct breeze kitty
     neovim ripgrep lazygit nodejs npm tree-sitter-cli jq unzip python-gobject alsa-utils
     xdg-user-dirs qt6-imageformats rtkit wireless-regdb adwaita-cursors xorg-xrandr mesa-utils
-    dolphin ark ffmpegthumbs kio-extras fastfetch
+    dolphin ark ffmpegthumbs kio-extras fastfetch btop htop
     pipewire wireplumber pipewire-pulse pavucontrol networkmanager
     network-manager-applet bluez blueman upower power-profiles-daemon brightnessctl
     fd grim slurp wl-clipboard wf-recorder hyprsunset tesseract

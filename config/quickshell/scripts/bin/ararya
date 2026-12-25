@@ -27,7 +27,7 @@ SCRIPTS = QS / "scripts"
 REPO = os.environ.get("ARARYA_REPO", "https://github.com/Araryarch67/Ararya-Shell")
 APPS = "settings hub fonts game disks updates monitor dev emulator arcade backup phone restore assist launcher dashboard clipboard displays".split()
 # what the shell writes itself
-MADE = ["quickshell/settings.json*", "quickshell/colors.json*", "hypr/*-data.lua", "hypr/*-data.conf", "hypr/colors.lua", "hypr/hyprtoolkit.conf", "kitty/ararya.conf", "kitty/colors.conf"]
+MADE = ["quickshell/settings.json*", "quickshell/colors.json*", "hypr/*-data.lua", "hypr/*-data.conf", "hypr/colors.lua", "hypr/hyprtoolkit.conf", "kitty/ararya.conf", "kitty/colors.conf", "btop/themes/ararya.theme"]
 color = sys.stdout.isatty()
 def say(s): print(f"\033[1;36m::\033[0m {s}" if color else f":: {s}", flush=True)
 def stop(s): sys.exit(s)
@@ -128,7 +128,7 @@ def defaults():
 def bring(name):
     f = next(iter(backups()), None) if name == "last" else Path(name).expanduser()
     if not f or not f.is_file(): stop("There is no backup yet." if name == "last" else f"There is no file {name}.")
-    ok = {CONF.relative_to(HOME) / d for d in "quickshell hypr ararya-lock matugen kitty fastfetch gtk-3.0 gtk-4.0 xdg-desktop-portal nvim".split()} | {STATE.relative_to(HOME), DATA.relative_to(HOME), Path(".vim"), Path(".local/state/dolphinstaterc")}
+    ok = {CONF.relative_to(HOME) / d for d in "quickshell hypr ararya-lock matugen kitty btop htop fastfetch gtk-3.0 gtk-4.0 xdg-desktop-portal nvim".split()} | {STATE.relative_to(HOME), DATA.relative_to(HOME), Path(".vim"), Path(".local/state/dolphinstaterc")}
     try:
         with tarfile.open(f) as t:
             all_ = t.getmembers()
