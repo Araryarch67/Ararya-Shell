@@ -46,6 +46,8 @@ get() {
     [ ${#missing[@]} -gt 0 ] || return 0
     if [ -n "$room" ]; then sudo pacman -S --needed --noconfirm --noprogressbar "${missing[@]}"
     else say "Installing what is missing. pacman shows the list and asks first."; sudo pacman -S --needed "${missing[@]}"; fi
+    # a portal from before rtkit tells apps that they may not play sound with priority, and the kernel then stops them
+    case " ${missing[*]} " in *" rtkit "*) systemctl --user try-restart xdg-desktop-portal 2>/dev/null || true;; esac
 }
 size() { local missing; mapfile -t missing < <(pacman -T "$@"); [ ${#missing[@]} -gt 0 ] || { echo 0; return; }; pacman -Sp --print-format %s "${missing[@]}" 2>/dev/null | awk '{n+=$1} END {print n+0}'; }
 

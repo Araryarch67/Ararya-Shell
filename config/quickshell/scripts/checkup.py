@@ -3,7 +3,7 @@
   checkup.py look        one JSON line per check
   checkup.py fix ID      repairs one of them; asks for the password with pkexec where the system is changed
 Nothing is changed by looking, and "fix" only ever does what its button says."""
-import json, os, re, shutil, subprocess, sys
+import json, os, re, resource, shutil, subprocess, sys
 from pathlib import Path
 
 HOME, CONF = Path.home(), Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
@@ -222,6 +222,22 @@ def fix_sound(): return subprocess.run(["systemctl", "--user", "restart", "pipew
 
 @check("Sound and Bluetooth", "Sound works in the background without glitches")
 def rtkit(): return (True, "rtkit gives it priority") if pkg("rtkit") else (None, "Sound can crackle when the computer is busy", "rtkit")
+
+# The portal asks rtkit once, when it starts. If rtkit came later, it goes on saying that a sound thread may use 0 microseconds, PipeWire
+# passes that on, and the kernel kills every app with such a thread the moment it plays something, without any message
+@check("Sound and Bluetooth", "Apps may play sound with priority")
+def playing():
+    if not pkg("rtkit"): return None
+    said = run("busctl", "--user", "get-property", "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Realtime", "RTTimeUSecMax")[1].split()
+    if said == ["x", "0"]: return False, "Video editors and games can close by themselves when they play sound"
+    if resource.getrlimit(resource.RLIMIT_RTTIME)[1] == 0: return False, "Apps opened from Ararya Shell can close by themselves when they play sound"
+    return True, "They do not get stopped for it"
+@fix("Repair")
+def fix_playing():
+    ok = subprocess.run(["systemctl", "--user", "restart", "xdg-desktop-portal"]).returncode == 0
+    # the shell has the old limit, and so has everything it opens
+    if ok: subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--on-active=2", "--timer-property=AccuracySec=100ms", "-E", "WAYLAND_DISPLAY=" + os.environ.get("WAYLAND_DISPLAY", ""), "-E", "HYPRLAND_INSTANCE_SIGNATURE=" + os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", ""), "bash", str(Path(__file__).resolve().parent / "restart.sh")])
+    return ok
 
 @check("Sound and Bluetooth", "Bluetooth")
 def blue():

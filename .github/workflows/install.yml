@@ -11,7 +11,7 @@ jobs:
   arch:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    container: { image: "archlinux:base-devel", options: "--init --device /dev/kvm" }
+    container: { image: "archlinux:base-devel", options: "--init --device /dev/kvm --ulimit core=-1" }
     steps:
       - run: |
           pacman -Syu --noconfirm --needed git sudo sway grim dbus

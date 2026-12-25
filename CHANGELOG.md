@@ -22,6 +22,7 @@
 ### Fixed
 - Choosing another wallpaper during a transition could leave the earlier one hanging.
 - Dolphin: the folder colors in the menu were all the same color, and choosing one changed nothing you could see. Those under "Other" have their own color and sign now, and icons in menus are larger.
+- Apps with priority for sound, such as FilmCraft, closed without a word when they played something, if rtkit was installed while the desktop was running. Check-up finds and repairs this now.
 - Windows machines could not be shared with virt-manager.
 - An old virtual machine did not start when its ISO file was gone.
 

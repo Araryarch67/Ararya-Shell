@@ -169,7 +169,7 @@ def tool(name, note, step, f, **args):
     ASKS.append(d)
 TOOLS, ASKS = {}, []
 S_ = lambda d, **k: {"type": "STRING", "description": d, **k}
-tool("check_up", "Runs the 35 checks of Ararya Shell for common problems (screen sharing, sleep, NVIDIA, sound, passwords, disk, packages). Each has an id for propose_repair. A good first step.", lambda a: "Ran the check-up", check_up)
+tool("check_up", "Runs the 36 checks of Ararya Shell for common problems (screen sharing, sleep, NVIDIA, sound, passwords, disk, packages). Each has an id for propose_repair. A good first step.", lambda a: "Ran the check-up", check_up)
 tool("look", "Reads the present state of one part of the computer.", lambda a: "Looked at " + a.get("area", "").replace("_", " "), look, area=S_("Which part", enum=list(AREAS)))
 tool("logs", "Reads the last lines of a log.", lambda a: "Read the log of " + (a.get("unit") or {"shell": "Ararya Shell", "hyprland": "Hyprland", "user": "your session", "previous_start": "the previous start"}.get(a.get("source"), "the " + a.get("source", ""))), logs,
     source=S_("shell is Ararya Shell itself (Quickshell); packages is pacman.log; unit needs a unit name", enum=["shell", "hyprland", "system", "user", "kernel", "previous_start", "crashes", "packages", "unit"]), unit=S_("Optional. Name of a systemd unit"), find=S_("Optional. Only lines with this text"), minutes={"type": "INTEGER", "description": "Optional. Only the last so many minutes"})
