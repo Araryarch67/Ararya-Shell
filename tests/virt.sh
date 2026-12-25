@@ -10,7 +10,7 @@ for u in $(python3 -Ic 'import sys; sys.path.insert(0, sys.argv[1]); import virt
 [ -e /usr/share/libvirt/networks/default.xml ] || sudo test -e /etc/libvirt/qemu/networks/default.xml && ok "network" || no "there is no default network"
 python3 -I "$S/virt.py" state | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["installed"] and d["steps"][0]["ok"], d' && ok "the page sees it" || no "state"
 [ -r /dev/kvm ] && [ -w /dev/kvm ] || sudo chmod 666 /dev/kvm 2>/dev/null || { echo "skip no KVM here"; exit 0; }
-export XDG_RUNTIME_DIR=$(mktemp -d) ARARYA_VMS=$HOME/vmt; chmod 700 "$XDG_RUNTIME_DIR"; e() { python3 -I "$S/emu.py" "$@"; }; v() { virsh -q -c qemu:///session "$@"; }
+export XDG_RUNTIME_DIR=$(mktemp -d) ARARYA_VMS=$HOME/vmt; chmod 700 "$XDG_RUNTIME_DIR"; mkdir -p ~/.config/libvirt; echo "max_core = 1" > ~/.config/libvirt/qemu.conf; e() { python3 -I "$S/emu.py" "$@"; }; v() { virsh -q -c qemu:///session "$@"; }
 head -c 1M /dev/zero > /tmp/a.iso
 for k in linux windows11 other; do
     e create "My $k" "{\"kind\":\"$k\",\"iso\":\"/tmp/a.iso\",\"ram\":1,\"cpus\":2,\"disk\":8}" | grep -q done || no "create $k"
