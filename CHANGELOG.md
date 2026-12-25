@@ -1,5 +1,10 @@
 # Changes
 
+## 1.3.0
+
+### New
+- **Gemini in Firefox's sidebar, with a chat of our own** instead of Google's website: the colors and font of the shell, earlier chats, a choice of models. It reads the page you have open, and what you selected in it, when you ask something. Right-click a page or a selection to have it explained or summarized. The button above the text field turns that off. Pages with a password or card field are never read, and it stays out of private windows. Turn it on under Colors in Settings (asks for your password), then connect it with a free API key from Google. Alt+G opens it.
+
 ## 1.2.1
 
 ### Fixed

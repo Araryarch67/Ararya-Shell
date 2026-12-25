@@ -49,3 +49,8 @@ echo "== broken settings"
 q=$XDG_CONFIG_HOME/quickshell; mkdir -p "$q" "$T/run"; printf '#!/bin/sh\nexit 0\n' | tee "$T/bin/qs" > "$T/bin/notify-send"; chmod +x "$T/bin/qs" "$T/bin/notify-send"
 echo '{"a": 1}' > "$q/settings.json"; XDG_RUNTIME_DIR=$T/run sh "$S/run.sh"; echo '{"a":' > "$q/settings.json"; XDG_RUNTIME_DIR=$T/run sh "$S/run.sh"
 grep -q '"a": 1' "$q/settings.json" && [ -e "$q/settings.json.broken" ] && ok "the last good ones come back" || no "settings"
+
+echo "== Gemini for Firefox"
+A=$S/../assets/firefox-gemini
+python3 -c 'import json,sys,os; m=json.load(open(sys.argv[1]+"/manifest.json")); sys.exit(not all(os.path.exists(sys.argv[1]+"/"+f) for f in [m["sidebar_action"]["default_panel"], m["browser_action"]["default_icon"], *m["background"]["scripts"]]))' "$A" && ok "its files are there" || no "manifest"
+python3 -I "$S/firefox.py" state | grep -q '"gemini"' && ok "Settings can ask for it" || no "state"

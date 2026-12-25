@@ -126,6 +126,7 @@ Search for "Ararya" in the launcher to find the apps, or for "Welcome" to take t
 
 - Something does not work? Open Settings, then **Check-up**.
 - Open GTK 3 and most Qt apps change color right away. Dolphin and Firefox have to be opened again.
+- Gemini in Firefox's sidebar is off until you turn it on under Colors in Settings. It needs your own API key from Google. The text of the page you have open, up to 60,000 characters, goes to Google with your question. With a free key Google may use it to improve its products. The key and your chats are kept in your Firefox profile, not encrypted.
 - Firefox asks Cloudflare for addresses (DNS), and falls back to your network's own. Turn its style off under Colors in Settings.
 - Campus and office Wi-Fi was tested with made-up networks only. Please [tell](https://github.com/Araryarch67/Ararya-Shell/issues) if yours does not connect.
 - Ararya Disks can not shrink partitions, and disks with an old MBR table can only be formatted. It refuses to erase partitions in use, and

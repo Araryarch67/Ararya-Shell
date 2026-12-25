@@ -1,0 +1,15 @@
+{
+  "manifest_version": 2,
+  "name": "Ararya Gemini",
+  "version": "1.0",
+  "description": "Google Gemini in Firefox's sidebar, in the style of Ararya Shell. It can read the page you have open: the text goes to Google together with your question, and only then.",
+  "homepage_url": "https://github.com/Araryarch67/Ararya-Shell",
+  "browser_specific_settings": { "gecko": { "id": "gemini@ararya.shell", "strict_min_version": "140.0", "data_collection_permissions": { "required": ["websiteContent", "personalCommunications"] } } },
+  "permissions": ["tabs", "storage", "menus", "<all_urls>"],
+  "background": { "scripts": ["background.js"] },
+  "icons": { "16": "star.svg", "48": "star.svg" },
+  "sidebar_action": { "default_title": "Gemini", "default_panel": "gemini.html", "default_icon": "star.svg", "open_at_install": false },
+  "browser_action": { "default_title": "Gemini", "default_icon": "star.svg", "default_area": "navbar" },
+  "commands": { "_execute_sidebar_action": { "suggested_key": { "default": "Alt+G" }, "description": "Open or close Gemini" } },
+  "incognito": "not_allowed"
+}

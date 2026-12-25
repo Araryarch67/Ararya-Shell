@@ -1,5 +1,5 @@
 /* Ararya Shell for Firefox: its own pages. Websites are left alone. The first part is tokens.css, which cannot be imported in here. */
-@-moz-document url-prefix("about:"), url-prefix("chrome://browser/content/"), url-prefix("chrome://mozapps/content/"), url-prefix("chrome://global/content/") {
+@-moz-document url-prefix("about:"), url-prefix("chrome://browser/content/"), url-prefix("chrome://mozapps/content/"), url-prefix("chrome://global/content/"), regexp("moz-extension://[^/]+/gemini\\.html") {
 :root, :host { --ar-base: color-mix(in srgb, -moz-dialog 90%, black); --ar-card: color-mix(in srgb, -moz-dialogtext 4%, -moz-dialog); --ar-high: color-mix(in srgb, -moz-dialogtext 10%, -moz-dialog); --ar-text: -moz-dialogtext; }
 @media (prefers-color-scheme: light) { :root, :host { --ar-base: color-mix(in srgb, -moz-dialog 70%, white); } }
 /* Ararya Shell for Firefox. The colors are those of the GTK theme, so they change together with the rest of the desktop.
@@ -74,6 +74,10 @@
   .top-site-outer .tile { border-radius: 24px !important; background: var(--ar-card) !important; transition: border-radius 350ms var(--ar-spring), scale 350ms var(--ar-spring); }
   .top-site-outer:hover .tile { border-radius: 34px !important; scale: 1.04; }
 }
+
+@-moz-document regexp("moz-extension://[^/]+/gemini\\.html") { :root { --ar-font: "%FONT%"; }
+  @media (prefers-color-scheme: dark) { :root { --ar-base: color-mix(in srgb, -moz-dialog 73%, black); --ar-card: color-mix(in srgb, -moz-dialog 92%, black); --ar-high: color-mix(in srgb, -moz-dialogtext 6%, -moz-dialog); } }
+ }
 
 /* The one exception: Google draws icons with a font of many megabytes. On a slow connection you would read pieces of their names
    until it arrives, so the icons already on this computer stand in for it. */

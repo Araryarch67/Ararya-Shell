@@ -1,4 +1,6 @@
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import Quickshell.Widgets
 import qs.config
 import qs.components
@@ -8,6 +10,12 @@ Column {
     id: root
     spacing: 18
     Component.onCompleted: Wallpapers.refresh()
+    // our Gemini in Firefox's sidebar: on, old, off, or none without Firefox
+    property string gemini: "none"
+    readonly property string fox: Quickshell.shellPath("scripts/firefox.py")
+    function setGemini(to) { if (!put.running) { put.command = ["python3", "-I", fox, "gemini", to]; put.running = true; } }
+    Process { id: look; running: true; command: ["python3", "-I", root.fox, "state"]; stdout: StdioCollector { onStreamFinished: { try { root.gemini = JSON.parse(text).gemini; } catch (e) {} } } }
+    Process { id: put; onExited: look.running = true }
     Group {
         title: "Theme"
         Grid {
@@ -46,6 +54,16 @@ Column {
         title: "Firefox"
         SetToggle { title: "In the style of the shell"; note: "Round tabs and these colors. Start Firefox again to see it"; key: "firefox" }
         SetToggle { visible: Config.s.firefox; title: "Only browsing"; note: "No widgets, news, ads, VPN offers or usage reports. Sync, translation and the chatbot in the sidebar stay. Website names are looked up at Cloudflare, encrypted"; key: "firefoxClean" }
+        SetRow {
+            visible: root.gemini !== "none"
+            title: "Gemini in the sidebar"
+            note: root.gemini === "old" ? "There is a new version of it" : "Our own chat, instead of Firefox's chatbot. Reads the page you have open when you ask something. Needs a free API key from Google. Start Firefox again to see it, then press Alt+G"
+            Row {
+                spacing: 10
+                Btn { visible: root.gemini === "old"; main: true; icon: "update"; word: "Update"; onClicked: root.setGemini("on") }
+                Toggle { anchors.verticalCenter: parent.verticalCenter; on: root.gemini === "on" || root.gemini === "old"; onToggled: root.setGemini(on ? "off" : "on") }
+            }
+        }
     }
     Group {
         title: "Colors from wallpaper"

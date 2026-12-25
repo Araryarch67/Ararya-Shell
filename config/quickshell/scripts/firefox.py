@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""The look of Ararya Shell in Firefox: on FONT [clean] | off | state
+"""The look of Ararya Shell in Firefox: on FONT [clean] | off | state | gemini on | gemini off
 clean also puts away what has nothing to do with browsing: widgets, stories, ads, VPN, promotions, reports, and AI except the chatbot in the sidebar.
+gemini on | off installs the add-on in assets/firefox-gemini, our own Gemini in the sidebar, and puts away Firefox's chatbot. Asks for the
+password: Firefox on Arch takes add-ons without Mozilla's signature only from its own folder.
 Works in every Firefox profile. Your own userChrome.css, userContent.css and user.js stay, ours is added to them."""
-import json, os, re, shutil, signal, subprocess, sys, time
+import io, json, os, re, shutil, signal, subprocess, sys, tempfile, time, zipfile
 from configparser import ConfigParser, Error
 from pathlib import Path
 
@@ -11,6 +13,9 @@ OURS = Path(__file__).resolve().parent.parent / "assets/firefox"
 ROOTS = [Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "mozilla/firefox", HOME / ".mozilla/firefox", HOME / ".var/app/org.mozilla.firefox/.mozilla/firefox", HOME / ".var/app/org.mozilla.firefox/config/mozilla/firefox"]
 OPEN, CLOSE = "// Ararya Shell: lets Firefox read chrome/userChrome.css", "// Ararya Shell: end"
 LOOK = {"toolkit.legacyUserProfileCustomizations.stylesheets": (True, False)}
+ADDON, FIREFOX = "browser/extensions/gemini@ararya.shell.xpi", Path("/usr/lib/firefox")
+# with our own Gemini, Firefox's chatbot goes. The first one makes Firefox look for add-ons in its folder at every start, not only after an update
+OWN = {"extensions.startupScanScopes": (4, 0), "browser.ml.chat.enabled": (False, True), "browser.ml.chat.menu": (False, True), "browser.ml.chat.shortcuts": (False, True), "browser.ml.chat.page": (False, True), "browser.ai.control.sidebarChatbot": ("blocked", "available")}
 N, U = "browser.newtabpage.activity-stream.", "browser.urlbar."
 # what to set, and what Firefox has by itself, for putting it back
 CLEAN = {
@@ -114,6 +119,39 @@ def off():
             if js.exists(): write(js, "".join(l for l in read(js).splitlines(True) if not any(l.startswith(f'user_pref("{k}",') for k in mine)))
 
 
+def packed():
+    """The add-on as one file, the same bytes every time."""
+    out = io.BytesIO(); src = OURS.parent / "firefox-gemini"
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(src.iterdir()): z.writestr(zipfile.ZipInfo(f.name, (2026, 1, 1, 0, 0, 0)), f.read_bytes(), zipfile.ZIP_DEFLATED)
+    return out.getvalue()
+
+
+def chatbot(own):
+    """Firefox's own chatbot makes room, or comes back."""
+    for p in profiles():
+        f = p / "user.js"; old = read(f)
+        if not own and "extensions.startupScanScopes" not in old: continue
+        keep = "".join(l for l in old.splitlines(True) if not (l.startswith("user_pref(") and l.split('"')[1] in OWN)); rows = block(OWN, 0 if own else 1)
+        if not own: rows = rows.replace('"extensions.startupScanScopes", 0', '"extensions.startupScanScopes", 4')      # it has to notice that the add-on is gone
+        write(f, keep.replace(CLOSE + "\n", rows.replace(OPEN + "\n", "")) if OPEN in keep else keep + ("\n" if keep and not keep.endswith("\n") else "") + rows)
+
+
+def gemini():
+    try: return "on" if (FIREFOX / ADDON).read_bytes() == packed() else "old"
+    except OSError: return "off" if (FIREFOX / "browser").is_dir() else "none"
+
+
+def gemini_set(want):
+    if want:
+        with tempfile.NamedTemporaryFile(suffix=".xpi") as f:
+            f.write(packed()); f.flush()
+            ok = subprocess.run(["pkexec", "install", "-Dm644", f.name, str(FIREFOX / ADDON)], stdin=subprocess.DEVNULL).returncode == 0
+    else: ok = subprocess.run(["pkexec", "rm", "-f", str(FIREFOX / ADDON)], stdin=subprocess.DEVNULL).returncode == 0
+    if ok: chatbot(want)
+    return ok
+
+
 def first():
     """Firefox makes its profile when it first starts, so start it once without a window."""
     run = subprocess.Popen(["firefox", "--headless", "about:blank"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -126,6 +164,9 @@ def first():
 
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "state"
+    own = gemini() in ("on", "old")
     if what == "on": print(json.dumps({"changed": on(sys.argv[2] if len(sys.argv) > 2 else "Space Grotesk", "clean" in sys.argv[3:]), "profiles": len(profiles())}))
     elif what == "off": off()
-    else: print(json.dumps({"installed": bool(shutil.which("firefox")), "profiles": len(profiles())}))
+    elif what == "gemini" and sys.argv[2:] in (["on"], ["off"]): sys.exit(0 if gemini_set(sys.argv[2] == "on") else 1)
+    else: print(json.dumps({"installed": bool(shutil.which("firefox")), "gemini": gemini(), "profiles": len(profiles())}))
+    if own and what in ("on", "off"): chatbot(True)

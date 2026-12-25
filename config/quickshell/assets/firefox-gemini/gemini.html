@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Gemini</title><link rel="stylesheet" href="gemini.css"></head>
+<body>
+<header>
+  <button id="model" class="pill" title="Choose a model"><span id="modelName">Gemini</span><i data-icon="down"></i></button>
+  <span class="gap"></span>
+  <button id="past" class="round" title="Earlier chats"><i data-icon="history"></i></button>
+  <button id="fresh" class="round" title="New chat"><i data-icon="edit"></i></button>
+  <button id="setup" class="round" title="Settings"><i data-icon="tune"></i></button>
+</header>
+<main id="talk" aria-live="polite"></main>
+<button id="down" class="round" title="To the newest"><i data-icon="arrowDown"></i></button>
+<form id="box">
+  <button type="button" id="page"><i data-icon="page"></i><span></span></button>
+  <div class="line">
+    <textarea id="text" rows="1" placeholder="Ask Gemini" aria-label="Your question"></textarea>
+    <button id="send" title="Send" disabled><i data-icon="arrowUp"></i></button>
+  </div>
+</form>
+<section id="sheet" hidden><div class="panel" role="dialog" aria-modal="true"></div></section>
+<script src="markdown.js"></script>
+<script src="gemini.js"></script>
+</body>
+</html>
