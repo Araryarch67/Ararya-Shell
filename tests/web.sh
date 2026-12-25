@@ -88,10 +88,12 @@ for k in valkey memcached; do [ "$(j "v['$k']['have']")" = True ] || { echo "ski
 if [ ! -x /usr/bin/caddy ] || [ ! -x /usr/bin/php-fpm ]; then echo "skip Caddy or PHP-FPM is not installed"; exit 0; fi
 w start > "$T/out"; grep -q done "$T/out" || no "start"
 c() { curl -sS -m 10 --resolve "*:8480:127.0.0.1" --resolve "*:8443:127.0.0.1" "$@"; }
-c http://shop.localhost:8480/ | grep -q "hi plain" && ok "PHP answers" || no "no PHP"
-c --cacert "$HOME/.local/share/ararya/dev/ca/root.crt" https://blog.localhost:8443/ | grep -q "hi on" && ok "HTTPS with a certificate of its own" || no "HTTPS"
+# has WORD URL: the whole page first; grep -q hangs up in the middle of a long one, and curl calls that an error
+has() { local word=$1; shift; c "$@" > "$T/page" || return 1; grep -qi "$word" "$T/page"; }
+has "hi plain" http://shop.localhost:8480/ && ok "PHP answers" || no "no PHP"
+has "hi on" --cacert "$HOME/.local/share/ararya/dev/ca/root.crt" https://blog.localhost:8443/ && ok "HTTPS with a certificate of its own" || no "HTTPS"
 [ "$(c -o /dev/null -w '%{http_code}' http://shop.localhost:8480/.env)" = 404 ] && [ "$(c -o /dev/null -w '%{http_code}' http://nobody.localhost:8480/)" = 404 ] && ok "secrets and unknown names are a 404" || no "404"
-w stop shop > /dev/null; [ "$(c -o /dev/null -w '%{http_code}' http://shop.localhost:8480/)" = 404 ] && w start shop > /dev/null && c http://shop.localhost:8480/ | grep -q "hi plain" && ok "stop and start one site" || no "stop one"
+w stop shop > /dev/null; [ "$(c -o /dev/null -w '%{http_code}' http://shop.localhost:8480/)" = 404 ] && w start shop > /dev/null && has "hi plain" http://shop.localhost:8480/ && ok "stop and start one site" || no "stop one"
 for k in apache nginx; do
     [ "$(j "s['$k']")" = True ] || { echo "skip $k is not installed"; continue; }
     [ $k = nginx ] || printf 'RewriteEngine On\nRewriteRule ^pretty$ index.php\n' > "$HOME/Sites/shop/.htaccess"
@@ -100,14 +102,14 @@ done
 w server shop caddy > /dev/null
 if [ "${1:-}" = laravel ]; then
     w new "First App" --db "$([ -x /usr/bin/mariadbd ] && echo mariadb || echo sqlite)" --git > "$T/out"; tail -1 "$T/out" | grep -q '"done": true' || no "new Laravel app"
-    c http://first-app.localhost:8480/ | grep -qi laravel && ok "a new Laravel app answers" || no "Laravel does not answer"
+    has laravel http://first-app.localhost:8480/ && ok "a new Laravel app answers" || no "Laravel does not answer"
     w run first-app queue | grep -q done && [ "$(j 'x["first-app"]["running"]')" = "['queue']" ] && ok "its queue runs" || no "queue"
     (cd "$HOME/Sites/first-app" && w artisan about) | grep -qi "laravel version" && ok "artisan" || no "artisan"
     if ! git -C "$HOME/Sites/first-app" rev-parse -q --verify HEAD > /dev/null; then       # Git knows no name here, as on a new computer
         w workspace first-app new-look > "$T/out" 2>&1 || true; grep -q "Commit something" "$T/out" && [ ! -e "$HOME/Sites/first-app-new-look" ] && ok "no copy of a project without a commit" || no "workspace without a commit"
         git -C "$HOME/Sites/first-app" -c user.name=T -c user.email=t@example.test commit -qm one
     fi
-    w workspace first-app new-look > "$T/out"; c http://first-app-new-look.localhost:8480/ | grep -qi laravel && ok "a workspace on another branch" || no "workspace"
-    w new Press --kit wordpress > "$T/out"; [ ! -x /usr/bin/mariadbd ] || { c -L http://press.localhost:8480/ | grep -qi wordpress && ok "WordPress" || no "WordPress"; }
+    w workspace first-app new-look > "$T/out"; has laravel http://first-app-new-look.localhost:8480/ && ok "a workspace on another branch" || no "workspace"
+    w new Press --kit wordpress > "$T/out"; [ ! -x /usr/bin/mariadbd ] || { has wordpress -L http://press.localhost:8480/ && ok "WordPress" || no "WordPress"; }
 fi
 w stop > /dev/null; ! c http://shop.localhost:8480/ > /dev/null 2>&1 && [ "$(j 's["on"]')" = False ] && ok "everything stops" || no "still on"
