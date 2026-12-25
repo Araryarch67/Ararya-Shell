@@ -74,6 +74,7 @@ PanelWindow {
     Drawer {
         id: dash
         edge: "top"
+        brisk: true
         open: win.open === "dashboard"
         content: Dashboard {}
     }

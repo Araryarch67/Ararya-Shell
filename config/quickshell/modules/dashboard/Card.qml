@@ -9,6 +9,8 @@ Rectangle {
     radius: 28
     property int order: 0
     property int page: 0          // dashboard tab it belongs to
-    Enter { of: card; order: card.order; tilt: -38; dy: 44; when: Shell.tab === card.page }
+    // only when the dashboard opens: between tabs the page moves as a whole
+    Enter { id: enter; of: card; order: card.order; tilt: -38; dy: 44; when: false }
+    Component.onCompleted: if (Shell.tab === page) enter.go()
     Behavior on color { CAnim {} }
 }

@@ -1,5 +1,10 @@
 # Changes
 
+## 1.5.4
+
+### Better
+- **Dashboard tabs change quickly.** The new page slides in a little within a quarter of a second, without passing the pages in between or bouncing.
+
 ## 1.5.3
 
 ### New

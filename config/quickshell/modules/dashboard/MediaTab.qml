@@ -20,8 +20,9 @@ Item {
         onClicked: Config.s.lyrics = !Config.s.lyrics
     }
     Cover { id: cover; x: 16; anchors.verticalCenter: parent.verticalCenter; size: 240 }
-    Enter { of: cover; when: Shell.tab === 1; dy: 0; zoom: 0.8 }
-    Enter { of: words; when: Shell.tab === 1; order: 2; dx: 40; dy: 0; zoom: 1 }
+    Enter { id: coverIn; of: cover; when: false; dy: 0; zoom: 0.8 }
+    Enter { id: wordsIn; of: words; when: false; order: 2; dx: 40; dy: 0; zoom: 1 }
+    Component.onCompleted: if (Shell.tab === 1) { coverIn.go(); wordsIn.go(); }
     Column {
         id: words
         width: 400

@@ -20,6 +20,7 @@ Item {
     property bool low: false             // with edge "right": down in the corner
     property bool tall: false            // with edge "right": from the top of the screen to the bottom
     property real inset: 0               // with edge "right": another panel is between this one and the edge
+    property bool brisk: false           // takes the size of new content quickly and without a bounce
     property bool quiet: false           // leaves the keyboard to the other panel
     readonly property bool side: edge === "right"
     readonly property int outer: Theme.padding - Theme.frame   // jarak isi ke bingkai
@@ -57,8 +58,8 @@ Item {
         height: root.tall ? root.height - Theme.edgeT - Theme.edgeB : root.side ? bodyH * root.neck : bodyH + root.tail
         property real bodyW: w
         property real bodyH: h
-        Behavior on bodyW { enabled: panel.animate; Anim {} }
-        Behavior on bodyH { enabled: panel.animate; Anim {} }
+        Behavior on bodyW { enabled: panel.animate; Anim { type: root.brisk ? Anim.Decel : Anim.Spatial; duration: (root.brisk ? 240 : 500) * Config.speed } }
+        Behavior on bodyH { enabled: panel.animate; Anim { type: root.brisk ? Anim.Decel : Anim.Spatial; duration: (root.brisk ? 240 : 500) * Config.speed } }
 
         x: root.side ? root.width - Theme.edgeR - bodyW + (bodyW + Theme.edgeR) * root.slide - root.inset - tug
             : Theme.edgeL + (root.width - Theme.edgeL - Theme.edgeR - width) / 2
