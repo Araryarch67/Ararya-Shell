@@ -14,9 +14,9 @@ say() { printf '\033[1;36m::\033[0m %s\n' "$*"; }
 packages=(
     hyprland hyprlock hypridle hyprpolkitagent quickshell matugen xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
     qt6-multimedia qt6-multimedia-ffmpeg qt6-5compat qt6-svg qt6-wayland qt5-wayland qt5ct qt6ct breeze
-    kitty dolphin ark ffmpegthumbs kio-extras fastfetch vim firefox
+    kitty neovim ripgrep lazygit nodejs npm tree-sitter-cli jq unzip dolphin ark ffmpegthumbs kio-extras fastfetch vim firefox
     pipewire wireplumber pipewire-pulse pavucontrol networkmanager network-manager-applet bluez blueman upower power-profiles-daemon brightnessctl
-    fd grim slurp wl-clipboard wf-recorder hyprsunset tesseract tesseract-data-eng pacman-contrib pciutils libnotify xdg-utils udisks2 restic kdeconnect sshfs dosfstools efibootmgr python gcc pkgconf qt6-base
+    fd grim slurp wl-clipboard wf-recorder hyprsunset tesseract tesseract-data-eng pacman-contrib pciutils libnotify xdg-utils udisks2 python-gobject alsa-utils restic kdeconnect sshfs dosfstools efibootmgr python gcc pkgconf qt6-base
     adw-gtk-theme tela-circle-icon-theme-standard ttf-material-symbols-variable ttf-iosevka-nerd ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji
 )
 # for Ararya Emulator; about 150 MB, so it is a choice
@@ -63,6 +63,13 @@ fi
 say "Copying files"
 for d in quickshell hypr ararya-lock matugen kitty fastfetch gtk-3.0 gtk-4.0 xdg-desktop-portal; do tree "$here/config/$d" "$conf/$d"; done
 tree "$here/data" "$data"
+# Neovim: only when there is no other setup
+vi="$conf/nvim/init.lua"
+if [ ! -e "$vi" ] || [ -n "${before[$vi]:-}" ] || cmp -s "$vi" "$here/config/nvim/init.lua"; then
+    while IFS= read -r -d "" f; do
+        case $f in ./lua/themes/matugen.lua|./lazy-lock.json) [ -e "$conf/nvim/$f" ] && continue; mkdir -p "$(dirname "$conf/nvim/$f")"; cp "$here/config/nvim/$f" "$conf/nvim/$f";; *) put "$here/config/nvim/$f" "$conf/nvim/${f#./}";; esac
+    done < <(cd "$here/config/nvim" && find . -type f -print0)
+else say "You have your own Neovim setup, so it stays. Ours is in $here/config/nvim"; fi
 chmod +x "$conf"/hypr/scripts/*.sh "$conf"/matugen/scripts/* "$conf"/quickshell/scripts/*.{sh,py} "$conf"/quickshell/scripts/bin/*
 if [ ! -e "$HOME/.vimrc" ]; then put "$here/config/vim/vimrc" "$HOME/.vim/vimrc"; fi
 if [ -e "$conf/hypr/hyprland.conf" ]; then

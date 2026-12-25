@@ -44,6 +44,10 @@ input_path = "~/.config/matugen/templates/kde.colors"
 output_path = "~/.local/share/color-schemes/Matugen.colors"
 post_hook = "~/.config/matugen/scripts/kdeglobals.py"
 
+[templates.nvim]
+input_path = "~/.config/matugen/templates/nvim.lua"
+output_path = "~/.config/nvim/lua/themes/matugen.lua"
+
 [templates.vim]
 input_path = "~/.config/matugen/templates/vim.vim"
 output_path = "~/.vim/colors/ararya.vim"
