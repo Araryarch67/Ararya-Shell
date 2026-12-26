@@ -33,7 +33,13 @@ Singleton {
         work.running = true;
     }
     // Android: what Google offers, and the download (scripts/android.py)
-    property var droid: ({ sdk: "", versions: [], error: "" })
+    property var droid: ({ sdk: "", versions: [], error: "", cards: [] })
+    // how keys, mouse and gamepad play on it (scripts/pads.py)
+    property var pads: ({ layouts: [], pads: [] })
+    function controls() { hands.running = true; }
+    function unpad(id) { forget.command = ["python3", "-I", Quickshell.shellPath("scripts/pads.py"), "remove", id]; forget.running = true; }
+    Process { id: hands; command: ["python3", "-I", Quickshell.shellPath("scripts/pads.py"), "list"]; stdout: StdioCollector { onStreamFinished: { try { root.pads = JSON.parse(text); } catch (e) {} } } }
+    Process { id: forget; onExited: root.controls() }
     property var load: ({ word: "", got: 0, total: 0 })
     readonly property bool loading: getter.running
     property var wanted: null           // the machine to make afterwards

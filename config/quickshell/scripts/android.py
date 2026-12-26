@@ -14,7 +14,7 @@ IMAGES = "sys-img/google_apis_playstore/"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "ararya/android"
 AVDS = Path(os.environ.get("ANDROID_AVD_HOME") or HOME / ".android/avd")
 # 12 and 13 are left out: Google's images of those have no translator for ARM apps switched on
-VERSIONS = {"36": ("Android 16", "The newest look, for apps of today"), "34": ("Android 14", "Smaller, and most apps know it well"), "30": ("Android 11", "Also runs old 32-bit ARM apps, which newer versions do not")}
+VERSIONS = {"37.2": ("Android 17", "The newest, for apps of today"), "36": ("Android 16", "One year older, and a smaller download"), "34": ("Android 14", "Smaller, and most apps know it well"), "30": ("Android 11", "Also runs old 32-bit ARM apps, which newer versions do not")}
 GB = 1 << 30
 
 
@@ -67,7 +67,7 @@ def lacking(api, o):
     if any(not o.get(x) for x in out): raise Stop("Google does not offer this version any more")
     return out
 def listing():
-    out = dict(sdk=str(sdk()), versions=[], error="")
+    import gpu; cs = gpu.cards(); out = dict(sdk=str(sdk()), versions=[], error="", cards=["main", "nvidia"] if len(cs) > 1 and any(c["driver"] == "nvidia" for c in cs) else [])
     try: o = offers()
     except Stop as e: o = {}; out["error"] = str(e)
     for v, (name, note) in VERSIONS.items():
@@ -133,7 +133,7 @@ def config(name, m):
         "hw.cpu.ncore": m["cpus"], "hw.ramSize": m["ram"] * 1024, "vm.heapSize": 512, "disk.dataPartition.size": f"{m['disk']}G",
         "hw.gpu.enabled": "yes", "hw.gpu.mode": "host", "hw.keyboard": "yes", "hw.mainKeys": "no", "showDeviceFrame": "no", "hw.audioInput": "yes", "hw.camera.back": "virtualscene", "hw.camera.front": "emulated",
         "hw.sensors.orientation": "yes", "hw.gps": "yes", "hw.battery": "yes", "fastboot.forceColdBoot": "no", "fastboot.forceFastBoot": "yes"}
-    new |= {"hw.lcd.width": 2560, "hw.lcd.height": 1600, "hw.lcd.density": 320, "hw.initialOrientation": "landscape"} if m.get("tablet") else {"hw.lcd.width": 1080, "hw.lcd.height": 2400, "hw.lcd.density": 420, "hw.initialOrientation": "portrait"}
+    new |= {"hw.lcd.width": 2560, "hw.lcd.height": 1600, "hw.lcd.density": 320, "hw.initialOrientation": "landscape"} if m.get("tablet") else {"hw.lcd.width": 1080, "hw.lcd.height": 2424, "hw.lcd.density": 420, "hw.initialOrientation": "portrait", "hw.device.manufacturer": "Google", "hw.device.name": "pixel_10"}      # the screen of a Pixel 10
     # the emulator adds lines of its own; those stay
     old = dict(l.split("=", 1) for l in f.read_text().splitlines() if "=" in l) if f.is_file() else {}
     f.parent.mkdir(exist_ok=True); t = f.with_suffix(".new"); t.write_text("".join(f"{k.strip()}={str(v).strip()}\n" for k, v in ({k.strip(): v for k, v in old.items()} | new).items())); t.replace(f)
@@ -144,7 +144,7 @@ def clean(m):
     if api not in VERSIONS: raise Stop("There is no such version")
     top = E.ram() // GB
     return dict(kind="android", api=api, tablet=bool(m.get("tablet")), ram=max(2, min(top - 2, int(m.get("ram", 4)))), cpus=max(1, min(os.cpu_count(), int(m.get("cpus", 4)))), disk=max(8, min(512, int(m.get("disk", 32)))),
-        gpu=False, games=False, full=False, iso="", share="", net=True, fresh=bool(m.get("fresh", True)))
+        card=m.get("card") if m.get("card") in ("nvidia", "main") else "auto", gpu=False, games=False, full=False, iso="", share="", net=True, fresh=bool(m.get("fresh", True)))
 def create(name, m):
     m = clean(m); E.fit(name)
     if not here(m["api"]) or not emulator(): raise Stop("Download this version of Android first")
@@ -173,7 +173,8 @@ def port():
             except OSError: pass
     raise Stop("Too many Android machines are running")
 def start(name):
-    m = clean(E.read(name))
+    import gpu; m = clean(E.read(name))
+    if m["card"] == "nvidia" and not any(c["driver"] == "nvidia" for c in gpu.cards()): m["card"] = "auto"      # set aside for another machine
     if alive(name): raise Stop("It is already running")
     if not here(m["api"]) or not emulator(): raise Stop("Its version of Android is gone from " + str(sdk()) + ". Make a new Android machine to download it again")
     if not os.access("/dev/kvm", os.R_OK | os.W_OK): raise Stop("Virtualization is off. Turn on VT-x or SVM in the BIOS")
@@ -181,10 +182,11 @@ def start(name):
     config(name, m); run = E.RUN / name; shutil.rmtree(run, ignore_errors=True); run.mkdir(parents=True, mode=0o700)
     # the server makes the key first, so Android trusts this computer from the start and never asks
     with contextlib.suppress(OSError, subprocess.TimeoutExpired): subprocess.run([adb(), "start-server"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
-    p = port(); (run / "port").write_text(str(p)); log = open(run / "log", "w")
+    p = port(); door = p + 3000; (run / "port").write_text(str(p)); log = open(run / "log", "w")
     env = os.environ | {"ANDROID_HOME": str(sdk()), "ANDROID_SDK_ROOT": str(sdk()), "ANDROID_AVD_HOME": str(AVDS), "QT_QPA_PLATFORM": "xcb"}      # its own Qt knows only X11
     for k in ("QT_PLUGIN_PATH", "QT_QPA_PLATFORMTHEME", "QT_STYLE_OVERRIDE"): env.pop(k, None)
-    q = subprocess.Popen([str(sdk() / "emulator/emulator"), "-avd", tag(name), "-port", str(p), "-gpu", "host", "-no-metrics"], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, env=env)
+    if m["card"] != "auto": env |= gpu.env(m["card"])
+    q = subprocess.Popen([str(sdk() / "emulator/emulator"), "-avd", tag(name), "-port", str(p), "-gpu", "host", "-grpc", str(door), "-grpc-use-token", "-no-metrics"], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, env=env)
     (run / "pid").write_text(str(q.pid)); t = time.time()
     while time.time() - t < 40:
         if q.poll() is not None:

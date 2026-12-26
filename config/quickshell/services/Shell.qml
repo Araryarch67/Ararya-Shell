@@ -35,6 +35,9 @@ Singleton {
     property bool backup: false        // Ararya Backup
     property bool phone: false         // Ararya Phone
     property bool emulator: false      // Ararya Emulator
+    property string pads: ""           // the Android machine whose keys, mouse and gamepad play now
+    property bool runner: false        // Ararya Runner
+    property string runFile            // what it opens, from a double click
     property bool welcome: Config.s.welcome   // the tour for a new owner
     signal shot(string mode)           // screenshot tools: area, draw, text, color, record
     // something to do once a panel has moved out of sight

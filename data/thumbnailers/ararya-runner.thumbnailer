@@ -1,0 +1,4 @@
+[Thumbnailer Entry]
+TryExec=python3
+Exec=sh -c "exec python3 -I ~/.config/quickshell/scripts/runner.py picture \\"\\$1\\" \\"\\$2\\"" sh %i %o
+MimeType=application/x-ararya-program;application/vnd.android.package-archive;application/x-apple-diskimage;

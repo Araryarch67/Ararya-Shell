@@ -18,6 +18,7 @@ import qs.modules.disks
 import qs.modules.displays
 import qs.modules.drawers
 import qs.modules.emulator
+import qs.modules.runner
 import qs.modules.fonts
 import qs.modules.game
 import qs.modules.hub
@@ -86,6 +87,8 @@ ShellRoot {
     LazyLoader { active: Shell.fonts; FontWindow {} }
     LazyLoader { active: Shell.game; GameWindow {} }
     LazyLoader { active: Shell.emulator; EmuWindow {} }
+    LazyLoader { active: Shell.pads !== ""; Pads {} }
+    LazyLoader { active: Shell.runner; RunnerWindow {} }
     LazyLoader { active: Shell.arcade; ArcadeWindow {} }
     LazyLoader { active: Shell.backup; BackupWindow {} }
     LazyLoader { active: Shell.phone; PhoneWindow {} }
@@ -182,7 +185,7 @@ ShellRoot {
     IpcHandler {
         target: "hub"
         function toggle(): void { Shell.hub = !Shell.hub; }
-        function open(name: string): void { const p = name === "monitor" ? "monitoring" : name; if (["settings", "updates", "monitoring", "disks", "fonts", "game", "emulator", "assist", "dev", "backup", "phone", "arcade", "hub"].includes(p)) Shell[p] = true; }
+        function open(name: string): void { const p = name === "monitor" ? "monitoring" : name; if (["settings", "updates", "monitoring", "disks", "fonts", "game", "emulator", "runner", "assist", "dev", "backup", "phone", "arcade", "hub"].includes(p)) Shell[p] = true; }
     }
     IpcHandler {
         target: "fonts"
@@ -199,6 +202,12 @@ ShellRoot {
     IpcHandler {
         target: "emulator"
         function toggle(): void { Shell.emulator = !Shell.emulator; }
+        function pads(name: string): void { Shell.pads = Shell.pads === name ? "" : name; }
+    }
+    IpcHandler {
+        target: "runner"
+        function toggle(): void { Shell.runner = !Shell.runner; }
+        function open(file: string): void { Shell.runFile = file; Shell.runner = true; }
     }
     IpcHandler {
         target: "arcade"

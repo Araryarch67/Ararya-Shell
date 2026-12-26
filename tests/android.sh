@@ -43,7 +43,7 @@ e create "My Phone" '{"kind":"android","api":"36","ram":2,"cpus":2,"disk":32}' >
 e "set" "My Phone" '{"tablet":true,"cpus":4}' > /dev/null && grep -q "hw.lcd.width=2560" "$ARARYA_VMS/My Phone/avd/config.ini" && ok "a tablet instead" || no "set"
 if [ -w /dev/kvm ]; then
     e start "My Phone" | grep -q done || { cat "$XDG_RUNTIME_DIR/ararya-vm/My Phone/log"; no "start"; }
-    grep -q -- "-avd My_Phone" "$W/args" && ok "start" || no "arguments"
+    grep -q -- "-avd My_Phone.* -grpc [0-9]* -grpc-use-token" "$W/args" && ok "start" || no "arguments"
     for _ in $(seq 40); do [ "$(m 'm["booted"]')" = True ] && break; sleep .2; done
     [ "$(m 'm["on"], m["booted"]')" = "True True" ] && m 'm["serial"]' | grep -q '^emulator-55' && ok "adb knows it" || no "never ready"
     e apk "My Phone" /x/new.apk | grep -q done && e apk "My Phone" /x/old.apk | grep -q "another kind of processor" && ok "puts apps on it" || no "apk"

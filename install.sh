@@ -16,7 +16,7 @@ say() { printf '\033[1;36m::\033[0m %s\n' "$*"; }
 packages=(
     hyprland hyprlock hypridle hyprpolkitagent quickshell matugen xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
     qt6-multimedia qt6-multimedia-ffmpeg qt6-5compat qt6-svg qt6-wayland qt5-wayland qt5ct qt6ct breeze
-    kitty neovim ripgrep lazygit nodejs npm tree-sitter-cli jq unzip dolphin ark ffmpegthumbs kio-extras fastfetch btop htop vim
+    kitty neovim ripgrep lazygit nodejs npm tree-sitter-cli jq unzip 7zip dolphin ark ffmpegthumbs kio-extras fastfetch btop htop vim
     pipewire wireplumber pipewire-pulse pavucontrol networkmanager network-manager-applet bluez blueman upower power-profiles-daemon brightnessctl
     fd grim slurp wl-clipboard wf-recorder hyprsunset tesseract tesseract-data-eng pacman-contrib pciutils libnotify xdg-utils udisks2 python-gobject alsa-utils libsecret restic kdeconnect sshfs dosfstools efibootmgr python gcc pkgconf qt6-base
     xdg-user-dirs qt6-imageformats rtkit wireless-regdb adwaita-cursors xorg-xrandr mesa-utils
@@ -254,6 +254,12 @@ if [ -n "$apps" ] && [ -z "${ARARYA_UPDATE:-}" ]; then
     if command -v firefox >/dev/null && ! grep -q "^x-scheme-handler/https=" "$defaults"; then xdg-mime default firefox.desktop x-scheme-handler/http x-scheme-handler/https text/html || true; fi
     if command -v vlc >/dev/null; then for t in video/mp4 video/x-matroska video/webm video/quicktime video/x-msvideo; do grep -q "^$t=" "$defaults" || xdg-mime default vlc.desktop "$t" || true; done; fi
 fi
+# a double click on a program for Windows, Android or macOS, unless you chose another app for them
+touch "$conf/mimeapps.list"; command -v update-desktop-database >/dev/null && update-desktop-database -q "$data/applications" || true
+! command -v update-mime-database >/dev/null || update-mime-database "$data/mime" >/dev/null 2>&1 || true
+for t in application/x-ararya-program application/vnd.microsoft.portable-executable application/x-ms-dos-executable application/x-msdownload application/x-msi application/vnd.android.package-archive application/x-apple-diskimage; do
+    grep -q "^$t=" "$conf/mimeapps.list" || xdg-mime default ararya-runner.desktop "$t" 2>/dev/null || true
+done
 if [ ${#walls[@]} -gt 0 ]; then
     step 90 Hanging the posters
     python3 -I "$conf/quickshell/scripts/walls.py" get "${walls[@]}" | python3 -Iuc 'import json,sys

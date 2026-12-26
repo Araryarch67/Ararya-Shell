@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Windows programs as a kind of their own: Files then opens them in Ararya Runner, which asks what to do, without a question of its own before that -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-ararya-program">
+    <comment>Windows program</comment>
+    <icon name="application-x-ms-dos-executable"/>
+    <generic-icon name="application-x-executable"/>
+    <glob pattern="*.exe" weight="80"/>
+  </mime-type>
+</mime-info>

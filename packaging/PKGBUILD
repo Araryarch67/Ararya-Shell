@@ -10,7 +10,7 @@ depends=(
     hyprland hyprlock hypridle hyprpolkitagent quickshell matugen
     xdg-desktop-portal-hyprland xdg-desktop-portal-gtk qt6-multimedia qt6-multimedia-ffmpeg qt6-5compat qt6-svg
     qt6-wayland qt5-wayland qt5ct qt6ct breeze kitty
-    neovim ripgrep lazygit nodejs npm tree-sitter-cli jq unzip python-gobject alsa-utils
+    neovim ripgrep lazygit nodejs npm tree-sitter-cli jq unzip 7zip python-gobject alsa-utils
     xdg-user-dirs qt6-imageformats rtkit wireless-regdb adwaita-cursors xorg-xrandr mesa-utils
     dolphin ark ffmpegthumbs kio-extras fastfetch btop htop
     pipewire wireplumber pipewire-pulse pavucontrol networkmanager
@@ -43,6 +43,11 @@ optdepends=(
     'qemu-hw-usb-host: Ararya Emulator'
     'edk2-ovmf: Ararya Emulator: UEFI firmware'
     'swtpm: Ararya Emulator: TPM 2.0 for Windows 11'
+    'wine: Ararya Runner: Windows programs'
+    'wine-mono: Ararya Runner: .NET programs'
+    'wine-gecko: Ararya Runner: web pages inside programs'
+    'winetricks: Ararya Runner: parts a program lacks'
+    'umu-launcher: Ararya Runner: games, with Proton'
     'php-fpm: Ararya Dev: PHP sites'
     'php-sqlite: Ararya Dev: SQLite databases'
     'php-gd: Ararya Dev: pictures in PHP'

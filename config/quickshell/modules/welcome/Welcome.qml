@@ -7,6 +7,7 @@ import qs.config
 import qs.components
 import qs.services
 import qs.modules.settings
+import qs.modules.runner
 
 // The first night: Rara shows the new owner around the arcade. Runs once, and again from Settings.
 FloatingWindow {
@@ -34,6 +35,7 @@ FloatingWindow {
         { name: "Paint the signs", mood: "work", body: signs, words: "Now the lettering. The big signs use one font, the terminal uses another. I have my paint ready." },
         { name: "Learn the buttons", mood: "idle", body: keys, words: "Every machine has buttons. These are the ones I use all night. Forget one? Super and K shows them all." },
         ...(offer ? [{ name: "Put on some music", mood: "happy", body: music, words: "It is a little quiet in here, is it not? The jukebox in the corner is called Riflay. The same person built it. Take it with you if you like, or leave it, the arcade runs without it too." }] : []),
+        { name: "Bring your own games", mood: "idle", body: ways, words: "Visitors bring things from other arcades: Windows, Android, even a Mac. I can teach our machines to open them with a double click. All of it is off. Turn on what you use, leave the rest, and nothing is fetched before you say so." },
         { name: "Press start", mood: "happy", body: ready, words: "That is all. I will be in the corners: saving the game before updates, watching the power room, and eating dots on the way to your next workspace. Good night, and have fun!" }]
     readonly property var now: chapters[page]
 
@@ -320,6 +322,21 @@ FloatingWindow {
                 Label { width: parent.width; wrapMode: Text.WordWrap; text: win.music_ ? "It is installed, and in the launcher" : "About 45 MB from GitHub. You see every step below"; color: Theme.dim; font.pixelSize: Theme.px(12) }
                 JobStrip { width: parent.width }
             }
+        }
+    }
+    Component {
+        id: ways
+        Item {
+            Flickable {
+                anchors { fill: parent; bottomMargin: jobs.visible ? jobs.height + 10 : 0 } clip: true; contentHeight: shelf.height; boundsBehavior: Flickable.StopAtBounds
+                Column {
+                    id: shelf
+                    width: parent.width; spacing: 10
+                    Repeater { model: Ways.list; WayCard { id: card; required property var modelData; required property int index; way: modelData.id; Enter { of: card; order: card.index * 2; dx: 40; dy: 0 } } }
+                    Label { width: parent.width; leftPadding: 18; wrapMode: Text.WordWrap; text: "Ararya Runner has these too, whenever you change your mind"; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                }
+            }
+            JobStrip { id: jobs; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
         }
     }
     Component {

@@ -53,6 +53,8 @@ jobs:
           sudo -iu rara bash /tmp/tests/updates.sh
           sudo -iu rara bash /tmp/tests/mcp.sh
           sudo -iu rara bash /tmp/tests/job.sh
+          sudo -iu rara bash /tmp/tests/runner.sh
+          sudo -iu rara bash /tmp/tests/pads.sh
           sudo -iu rara bash /tmp/tests/dev.sh
       - name: Android, with a stand-in for Google
         if: ${{ !cancelled() }}

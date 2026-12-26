@@ -19,7 +19,7 @@
 ## Overview
 
 Ararya Shell turns Hyprland into a full desktop. It has a bar, a launcher, a dashboard and a lock screen, settings for the whole computer,
-and thirteen apps for the things you would otherwise do in a terminal. Everything shares one look, which follows your wallpaper or a fixed theme, also in
+and fourteen apps for the things you would otherwise do in a terminal. Everything shares one look, which follows your wallpaper or a fixed theme, also in
 Dolphin, Firefox, VLC, kitty, Neovim, btop, htop, and GTK and Qt apps.
 
 The theme behind it is an arcade after closing time: Pac-Man shows your workspaces, and Rara, a small ghost, looks after the place.
@@ -82,7 +82,8 @@ The theme behind it is an arcade after closing time: Pac-Man shows your workspac
 | **Disks** | Create, format, merge and grow partitions, and see how healthy a disk is. Changes wait in a plan and only run after you confirm. Clean up empties caches and removes old packages and crash reports with one button. |
 | **Fonts** (`Super+Shift+F`) | See, install and remove fonts, and choose the ones for the desktop and the terminal. |
 | **Game** (`Super+Shift+G`) | Your games in one place: Steam, Lutris, Epic, GOG and Amazon through Heroic, Windows programs you add, and your own PlayStation discs through emulators. Installs Proton (GE, DW, CachyOS), turns on GameMode and MangoHud per game, and sets up Vulkan with one button. |
-| **Emulator** (`Super+G`) | Windows or Linux in a window with QEMU, from an ISO file you bring, and Android with the Play Store and adb, which it downloads from Google. Keeps states to go back to, shares a folder, sets up virt-manager, and can hand a second graphics card to the machine. |
+| **Emulator** (`Super+G`) | Windows or Linux in a window with QEMU, from an ISO file you bring, and Android with the Play Store and adb, which it downloads from Google. Android games play with keyboard, mouse or gamepad: six layouts are ready, and you move the buttons on the screen. Keeps states to go back to, shares a folder, sets up virt-manager, and can hand a second graphics card to the machine. |
+| **Runner** | Double-click a Windows program (`.exe`, `.msi`), an Android app (`.apk`) or a macOS app (`.dmg`) to open it. Uses Wine, Proton, an Android phone in Ararya Emulator, and Darling. Each of them is off until you turn it on, and you see what it downloads first. DXVK and VKD3D-Proton are set up with Wine, missing parts such as Visual C++ are found and fetched with one button, and what you install shows up in the app menu. |
 | **Assistant** (`Super+/`) | Describe what does not work. Google Gemini, or the Claude Code, OpenCode, Codex or Gemini CLI you already have, reads the logs, finds the cause and offers repairs as buttons. Nothing runs until you press one. Conversations can be searched, pinned, renamed, saved and cleared, and `/` lists commands. |
 | **Dev** (`Super+C`) | A local web server for Laravel, PHP and other projects: every folder in `~/Sites` gets its own address such as `blog.localhost`. New sites with Laravel starter kits, WordPress and more, PHP versions, HTTPS, databases, caught mail, queues and sharing. Also dev servers and their ports, recent projects, and a clean-up for `node_modules`, Rust and Flutter builds, and package caches. |
 | **Backup** | Your home folder, encrypted, on an external disk every day. Uses restic. |
@@ -223,6 +224,7 @@ These features use the internet or an outside service:
 | **Gemini in Firefox** | Off until you turn it on under Colors in Settings, with your own API key. The text of the open page, up to 60,000 characters, goes to Google with your question. The key and your chats are kept in your Firefox profile, not encrypted. |
 | **Lyrics** | Off until you turn them on. LRCLIB, and Better Lyrics if it has nothing, get the title, artist, album and length of what plays while the Media tab is open. |
 | **Exchange rates** | Come from the European Central Bank, and are asked for only when you type an amount of money. |
+| **Runner** | Nothing until you turn a way on. Then packages come from Arch or the AUR, DXVK and Proton from GitHub, the Steam runtime from Valve, and Android from Google. The files you open stay on your computer. |
 | **Firefox** | Asks Cloudflare for addresses (DNS), and falls back to your network's own. Turn its style off under Colors in Settings. |
 
 With a free Gemini key, Google may use what you send to improve its products.
@@ -232,6 +234,7 @@ With a free Gemini key, Google may use what you send to improve its products.
 - **Disks** can not shrink partitions, and disks with an old MBR table can only be formatted. It refuses to erase partitions in use and saves the old partition table in `/var/backups/ararya-disks`. Still, back up what matters first.
 - **Restore** needs btrfs with the system in its own subvolume. Your home folder is never changed, so it is not a backup of your files.
 - **Emulator**: setting a graphics card aside counts from the next restart, and needs two cards and IOMMU. It was tested with an emulated card; laptops differ. Add `ararya_nogpu` to the kernel line at start-up to skip it once.
+- **Runner**: not every Windows program works in Wine, and games with some kinds of anti-cheat do not start. macOS support is an experiment: Darling runs commands from macOS well, but most apps with windows do not open yet, and apps only for Apple chips can not run.
 - **virt-manager** uses the same disks as Ararya Emulator. Run a machine in one place at a time.
 - **Campus and office Wi-Fi** was tested with made-up networks only. Please [report](https://github.com/Araryarch67/Ararya-Shell/issues) if yours does not connect.
 - **Colors**: open GTK 3 and most Qt apps change right away. Dolphin and Firefox have to be opened again.

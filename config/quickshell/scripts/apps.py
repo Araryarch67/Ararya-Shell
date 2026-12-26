@@ -30,6 +30,8 @@ def games():
     return some(d, "found", "running", "default") | {"games": [some(g, "id", "name", "from", "tool", "minutes", "running") | {"size": big(g.get("size") or 0)} for g in d["games"]], "tools": [t["title"] for t in d["tools"]], "installed": d["have"], "consoles": [some(c, "id", "name", "emulator") for c in d["consoles"]]}
 def machines():
     d = script("emu.py", "list"); return {"machines": [{k: v for k, v in m.items() if isinstance(v, (str, int, float, bool))} for m in d["machines"]], "missing_packages": d["missing"], "kvm": d["kvm"], "graphics_card": some(d["card"], "name", "state", "why")}
+def ran():
+    d = script("runner.py", "list"); return some(d, "lacks", "phones", "default") | {"programs": [some(p, "id", "name", "kind", "layer", "machine", "installed", "missing") for p in d["programs"]]}
 def disks():
     d = script("disks.py", "list"); return [some(x, "path", "name", "table", "bus", "removable") | {"size": big(x["size"] * 512), "parts": [{k: v for k, v in p.items() if k not in ("uuid", "partuuid", "serial")} for p in x["parts"]]} for x in d["disks"]]
 def junk(): return [some(x, "name", "what", "short", "used", "back") | {"size": big(x["size"])} for x in script("clean.py", "list")]
@@ -40,7 +42,7 @@ def updates():
 def backup():
     d = script("backup.py", "state"); return some(d, "restic", "set", "last", "size") | {"backups": len(d["items"])}
 def looks(): return {"theme": shell("theme", "get"), "night_light": shell("night", "get"), "wallpaper": Path(shell("wallpaper", "get") or "-").name, "displays": shell("displays", "get"), "unread_notifications": shell("notifs", "unread")}
-READS = {"game": games, "emulator": machines, "disks": disks, "phone": lambda: [some(p, "id", "name", "type", "paired", "near", "battery", "charging") for p in script("phone.py", "list")["list"]],
+READS = {"game": games, "emulator": machines, "runner": ran, "disks": disks, "phone": lambda: [some(p, "id", "name", "type", "paired", "near", "battery", "charging") for p in script("phone.py", "list")["list"]],
     "fonts": lambda: script("fonts.py", "defaults"), "backup": backup, "restore": lambda: script("restore.py", "list"), "clean_up": junk, "disk_space": space, "open_ports": lambda: [some(s, "port", "app", "cmd", "project", "open") for s in script("dev.py", "servers")["servers"]],
     "updates": updates, "look": looks}
 def read(name):
@@ -50,7 +52,7 @@ def read(name):
 
 
 # ---- doing
-WINDOWS = ["settings", "updates", "monitor", "disks", "fonts", "game", "emulator", "assist", "dev", "backup", "phone", "arcade", "hub"]
+WINDOWS = ["settings", "updates", "monitor", "disks", "fonts", "game", "emulator", "runner", "assist", "dev", "backup", "phone", "arcade", "hub"]
 KITS = ["", "react", "vue", "svelte", "livewire", "wordpress", "symfony", "statamic", "drupal", "codeigniter", "cakephp", "yii", "slim", "php", "vite", "next", "nuxt", "astro"]
 HELPERS = {"vite": "Vite", "queue": "the queue", "schedule": "the schedule", "reverb": "Reverb", "dumps": "the dump viewer", "app": "the app"}
 SERVICES = ["mariadb", "postgresql", "valkey", "meilisearch", "memcached", "rabbitmq", "mongodb", "typesense", "minio", "mail"]
@@ -96,6 +98,7 @@ ACTS = {   # id: what it is, for the AI; then (name, value) -> what the person r
     "machine_stop": ("asks it to shut down. name", lambda n, v: (f"Shut down the machine {word(n)}", py("emu.py", "stop", n))),
     "machine_pause": ("name", lambda n, v: (f"Pause the machine {word(n)}", py("emu.py", "pause", n))),
     "machine_resume": ("name", lambda n, v: (f"Go on with the machine {word(n)}", py("emu.py", "resume", n))),
+    "program_open": ("Ararya Runner: a Windows program or Android app that was opened before. name: the id from app runner", lambda n, v: (f"Open the program {word(n)}", py("runner.py", "start", n))),
     "phone_ring": ("makes a phone ring to find it. name: the id from app phone", lambda n, v: ("Make your phone ring", py("phone.py", "ring", word(n)))),
     "font_get": ("installs a family from Google Fonts. name", lambda n, v: (f"Install the font {word(n)} from Google Fonts", py("fonts.py", "get", n))),
     "font_use": ("name: an installed family; value: sans, serif or mono", lambda n, v: (f"Use {word(n)} as the {one(v, ['sans', 'serif', 'mono'], 'The value')} font", py("fonts.py", "default", v, n))),

@@ -1,5 +1,23 @@
 # Changes
 
+## Unreleased
+
+### New
+- **Ararya Runner opens programs from other systems with a double click**: Windows programs and installers (`.exe`, `.msi`), Android apps (`.apk`) and macOS apps (`.dmg`).
+  - Everything is off at first. Windows programs, Windows games, Android and macOS are turned on one by one, in Runner or in the tour of the first start. You see what is downloaded, from where and how large it is, before you say yes.
+  - Before a new file is opened you see its real name, maker, picture and where you downloaded it. A program you opened before starts at once.
+  - What an installer brings gets into the app menu, and can be uninstalled from Runner.
+  - DirectX 8 to 12 is drawn through Vulkan: DXVK and VKD3D-Proton are set up with Wine, together with the Vulkan driver of your graphics card. Proton has its own.
+  - When a program lacks a part, such as Visual C++, Runner says which one and gets it. If it does not work with Wine, try Proton with one press, or ask the Assistant.
+  - Letters and windows of Windows programs fit the scale of your screen.
+  - macOS apps use Darling, which is young: most apps with windows do not open yet, and Runner says so.
+- **Android 17** in Ararya Emulator, on a phone with the screen of a Pixel 10.
+- **Android games with keyboard, mouse and gamepad**: press the gamepad on a running Android machine.
+  - Layouts for shooters, MOBAs, open worlds, races, swiping and platformers are ready. Each game remembers its own.
+  - F10 moves the buttons to where the game has them, F1 catches the mouse to look around, F12 leaves.
+  - While the phone is upright, the keys type instead.
+- **Pick the graphics card that draws Android**, on computers with a built-in one and an NVIDIA one.
+
 ## 1.5.4
 
 ### Better

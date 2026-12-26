@@ -16,6 +16,7 @@ AppWindow {
     readonly property var d: Emu.data
     readonly property var gpu: d.card
     property var plan: ({ kind: "windows11", iso: "", name: "Windows 11", ram: 8, cpus: 8, disk: 80, gpu: false, api: "36", tablet: false })
+    readonly property var cards: [{ name: "Automatic", value: "auto" }, { name: "Built-in", value: "main" }, { name: "NVIDIA", value: "nvidia" }]
     property bool agreed: false          // to the terms of Google
     function set(o) { plan = Object.assign({}, plan, o); }
     readonly property var kinds: [
@@ -26,7 +27,7 @@ AppWindow {
         { id: "other", name: "Other", icon: "deployed_code", ram: 4, disk: 40, link: "https://www.freebsd.org/where/" }]
     readonly property int most: Math.max(2, Math.floor(d.ram / 1073741824) - 3)
     function human(b) { return b >= 1e9 ? (b / 1073741824).toFixed(1) + " GB" : Math.round(b / 1048576) + " MB"; }
-    pages: [{ name: "Machines", icon: "stadia_controller", badge: Emu.running.length, body: machines }, { name: "New machine", icon: "add_circle", body: fresh }, { name: "Graphics card", icon: "view_in_ar", body: card }, { name: "virt-manager", icon: "dns", body: virt }]
+    pages: [{ name: "Machines", icon: "stadia_controller", badge: Emu.running.length, body: machines }, { name: "New machine", icon: "add_circle", body: fresh }, { name: "Controls", icon: "sports_esports", title: "Keys, mouse and gamepad", body: hands }, { name: "Graphics card", icon: "view_in_ar", body: card }, { name: "virt-manager", icon: "dns", body: virt }]
     mood: Emu.error ? "worry" : Emu.busy ? "work" : Emu.running.length ? "happy" : "idle"
     says: Emu.error ? "That did not work. The reason is up there." : Emu.what === "start" ? "Insert coin. It is starting up" : Emu.loading ? "A phone is on its way. This takes a while" : page === 1 && plan.kind === "android" ? "No disc needed. I fetch Android from Google, with the Play Store in it." : page === 1 ? "Bring me a disc, an ISO file, and I build a machine around it."
         : page === 3 ? (Emu.virt.ready ? "The big control room is open. Mind the buttons." : "Want every knob there is? I can set up the control room.")
@@ -121,6 +122,7 @@ AppWindow {
                         id: acts
                         anchors { right: parent.right; rightMargin: 18 } y: 25; spacing: 8
                         IconButton { visible: !vm.m.on; implicitWidth: 42; implicitHeight: 42; color: Theme.surface; icon: vm.more ? "expand_less" : "tune"; size: 20; onClicked: hall.open = vm.more ? "" : vm.m.name }
+                        IconButton { visible: vm.droid && vm.m.booted === true && !vm.m.paused; implicitWidth: 42; implicitHeight: 42; color: Shell.pads === vm.m.name ? Theme.accent : Theme.selected; tone: Shell.pads === vm.m.name ? Theme.accentText : Theme.selectedText; icon: "sports_esports"; size: 20; onClicked: Shell.pads = Shell.pads === vm.m.name ? "" : vm.m.name }
                         IconButton { visible: vm.droid && vm.m.booted; implicitWidth: 42; implicitHeight: 42; color: Theme.surface; icon: "install_mobile"; size: 20; onClicked: { apkAsk.to = vm.m.name; apkAsk.open(); } }
                         IconButton { visible: vm.droid && vm.m.booted; implicitWidth: 42; implicitHeight: 42; color: Theme.surface; icon: "terminal"; size: 20; onClicked: Quickshell.execDetached(DefaultApps.terminal(["sh", "-c", 'PATH="$PATH:$2"; exec adb -s "$1" shell', "sh", vm.m.serial, Emu.droid.sdk + "/platform-tools"])) }
                         IconButton { visible: vm.m.on && vm.m.iso !== ""; implicitWidth: 42; implicitHeight: 42; color: Theme.surface; icon: "eject"; size: 20; onClicked: Emu.run("eject", vm.m.name) }
@@ -140,6 +142,8 @@ AppWindow {
                         Dial { title: "Memory"; unit: "GB"; from: 2; to: win.most; value: opts.now.ram; onMoved: v => opts.put({ ram: v }) }
                         Dial { title: "Processor"; unit: "threads"; from: 2; to: win.d.cpus; step: 2; value: opts.now.cpus; onMoved: v => opts.put({ cpus: v }) }
                         SetRow { visible: vm.droid; title: "Tablet"; note: "A wide screen instead of a phone"; Toggle { on: opts.now.tablet ?? vm.m.tablet ?? false; onToggled: opts.put({ tablet: !on }) } }
+                        SetRow { visible: vm.droid && (Emu.droid.cards ?? []).length > 0; title: "Drawn by"; note: "The graphics card that draws its games. The fast one uses more power"
+                            Chips { width: 300; value: opts.now.card ?? vm.m.card ?? "auto"; options: win.cards; onPicked: v => opts.put({ card: v }) } }
                         SetRow { visible: !vm.droid; title: "Real graphics card"; note: win.gpu.state === "ready" ? win.gpu.name : "Set the card aside first, on the Graphics card page"; Toggle { enabled: win.gpu.state === "ready" || vm.m.gpu; on: opts.now.gpu ?? vm.m.gpu; onToggled: opts.put({ gpu: !on }) } }
                         SetRow { visible: !vm.droid; title: "Mouse for games"; note: "The window catches the mouse, for looking around in 3D. Ctrl + Alt + G lets it go"; Toggle { on: opts.now.games ?? vm.m.games; onToggled: opts.put({ games: !on }) } }
                         SetRow { visible: !vm.droid; title: "Start in full screen"; note: "Ctrl + Alt + F switches back"; Toggle { on: opts.now.full ?? vm.m.full; onToggled: opts.put({ full: !on }) } }
@@ -285,6 +289,8 @@ AppWindow {
                     Dial { title: "Processor"; unit: "threads"; from: 2; to: win.d.cpus; step: 2; value: win.plan.cpus; onMoved: v => win.set({ cpus: v }) }
                     Dial { title: "Disk, at most"; unit: "GB"; from: 16; to: Math.min(1000, Math.max(64, Math.floor(win.d.room / 1073741824 / 8) * 8)); step: 8; value: win.plan.disk; onMoved: v => win.set({ disk: v }) }
                     SetRow { visible: flick.droid; title: "Tablet"; note: "A wide screen instead of a phone"; Toggle { on: win.plan.tablet; onToggled: win.set({ tablet: !win.plan.tablet }) } }
+                    SetRow { visible: flick.droid && (Emu.droid.cards ?? []).length > 0; title: "Drawn by"; note: "The graphics card that draws its games. The fast one uses more power"
+                        Chips { width: 300; value: win.plan.card ?? "auto"; options: win.cards; onPicked: v => win.set({ card: v }) } }
                     SetRow { visible: !flick.droid; title: "Real graphics card"; note: win.gpu.state === "ready" ? win.gpu.name + " goes to this machine while it runs" : win.gpu.state === "none" ? win.gpu.why : "Optional, for games. Set it aside on the Graphics card page first"; Toggle { enabled: win.gpu.state === "ready"; on: win.plan.gpu; onToggled: win.set({ gpu: !win.plan.gpu }) } }
                 }
                 Rectangle {
@@ -328,6 +334,10 @@ AppWindow {
                 Note { visible: win.gpu.planned && win.gpu.state === "linux" || !win.gpu.planned && win.gpu.state === "ready"; tone: Theme.accent; icon: "restart_alt"; words: "Saved. It counts from the next restart"
                     Btn { main: true; icon: "restart_alt"; word: "Restart now"; onClicked: Quickshell.execDetached(["systemctl", "reboot"]) } }
                 Group {
+                    title: "Android"
+                    SetRow { title: "Uses your graphics card without setting it aside"; note: "Google's emulator draws every game on a card of this computer" + ((Emu.droid.cards ?? []).length ? ". Pick which one in the options of the machine" : "") + ". Handing a whole card to Android does not work: it has no drivers for NVIDIA or other cards of a computer" }
+                }
+                Group {
                     visible: win.gpu.state === "linux" || win.gpu.state === "ready"
                     title: "What changes"
                     Repeater {
@@ -348,6 +358,45 @@ AppWindow {
                     anchors.right: parent.right
                     Btn { implicitHeight: 46; radius: 23; main: !win.gpu.planned; icon: win.gpu.planned ? "undo" : "lock_open"; word: win.gpu.planned ? "Give it back to Linux" : "Set it aside for machines"; opacity: Emu.busy ? 0.5 : 1; onClicked: Emu.card(!win.gpu.planned) }
                 }
+            }
+        }
+    }
+
+    Component {
+        id: hands
+        Flickable {
+            clip: true; contentHeight: pile.implicitHeight; boundsBehavior: Flickable.StopAtBounds
+            Timer { running: true; repeat: true; triggeredOnStart: true; interval: 2000; onTriggered: Emu.controls() }
+            Column {
+                id: pile
+                width: parent.width; spacing: 14
+                readonly property var on: win.d.machines.find(m => m.kind === "android" && m.booted && !m.paused) ?? null
+                Rectangle {
+                    width: parent.width; height: 116; radius: 28; color: Theme.card
+                    readonly property var pad: Emu.pads.pads[0] ?? null
+                    Rectangle { x: 24; anchors.verticalCenter: parent.verticalCenter; width: 66; height: 66; radius: parent.pad ? 33 : 22; color: parent.pad ? Theme.accent : Theme.selected; Behavior on radius { Anim {} }
+                        Icon { anchors.centerIn: parent; text: parent.parent.pad ? "stadia_controller" : "keyboard"; size: 32; color: parent.parent.pad ? Theme.accentText : Theme.selectedText } }
+                    Column {
+                        x: 112; width: parent.width - 160 - (go.visible ? go.width : 0); anchors.verticalCenter: parent.verticalCenter; spacing: 4
+                        Label { width: parent.width; elide: Text.ElideRight; text: parent.parent.pad ? parent.parent.pad.name : "Keyboard and mouse"; bold: true; font.pixelSize: Theme.px(19) }
+                        Label { width: parent.width; wrapMode: Text.WordWrap; color: Theme.dim; text: parent.parent.pad && !parent.parent.pad.open ? "It is there, but this user may not read it. Plug it in again" : "They become fingers on the screen of Android. " + (pile.on ? "F10 moves the buttons, F12 leaves" : "Start an Android machine to play") }
+                    }
+                    Btn { id: go; visible: !!pile.on; anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter } implicitHeight: 46; radius: 23; main: true; icon: Shell.pads ? "stop" : "play_arrow"; word: Shell.pads ? "Stop" : "Play"; onClicked: Shell.pads = Shell.pads ? "" : pile.on.name }
+                }
+                Group {
+                    title: "Layouts"
+                    Repeater {
+                        model: Emu.pads.layouts
+                        SetRow {
+                            id: lay
+                            required property var modelData
+                            title: modelData.name; note: modelData.note || (modelData.items.length === 1 ? "One button" : modelData.items.length + " buttons")
+                            Label { anchors.verticalCenter: parent.verticalCenter; visible: lay.modelData.changed; text: "Yours now"; color: Theme.accent; font.pixelSize: Theme.px(12) }
+                            HoldButton { visible: lay.modelData.own || lay.modelData.changed; implicitHeight: 38; icon: lay.modelData.own ? "delete" : "history"; word: lay.modelData.own ? "Hold to delete" : "Hold to put back"; onHeld: { fill = 0; Emu.unpad(lay.modelData.id); } }
+                        }
+                    }
+                }
+                Label { width: parent.width; leftPadding: 18; wrapMode: Text.WordWrap; color: Theme.dim; font.pixelSize: Theme.px(12); text: "Each game remembers the layout you used last. Games place their buttons differently, so move them once with F10. Some online games do not allow keyboards or emulators and may block an account, so look at their rules first" }
             }
         }
     }

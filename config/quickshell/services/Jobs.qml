@@ -21,7 +21,7 @@ Singleton {
     function run(title, cmd, o) { Quickshell.execDetached(["python3", "-I", script, "start", JSON.stringify(Object.assign({ title: title, cmd: cmd }, o ?? {}))]); }
     function install(title, packs, tag) { run(title, ["sudo", "pacman", "-S", "--needed", "--", ...packs], { only: ["pacman"], tag: tag ?? "packages" }); }
     // from the AUR: what is about to run is shown, then asked
-    function aur(title, helper, pack) { run(title, [helper, "-S", "--needed", ...(helper === "yay" ? ["--answerclean", "None", "--answerdiff", "All"] : []), pack], { only: ["pacman"], tag: "packages" }); }
+    function aur(title, helper, pack, tag) { run(title, [helper, "-S", "--needed", ...(helper === "yay" ? ["--answerclean", "None", "--answerdiff", "All"] : []), pack], { only: ["pacman"], tag: tag ?? "packages" }); }
     function tell(...a) { Quickshell.execDetached(["python3", "-I", script, ...a]); }
     function answer(j, text) { tell("answer", j.id, text); }
     function stop(j) { tell("stop", j.id); }

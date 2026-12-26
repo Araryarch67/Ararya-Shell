@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ararya Runner
+Comment=Opens Windows programs, Android apps and macOS apps
+Exec=sh -c "exec python3 -I ~/.config/quickshell/scripts/runner.py open \\"\\$@\\"" sh %f
+Icon=application-x-ms-dos-executable
+Categories=Utility;
+Keywords=windows;exe;msi;apk;android;dmg;macos;wine;proton;umu;darling;run;
+MimeType=application/x-ararya-program;application/vnd.microsoft.portable-executable;application/x-ms-dos-executable;application/x-msdownload;application/x-msi;application/vnd.android.package-archive;application/x-apple-diskimage;
