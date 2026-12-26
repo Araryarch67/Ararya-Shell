@@ -18,7 +18,8 @@ def do(code): hypr("eval", f"hl.dispatch({code})")
 def lua(s): return json.dumps(str(s), ensure_ascii=False)
 def load():
     try: return json.loads(FILE.read_text())
-    except (OSError, ValueError): return []
+    except OSError: return []
+    except ValueError: FILE.replace(FILE.with_suffix(".damaged")); return []         # kept, so nothing is written over it
 def store(d):
     FILE.parent.mkdir(parents=True, exist_ok=True)
     new = FILE.with_suffix(".new")

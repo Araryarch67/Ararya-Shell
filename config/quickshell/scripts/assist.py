@@ -17,7 +17,7 @@ sys.path.insert(0, str(HERE))
 import apps, harness
 CONF = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
 STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "ararya"
-RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / f"ararya-assist-{os.getuid()}"
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / f"ararya-assist-{os.getuid()}"
 API = os.environ.get("ARARYA_GEMINI", "https://generativelanguage.googleapis.com/v1beta/")
 MOST = 9000          # characters of one answer from a tool
 
@@ -37,10 +37,12 @@ def tail(s, n): return "\n".join(s.splitlines()[-n:])
 ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_]|[\x00-\x08\x0b-\x1f\x7f]")
 RULES = [
     (r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)", "[private key]"),
-    (r"\b(AIza[\w-]{20,}|AQ\.[\w-]{20,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|sk-[\w-]{16,}|xox[abprs]-[\w-]{10,}|AKIA[0-9A-Z]{16}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]*)", "[token]"),
+    (r"\b(AIza[\w-]{20,}|AQ\.[\w-]{20,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|glpat-[\w-]{16,}|hf_\w{20,}|npm_\w{20,}|ya29\.[\w-]{20,}|dckr_pat_[\w-]{16,}|base64:[\w+/=]{40,}|[MNO][\w-]{23,27}\.[\w-]{6}\.[\w-]{27,}|[sr]k[-_](?:live|test)_\w{10,}|sk-[\w-]{16,}|xox[abprs]-[\w-]{10,}|AKIA[0-9A-Z]{16}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]*)", "[token]"),
     (r"(?i)\b(bearer|basic)\s+[\w.+/=~-]{12,}", r"\1 [token]"),
-    (r"(\w+://)[^\s/@:]+:[^\s/@]+@", r"\1[login]@"),
-    (r"""(?ix)((?:[\w.-]*(?:password|passwd|passphrase|secret|api[_-]?key|token|psk|cookie|credential)[\w-]*)["']?\s*(?:=|:)\s*)(?!\[)("[^"\n]*"|'[^'\n]*'|[^\s,;]+)""", r"\1[hidden]"),
+    (r"(\w+://)[^\s/@:]*:[^\s/@]+@", r"\1[login]@"),
+    (r"(?i)([?&](?:key|sig|signature|auth|code|access|session|sid|pass)=)[^\s&#\"']+", r"\1[hidden]"),
+    (r"(?i)(\bidentified\s+by\s+)('[^'\n]*'|\"[^\"\n]*\")", r"\1[hidden]"),
+    (r"""(?ix)((?:[\w.-]*(?:password|passwd|passphrase|(?<![a-z])pwd(?=\s*=\S)|(?<![a-z])pass(?=\s*=)|_pass(?=\s*=)|secret|api[_-]?key|token|psk|cookie|credential)[\w-]*)["']?\s*(?:=|:)\s*)(?!\[)("[^"\n]*"|'[^'\n]*'|[^\s,;]+)""", r"\1[hidden]"),
     (r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.(?!service|socket|target|timer|slice|scope|mount|path|device)[a-zA-Z]{2,}\b", "[email]"),
     (r"\b(?:[0-9a-fA-F]{2}[:_-]){5}[0-9a-fA-F]{2}\b", "[address]"),
     (r"(?<![\d.v-])(?!127\.|0\.0\.0\.0|255\.)(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.-])", "[ip]"),
@@ -148,7 +150,7 @@ def packages(find):
     return tail(sh("sh", "-c", 'pacman -Q | grep -i -- "$1"', "sh", find), 60) or "Nothing installed has that name."
 
 CARDS = {}
-RISK = re.compile(r"(?i)\brm\s+(-\w*[rf]|--rec|--force)|\bdd\b.*\bof=|\bmkfs|\bwipefs|\bfdisk|\bparted|\bsgdisk|\bshred\b|\b(pacman|yay|paru)\s+-R|--nodeps|--overwrite|>\s*/dev/(sd|nvme|vd)|(curl|wget)\b.*\|\s*(sudo\s+)?\w*sh\b|\bchmod\s+-R|\bchown\s+-R|\bgit\s+(reset\s+--hard|clean)|:\(\)\s*\{|\buserdel|\bpasswd\b|\bvisudo|/etc/(passwd|shadow|sudoers|fstab)|\bsnapper\b.*(undo|delete|rollback)|\bbtrfs\s+(subvolume\s+delete|check)|\bfind\b.*-delete|\btruncate\b|\bbase64\b|\beval\b|\bnc\b|\bcryptsetup|\bbootctl|\befibootmgr|\bpoweroff|\breboot|\bkill(all)?\s+-9\s+(-1|1)\b")
+RISK = re.compile(r"(?i)\brm\s+(-\w*[rf]|--rec|--force)|\bdd\b.*\bof=|\bmkfs|\bwipefs|\bfdisk|\bparted|\bsgdisk|\bshred\b|\b(pacman|yay|paru)\s+-R|--nodeps|--overwrite|>\s*/dev/(sd|nvme|vd)|(curl|wget)\b.*\|\s*(sudo\s+)?\w*sh\b|\bchmod\s+-R|\bchown\s+-R|\bgit\s+(reset\s+--hard|clean)|:\(\)\s*\{|\buserdel|\bpasswd\b|\bvisudo|/etc/(passwd|shadow|sudoers|fstab)|\bsnapper\b.*(undo|delete|rollback)|\bbtrfs\s+(subvolume\s+delete|check)|\bfind\b.*-delete|\btruncate\b|\bbase64\b|\beval\b|\bnc\b|\bcryptsetup|\bbootctl|\befibootmgr|\bpoweroff|\breboot|\bkill(all)?\s+-9\s+(-1|1)\b|\b(ba|z|da)?sh\s+<\(|\|\s*(sudo\s+)?(python|perl|node|ruby)\w*\b|\bsystemctl\s+(\S+\s+)*(mask|disable)\b|\bsudo\s+(rm|mv|tee|sh|bash)\b|\bmv\b.*\s/dev/null|\bcrontab\s+-r|\bflatpak\s+uninstall|[^\x00-\x7f]")
 def propose_repair(id, why=""):
     if not CARDS: check_up()
     r = CARDS.get(id)
@@ -582,7 +584,7 @@ def agent_turn(a, question, session):
             elif kind == "used": spent = [spent[0] + v["in"], spent[1] + v["out"]]
             elif kind == "limit": infos.pop(f"{a.id}/{who()}", None)
             elif kind == "error": wrong = str(v)
-            elif kind == "tool" and not any(v.endswith(n) for n in TOOLS):        # its own tools are off; if one is there all the same, that is the end
+            elif kind == "tool" and not re.fullmatch(r"(?:mcp_+)?ararya_+(?:" + "|".join(TOOLS) + ")", str(v)):        # its own tools are off; if one is there all the same, that is the end
                 end_child(); raise Oops(f"{a.name} tried to use a tool of its own ({v}). It was stopped.")
             elif kind == "text" and v:
                 if part and said and not said.endswith("\n"): v = "\n\n" + v
@@ -635,7 +637,14 @@ def ask(q, more="", files=(), steps=()):
     for x in steps: view.append(x); out(**x)
     threading.Thread(target=work if engine == "gemini" else agent_work, args=(hide(q) + more,), daemon=True).start()
 
+def sweep():
+    """What commands printed is not kept longer than a day."""
+    for f in RUN.glob("*") if RUN.is_dir() else []:
+        try:
+            if time.time() - f.stat().st_mtime > 86400 and f.is_file(): f.unlink()
+        except OSError: pass
 def main():
+    sweep()
     global key, model, models, view, talk, engine, picks, sessions, accounts, using, chats, chat, style, gone
     try:
         d = json.loads(text(STATE / "assistant.json", 20_000_000)); model = d.get("model", ""); engine = d.get("engine", "gemini"); picks = d.get("picks", {}); engine = engine if engine in harness.AGENTS else "gemini"

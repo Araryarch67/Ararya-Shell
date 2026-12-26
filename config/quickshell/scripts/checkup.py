@@ -7,7 +7,7 @@
   checkup.py ready       turns on what a new installation still lacks: clock, Bluetooth, power modes, memory, SSD care, folders
   checkup.py report      the checks as text, for the installer
 Nothing is changed by looking, and "fix" only ever does what its button says."""
-import json, os, re, resource, shutil, subprocess, sys
+import datetime, json, os, re, resource, shutil, subprocess, sys, time
 from pathlib import Path
 
 HOME, CONF = Path.home(), Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
@@ -282,6 +282,68 @@ def country():
     return True, "wireless-regdb is there"
 
 
+
+# what listens for others, and for whom
+WIDE = {"0.0.0.0", "*", "[::]", "::"}
+def doors():
+    out = {}
+    for l in run("ss", "-Hltnp")[1].splitlines():
+        f = l.split()
+        if len(f) < 4: continue
+        at, _, port = f[3].rpartition(":"); who = re.search(r'\(\("([^"]+)"', l)
+        if at.split("%")[0] in WIDE and port.isdigit(): out[int(port)] = {"kdeconnectd": "KDE Connect"}.get(who[1], who[1]) if who else {22: "ssh", 445: "shared folders", 139: "shared folders", 631: "printing", 5355: "names"}.get(int(port), f"port {port}")
+    return out
+def walled():
+    if re.search(r"^ENABLED=yes", read("/etc/ufw/ufw.conf"), re.M) and pkg("ufw") and system("ufw") == "active": return "ufw"
+    return next((n for n in ("firewalld", "nftables", "iptables") if system(n) == "active"), "")
+
+@check("Safety", "Firewall")
+def firewall():
+    on = walled()
+    if on: return True, f"{on} watches who may connect"
+    d = sorted(set(doors().values())); what = f"Others in the same Wi-Fi can reach: {', '.join(d[:5])}" + (f" and {len(d) - 5} more" if len(d) > 5 else "") if d else "Nothing listens for others right now"
+    return (None, what + ". A firewall closes what you did not open", "ufw") if not pkg("ufw") else (None, what + ". Your phone, shared folders and printers keep working when it is on")
+@fix("Turn on")
+def fix_firewall():
+    d = doors(); let = ["5353/udp"]
+    if pkg("kdeconnect"): let += ["1714:1764/tcp", "1714:1764/udp"]
+    if 445 in d: let += ["445/tcp", "3702/udp", "5357/tcp"]
+    if 22 in d: let.append("22/tcp")              # whoever works from afar stays in
+    if "steam" in d.values(): let += ["27031:27036/udp", "27036:27037/tcp"]
+    return root("""set -e
+ufw default deny incoming; ufw default allow outgoing; ufw default allow routed
+for i in lo virbr0 waydroid0; do ufw allow in on $i; done
+for p in "$@"; do ufw allow "$p"; done
+ufw --force enable; systemctl enable --now ufw""", *let).returncode == 0
+
+@check("Safety", "Working from afar")
+def ssh():
+    if system("sshd") != "active" and system("sshd.socket") != "active": return True, "Nobody can log in over the network"
+    text = "".join(read(p) for p in [*sorted(Path("/etc/ssh/sshd_config.d").glob("*.conf")), "/etc/ssh/sshd_config"]); m = re.search(r"^\s*PasswordAuthentication\s+(\w+)", text, re.M | re.I)
+    return (True, "ssh is on, with keys only") if m and m[1].lower() == "no" else (None, "ssh is on and accepts your password. Others can try to guess it, so turn ssh off when you do not use it")
+@fix("Turn ssh off")
+def fix_ssh(): return root("systemctl disable --now sshd.service; systemctl disable --now sshd.socket 2>/dev/null; ! systemctl is-active -q sshd").returncode == 0
+
+@check("Safety", "Security updates")
+def fresh():
+    m = re.findall(r"^\[(\d{4}-\d\d-\d\d)[^\]]*\] \[PACMAN\] starting full system upgrade", read("/var/log/pacman.log"), re.M)
+    if not m: return
+    days = (datetime.date.today() - datetime.date.fromisoformat(m[-1])).days
+    return (True, "The last one was " + ("today" if days < 1 else "yesterday" if days == 1 else f"{days} days ago")) if days < 31 else (False if days > 90 else None, f"The last update was {days} days ago. Holes that are known since then are still open")
+@fix("Open Updates")
+def fix_fresh(): return subprocess.run(["qs", "ipc", "call", "hub", "open", "updates"], capture_output=True).returncode == 0
+
+@check("Safety", "Copy of your files")
+def copies():
+    try: last = json.loads(read(CONF / "ararya/backup.json")).get("last", 0)
+    except (ValueError, AttributeError): last = 0
+    if not last: return None, "There is no backup. When this disk breaks, your files are gone"
+    days = int((time.time() - last) / 86400)
+    return (True, "Last backup " + ("today" if days < 1 else f"{days} {'day' if days == 1 else 'days'} ago")) if days < 31 else (None, f"The last backup is {days} days old")
+@fix("Open Backup")
+def fix_copies(): return subprocess.run(["qs", "ipc", "call", "hub", "open", "backup"], capture_output=True).returncode == 0
+
+
 @check("System", "Kernel")
 def kernel():
     ok = os.path.isdir(f"/usr/lib/modules/{REL}/kernel")
@@ -367,7 +429,7 @@ def fix_logs(): return root("journalctl --rotate --vacuum-size=300M").returncode
 
 
 # these only have an answer inside the desktop itself
-INSIDE = ("portal", "polkit", "notes", "idle", "fits", "cursor", "hardware", "x11", "sound", "playing")
+INSIDE = ("copies", "fresh", "portal", "polkit", "notes", "idle", "fits", "cursor", "hardware", "x11", "sound", "playing")
 def inside(): return bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"))
 
 def look():

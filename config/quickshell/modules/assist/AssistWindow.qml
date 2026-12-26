@@ -214,6 +214,9 @@ FloatingWindow {
                     onLinkActivated: l => { if (/^https?:\/\//.test(l)) Qt.openUrlExternally(l); }
                     HoverHandler { cursorShape: said.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }
                 }
+                // where a link really goes
+                Rectangle { visible: said.hoveredLink !== ""; z: 2; anchors { left: parent.left; bottom: parent.bottom } width: Math.min(parent.width, to.implicitWidth + 24); height: 28; radius: 14; color: Theme.selected
+                    Label { id: to; x: 12; width: parent.width - 24; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideMiddle; text: said.hoveredLink; color: Theme.selectedText; font.pixelSize: Theme.px(11) } }
             }
         }
     }

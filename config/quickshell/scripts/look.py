@@ -22,6 +22,18 @@ def run(*a, t=8):
     except (OSError, subprocess.TimeoutExpired): return 127, b""
 
 
+def shut(p, *a, t=8):
+    """Reads one file with a program that can touch nothing else: no internet, not your other files. Previews open what you just downloaded, so a trap in it stays in there"""
+    if not FENCE: return run(*(str(p) if w == ORIGINAL else w for w in a), t=t)
+    CACHE.mkdir(mode=0o700, exist_ok=True); p = os.path.realpath(p); have = [x for x in ("/lib", "/lib64", "/bin", "/sbin", "/etc/fonts", "/etc/ld.so.cache", "/etc/alternatives") if os.path.exists(x)]
+    return run("bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--clearenv", "--setenv", "PATH", "/usr/bin", "--setenv", "LANG", "C.UTF-8", "--ro-bind", "/usr", "/usr", *(w for x in have for w in ("--ro-bind", x, x)), "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--bind", str(CACHE), str(CACHE), "--ro-bind", p, p, *(p if w == ORIGINAL else w for w in a), t=t)
+
+
+ORIGINAL = "\0"          # stands for the file itself in shut()
+try: FENCE = subprocess.run(["bwrap", "--unshare-all", "--ro-bind", "/", "/", "/usr/bin/true"], capture_output=True, timeout=4).returncode == 0
+except (OSError, subprocess.TimeoutExpired): FENCE = False
+
+
 def natural(s): return [(0, int(x), "") if x.isdigit() else (1, 0, x) for x in re.split(r"(\d+)", s.lower()) if x]
 
 
@@ -35,7 +47,7 @@ def spot(p, end):
 
 def page(p, n):
     to = spot(p, f"-{n}.png")
-    if not to.exists(): run("pdftoppm", "-f", str(n), "-l", str(n), "-singlefile", "-scale-to", "1500", "-png", str(p), str(to)[:-4], t=20)
+    if not to.exists(): shut(p, "pdftoppm", "-f", str(n), "-l", str(n), "-singlefile", "-scale-to", "1500", "-png", ORIGINAL, str(to)[:-4], t=20)
     return str(to) if to.exists() else ""
 
 
@@ -46,22 +58,22 @@ def listing(p):
 
 
 def archive(p):
-    code, out = run("bsdtar", "-tf", str(p), t=6); names = [l for l in out.decode(errors="replace").splitlines() if l]
+    code, out = shut(p, "bsdtar", "-tf", ORIGINAL, t=6); names = [l for l in out.decode(errors="replace").splitlines() if l]
     if not names and shutil.which("7z"):
-        code, out = run("7z", "l", "-ba", "-slt", "-p", str(p), t=6); names = re.findall(r"^Path = (.+)$", out.decode(errors="replace"), re.M)
+        code, out = shut(p, "7z", "l", "-ba", "-slt", "-p", ORIGINAL, t=6); names = re.findall(r"^Path = (.+)$", out.decode(errors="replace"), re.M)
     if not names: return {"kind": "none", "why": "It is packed, and its list can not be read"}
     return {"kind": "list", "total": len(names), "items": [{"name": n.rstrip("/"), "dir": n.endswith("/")} for n in names[:400]]}
 
 
 def media(p, kind):
-    code, out = run("ffprobe", "-v", "error", "-show_entries", "format=duration:format_tags=title,artist,album:stream=codec_type,width,height", "-of", "json", str(p)); d = {}
+    code, out = shut(p, "ffprobe", "-v", "error", "-show_entries", "format=duration:format_tags=title,artist,album:stream=codec_type,width,height", "-of", "json", ORIGINAL); d = {}
     try: d = json.loads(out)
     except ValueError: pass
     f = d.get("format", {}); tags = {k.lower(): v for k, v in f.get("tags", {}).items()}; v = next((s for s in d.get("streams", []) if s.get("codec_type") == "video"), {})
     got = {"kind": kind, "seconds": float(f.get("duration") or 0), "title": tags.get("title", ""), "by": " · ".join(x for x in (tags.get("artist"), tags.get("album")) if x)}
     if kind == "video" and v: got["shape"] = f"{v.get('width')} × {v.get('height')}"; got["ratio"] = v.get("width", 16) / max(1, v.get("height", 9))
     if kind == "audio" and v:
-        to = spot(p, "-cover.png"); to.exists() or run("ffmpeg", "-v", "error", "-y", "-i", str(p), "-an", "-frames:v", "1", "-vf", "scale=600:-2", str(to)); got["cover"] = str(to) if to.exists() else ""
+        to = spot(p, "-cover.png"); to.exists() or shut(p, "ffmpeg", "-v", "error", "-y", "-i", ORIGINAL, "-an", "-frames:v", "1", "-vf", "scale=600:-2", str(to)); got["cover"] = str(to) if to.exists() else ""
     return got
 
 
@@ -94,12 +106,12 @@ def inside(p):
     if p.stat().st_size == 0: return {"kind": "none", "why": "It is empty"}
     if end in PLAIN: return {"kind": "image", "file": str(p), "moves": end == ".gif"}
     if end in MORE:
-        to = spot(p, ".png"); to.exists() or run("ffmpeg", "-v", "error", "-y", "-i", str(p), "-frames:v", "1", "-vf", "scale='min(2400,iw)':-2", str(to), t=20)
+        to = spot(p, ".png"); to.exists() or shut(p, "ffmpeg", "-v", "error", "-y", "-i", ORIGINAL, "-frames:v", "1", "-vf", "scale='min(2400,iw)':-2", str(to), t=20)
         if to.exists(): return {"kind": "image", "file": str(to)}
     if end in VIDEO: return media(p, "video")
     if end in SOUND: return media(p, "audio")
     if end == ".pdf":
-        n = re.search(rb"^Pages:\s+(\d+)", run("pdfinfo", str(p))[1], re.M); first = page(p, 1)
+        n = re.search(rb"^Pages:\s+(\d+)", shut(p, "pdfinfo", ORIGINAL)[1], re.M); first = page(p, 1)
         return {"kind": "pdf", "pages": int(n[1]) if n else 1, "file": first} if first else {"kind": "none", "why": "It needs a password" if n is None else "Its pages can not be shown"}
     if end in FONT: return {"kind": "font", "file": str(p)}
     if end in WORDS:

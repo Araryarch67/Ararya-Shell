@@ -19,6 +19,8 @@ AppWindow {
     property var home: null              // popular, rising, new
     property string kind: ""             // the shelf that is open
     property var shelf: []
+    property int leaf: 1                 // how many pages of it
+    property bool full: true             // there is more
     property var mine: null              // what is installed
     property var found: null             // { apps, hint, trouble, more }
     property string q: ""
@@ -51,13 +53,13 @@ AppWindow {
         onExited: if (next) turn()
     }
     Ask { id: front; onSaid: d => { if (!d.error) win.home = d; } }
-    Ask { id: rack; onSaid: d => { if (!d.error) win.shelf = d.apps; } }
+    Ask { id: rack; onSaid: d => { if (d.error) return; const had = win.leaf > 1 ? win.shelf : []; win.full = d.apps.length < 40; win.shelf = had.concat(d.apps.filter(a => !had.some(b => b.id === a.id))); } }
     Ask { id: here; onSaid: d => { if (!d.error) win.mine = d.apps; } }
     Ask { id: finder; onSaid: d => { if (!d.error) win.found = d; } }
     Ask { id: about; onSaid: d => { if (d.error) return; const was = win.src?.from ?? ""; win.app = d; const have = d.sources.findIndex(s => s.have), same = d.sources.findIndex(s => s.from === was); win.at = Math.max(0, was && same >= 0 ? same : have); } }
     Ask { id: leave; onSaid: d => { if (!d.error) win.goes = d; } }
     Component.onCompleted: { front.go("front"); here.go("mine"); Shell.storeFind ? ask(Shell.storeFind) : field.take(); Shell.storeFind = ""; }
-    onKindChanged: { shelf = []; trouble = ""; if (kind) rack.go("kind", kind); }
+    onKindChanged: { shelf = []; leaf = 1; full = true; trouble = ""; if (kind) rack.go("kind", kind); }
     onPageChanged: { back(); if (q) ask(""); }
     onQChanged: { found = null; if (q.length > 1) finder.go("search", q); else finder.drop(); }
     onAtChanged: goes = null
@@ -67,7 +69,7 @@ AppWindow {
     }
     Connections {
         target: Jobs
-        function onEnded(j) { if (!["store", "packages", "updates"].includes(j.tag)) return; win.goes = null; here.go("mine"); front.go("front"); if (win.kind) rack.go("kind", win.kind); if (win.open) about.go("app", ...win.open.split(" ")); if (win.q.length > 1) finder.go("search", win.q); }
+        function onEnded(j) { if (!["store", "packages", "updates"].includes(j.tag)) return; win.goes = null; here.go("mine"); front.go("front"); if (win.kind) { win.leaf = 1; rack.go("kind", win.kind); } if (win.open) about.go("app", ...win.open.split(" ")); if (win.q.length > 1) finder.go("search", win.q); }
     }
     function ask(t) { back(); field.text = t; pace.stop(); q = t.trim(); }
     function show(a) { card = a; app = null; at = 0; goes = null; trouble = ""; open = a.key; about.go("app", ...a.key.split(" ")); }
@@ -80,7 +82,7 @@ AppWindow {
         else if (s.from === "aur") Jobs.aur(name, app.helper, s.id, "store");
         else Jobs.run(name, ["python3", "-I", script, "get", s.from, s.id], { tag: "store", only: ["pacman"] });
     }
-    function remove() { Jobs.run("Remove " + app.name, ["python3", "-I", script, "drop", src.pack || !["flatpak", "own"].includes(src.from) ? "pacman" : src.from, src.pack || src.id], { tag: "store", only: ["pacman"] }); }
+    function remove(all) { Jobs.run("Remove " + app.name, ["python3", "-I", script, "drop", src.pack || !["flatpak", "own"].includes(src.from) ? "pacman" : src.from, src.pack || src.id, ...(all && src.from === "flatpak" ? ["all"] : [])], { tag: "store", only: ["pacman"] }); }
     function start(id) {
         const e = DesktopEntries.byId(id) ?? DesktopEntries.heuristicLookup(id);
         if (!e) { trouble = "It has no entry in the menu yet. Try again in a moment."; return; }
@@ -184,6 +186,7 @@ AppWindow {
                         Shelf { visible: win.kind === "" && !!win.home; name: "On the rise"; apps: win.home?.rising ?? [] }
                         Shelf { visible: win.kind === "" && !!win.home; name: "New"; apps: win.home?.new ?? [] }
                         Shelf { visible: win.kind !== ""; apps: win.shelf }
+                        Btn { visible: win.kind !== "" && win.shelf.length > 0 && !win.full; anchors.horizontalCenter: parent.horizontalCenter; implicitHeight: 42; radius: 21; icon: rack.running ? "hourglass_top" : "expand_more"; word: "Show more"; onClicked: if (!rack.running) { win.leaf++; rack.go("kind", win.kind, String(win.leaf)); } }
                     }
                 }
             }
@@ -266,7 +269,7 @@ AppWindow {
                     anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter } spacing: 8
                     visible: !!page.s
                     Btn { visible: !!page.s?.have && page.s.open !== ""; implicitHeight: 44; radius: 22; main: true; icon: "open_in_new"; word: "Open"; onClicked: win.start(page.s.open) }
-                    Btn { visible: !!page.s?.have && !page.s.stays; implicitHeight: 44; radius: 22; icon: "delete"; word: "Remove"; enabled: !win.working; opacity: enabled ? 1 : 0.45; onClicked: { if (!page.s.pack && ["flatpak", "own"].includes(page.s.from)) win.goes = { stays: "", goes: [], size: page.s.size }; else leave.go("goes", page.s.pack || page.s.id); } }
+                    Btn { visible: !!page.s?.have && !page.s.stays; implicitHeight: 44; radius: 22; icon: "delete"; word: "Remove"; enabled: !win.working; opacity: enabled ? 1 : 0.45; onClicked: { if (!page.s.pack && ["flatpak", "own"].includes(page.s.from)) { page.s.from === "flatpak" ? leave.go("goes", "flatpak:" + page.s.id) : (win.goes = { stays: "", goes: [], size: page.s.size }); } else leave.go("goes", page.s.pack || page.s.id); } }
                     Btn { visible: !!page.s && !page.s.have; implicitHeight: 44; radius: 22; main: true; icon: "download"; word: win.working ? "Working" : "Install"; enabled: !win.working && (page.s?.from !== "aur" || !!page.a?.helper); opacity: enabled ? 1 : 0.45; onClicked: win.install() }
                 }
             }
@@ -283,6 +286,7 @@ AppWindow {
                     Row {
                         spacing: 8
                         HoldButton { visible: !win.goes?.stays; icon: "delete"; word: "Hold to remove"; onHeld: { fill = 0; win.remove(); win.goes = null; } }
+                        HoldButton { visible: (win.goes?.saved ?? 0) > 0; icon: "delete_forever"; word: `Hold to remove with its data, ${win.size(win.goes?.saved ?? 0)}`; onHeld: { fill = 0; win.remove(true); win.goes = null; } }
                         Btn { implicitHeight: 46; radius: 23; word: win.goes?.stays ? "All right" : "Keep it"; onClicked: win.goes = null }
                     }
                 }

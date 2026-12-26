@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Dialogs
 import Quickshell
 import qs.config
 import qs.components
@@ -84,8 +85,10 @@ AppWindow {
 
     Component {
         id: home
-        Column {
-            spacing: 12
+        Flickable {
+            contentHeight: rows.height + 16; clip: true; boundsBehavior: Flickable.StopAtBounds
+            Column {
+            id: rows; width: parent.width; spacing: 12
             Rectangle {
                 width: parent.width; height: 168; radius: 28; color: Theme.card
                 Item {
@@ -102,13 +105,21 @@ AppWindow {
                 }
                 Btn { anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter } implicitHeight: 46; radius: 23; main: true; icon: "backup"; word: "Back up now"; opacity: Backup.here && !Backup.busy ? 1 : 0.5; onClicked: if (Backup.here) Backup.run() }
             }
-            SetToggle { title: "Every day by itself"; note: "When the disk is connected. It never starts below 30% battery"; key: "backupAuto" }
-            SetRow { title: "Left out"; note: "Caches, node_modules and other builds, the Trash, games and virtual machines" }
-            SetRow { title: "Kept"; note: "One a day for a week, one a week for five weeks, one a month for a year" }
-            SetRow { title: "Use another disk"; note: "The backups on this one stay. You need their password to open them again"; HoldButton { visible: !Backup.busy; implicitHeight: 38; icon: "link_off"; word: "Hold to disconnect"; onHeld: { fill = 0; win.page = 0; Backup.go("leave"); } } }
+            SetToggle { title: "Every day by itself"; note: "When the disk is connected and the battery is above 30%. Kept: one a day for a week, one a week for five weeks, one a month for a year"; key: "backupAuto" }
+            SetRow { title: "Left out"; note: "Caches, node_modules and other builds, the Trash, games and virtual machines" + ((win.d.skip ?? []).length ? ". And: " + win.d.skip.map(p => "~" + p.slice(Quickshell.env("HOME").length)).join(", ") : "")
+                Btn { visible: (win.d.skip ?? []).length > 0; icon: "undo"; word: "Take the last back in"; onClicked: Backup.go("skip", [win.d.skip[win.d.skip.length - 1], "off"]) }
+                Btn { icon: "create_new_folder"; word: "Leave out a folder"; onClicked: askSkip.open() } }
+            SetRow { title: "Are they whole?"; note: Backup.doing === "check" ? "Reading a part of them again. This can take some minutes" : win.d.checked ? "Checked " + win.when(win.d.checked * 1000) + ", all good" : "Reads a part of them again. Worth it once a month"; Btn { opacity: Backup.here && !Backup.busy ? 1 : 0.5; icon: "fact_check"; word: Backup.doing === "check" ? "Checking" : "Check"; onClicked: if (Backup.here) Backup.go("check") } }
+            SetRow { id: pass; property string key; title: "The password"; note: key || "Without it nobody can open the backups on another computer. Write it down on paper"
+                Timer { id: hide; interval: 30000; onTriggered: pass.key = "" }
+                Connections { target: Backup; function onFinished(what, m) { if (what === "key") { pass.key = m.key ?? ""; hide.restart(); } } }
+                HoldButton { implicitHeight: 38; icon: pass.key ? "visibility_off" : "visibility"; word: pass.key ? "Hold to hide" : "Hold to show"; onHeld: { fill = 0; if (pass.key) pass.key = ""; else Backup.go("key"); } } }
+            SetRow { title: "Done with this disk"; note: "Eject lets you pull it out. With another disk, the backups on this one stay, and you need their password to open them again"; Btn { visible: Backup.here && !Backup.busy; icon: "eject"; word: "Eject"; onClicked: Backup.eject() } HoldButton { visible: !Backup.busy; implicitHeight: 38; icon: "link_off"; word: "Hold to use another"; onHeld: { fill = 0; win.page = 0; Backup.go("leave"); } } }
+            }
         }
     }
 
+    FolderDialog { id: askSkip; title: "A folder to leave out"; onAccepted: Backup.go("skip", [decodeURIComponent(String(selectedFolder)).replace("file://", ""), "on"]) }
     Component {
         id: browse
         Item {
@@ -119,10 +130,12 @@ AppWindow {
             property var files: []
             property string got: ""
             function open(p) { dir = p; load(); }
-            function load() { if (snap && dir) Backup.go("files", [snap, dir]); }
+            property bool found: false            // the list shows what a search brought
+            function seek(t) { if (Backup.busy) return; if (t.trim().length < 2) { if (found) load(); return; } Backup.go("find", [snap, t.trim()]); }
+            function load() { found = false; if (snap && dir) Backup.go("files", [snap, dir]); }
             Component.onCompleted: load()
             onSnapChanged: { got = ""; files = []; load(); }
-            Connections { target: Backup; function onFinished(what, m) { if (what === "files") br.files = m.items ?? []; if (what === "restore") br.got = m.to ?? ""; } }
+            Connections { target: Backup; function onFinished(what, m) { if (what === "files") br.files = m.items ?? []; if (what === "find") { br.files = m.items ?? []; br.found = true; } if (what === "restore") br.got = m.to ?? ""; } }
             ListView {
                 id: days
                 width: parent.width; height: 34; orientation: ListView.Horizontal; spacing: 8; clip: true
@@ -140,7 +153,9 @@ AppWindow {
                 id: trail
                 visible: br.it !== null; y: 46; height: 36; spacing: 8
                 IconButton { implicitWidth: 36; implicitHeight: 36; icon: "arrow_upward"; size: 19; enabled: !Backup.busy && br.dir !== br.it?.home; opacity: enabled ? 1 : 0.4; onClicked: br.open(br.dir.slice(0, br.dir.lastIndexOf("/"))) }
-                Label { height: 36; width: br.width - 60; elide: Text.ElideLeft; verticalAlignment: Text.AlignVCenter; text: "Home" + br.dir.slice((br.it?.home ?? "").length).replace(/\//g, "  /  "); color: Theme.variant }
+                Label { height: 36; width: br.width - 60 - 236 - whole.width; elide: Text.ElideLeft; verticalAlignment: Text.AlignVCenter; text: br.found ? (br.files.length ? `${br.files.length} found in this backup` : "Nothing with that name in this backup") : "Home" + br.dir.slice((br.it?.home ?? "").length).replace(/\//g, "  /  "); color: Theme.variant }
+                Btn { id: whole; visible: !br.found && !Backup.busy; implicitHeight: 36; radius: 18; icon: "drive_folder_upload"; word: br.dir === br.it?.home ? "Get everything back" : "This whole folder"; onClicked: Backup.go("restore", [br.snap, br.dir]) }
+                Field { width: 220; implicitHeight: 36; radius: 18; color: Theme.card; hint: "Search, then Enter"; onAccepted: t => br.seek(t) }
             }
             ListView {
                 id: list
@@ -153,7 +168,7 @@ AppWindow {
                     required property int index
                     width: list.width; height: 44; radius: 16; color: over.containsMouse ? Theme.card : "transparent"
                     Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; text: file.modelData.dir ? "folder" : "draft"; filled: file.modelData.dir; size: 20; color: file.modelData.dir ? Theme.accent : Theme.variant }
-                    Label { x: 48; width: parent.width - 320; elide: Text.ElideMiddle; anchors.verticalCenter: parent.verticalCenter; text: file.modelData.name; font.pixelSize: Theme.px(14) }
+                    Label { x: 48; width: parent.width - 320; elide: Text.ElideMiddle; anchors.verticalCenter: parent.verticalCenter; text: br.found ? "~" + file.modelData.path.slice((br.it?.home ?? "").length) : file.modelData.name; font.pixelSize: Theme.px(14) }
                     Label { anchors { right: parent.right; rightMargin: 136; verticalCenter: parent.verticalCenter } text: file.modelData.dir ? "" : Backup.size(file.modelData.size); color: Theme.dim; font.pixelSize: Theme.px(12) }
                     MouseArea { id: over; readonly property bool navStop: file.modelData.dir; readonly property int navRadius: 16; function press() { clicked(null); } anchors.fill: parent; hoverEnabled: true; cursorShape: file.modelData.dir ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: if (file.modelData.dir && !Backup.busy) br.open(file.modelData.path) }
                     Btn { anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter } implicitHeight: 32; icon: "settings_backup_restore"; word: "Get back"; opacity: Backup.busy ? 0.4 : 1; onClicked: Backup.go("restore", [br.snap, file.modelData.path]) }

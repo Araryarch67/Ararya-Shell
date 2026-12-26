@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Games for Ararya Game: state | save JSON [restart] | look ID on|off | play ID | add FILE [NAME] | forget ID | run ID | folder PATH | unfolder PATH | catalog [fresh] | get SOURCE TAG | drop NAME | perf | mangohud JSON | gamemode JSON
+"""Games for Ararya Game: state | save JSON [restart] | look ID on|off | play ID | add FILE [NAME] | forget ID [all] | stop ID | set ID JSON | run ID | folder PATH | unfolder PATH | catalog [fresh] | get SOURCE TAG | drop NAME | perf | mangohud JSON | gamemode JSON
 
 Steam keeps its settings in memory and writes them when it closes, so they are only changed while it is closed.
 Ids: a number is Steam, own:x a Windows program you added (run by umu), ps:x a PlayStation game (run by its emulator), heroic:store:x and lutris:x come from those apps.
 """
-import concurrent.futures, contextlib, hashlib, json, os, re, shlex, shutil, signal, sqlite3, struct, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+import concurrent.futures, contextlib, fcntl, hashlib, json, os, re, shlex, shutil, signal, sqlite3, struct, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 HOME = Path.home()
@@ -224,13 +224,32 @@ def blank(**k):
 OWN = CONF / "ararya/games.json"
 
 
-def book():
-    try: return json.loads(read(OWN) or "{}")
-    except ValueError: return {}
+def table(f):
+    """a list of ours. One that got damaged is put aside, so the next change does not write over it"""
+    try:
+        t = json.loads(read(f) or "{}")
+        if isinstance(t, dict): return t
+    except ValueError: pass
+    with contextlib.suppress(OSError): os.replace(f, f.with_name(f.name + ".damaged"))
+    return {}
 
 
-def keep_book(b):
-    write(OWN, json.dumps(b, indent=1, ensure_ascii=False))
+@contextlib.contextmanager
+def alone(f):
+    """two at once, such as a game that ends while you add another, wait for each other"""
+    f.parent.mkdir(parents=True, exist_ok=True)
+    with open(f.with_name("." + f.name + ".lock"), "w") as l: fcntl.flock(l, fcntl.LOCK_EX); yield
+
+
+def book(): return {k: g for k, g in table(OWN).items() if isinstance(g, dict) and {"name", "exe", "prefix"} <= set(g)}
+
+
+def keep_book(b): write(OWN, json.dumps(b, indent=1, ensure_ascii=False))
+
+
+@contextlib.contextmanager
+def edit():
+    with alone(OWN): b = book(); yield b; keep_book(b)
 
 
 def inside(folder, folders):
@@ -242,28 +261,87 @@ def own_games(folders, dpi):
     for k, g in book().items():
         p = Path(g["prefix"])
         out["own:" + k] = blank(id="own:" + k, name=g["name"], tool=g.get("tool", ""), options=g.get("options", ""), played=g.get("played", 0), minutes=g.get("seconds", 0) // 60, running=inside(p, folders),
-                                prefix=str(p) if (p / "drive_c").is_dir() else "", folder=str(Path(g["exe"]).parent), look=g.get("look", True), missing=not Path(g["exe"]).exists(), **{"from": "Added by you"})
+                                prefix=str(p) if (p / "drive_c").is_dir() else "", cover=g.get("cover", "") if os.path.isfile(g.get("cover", "")) else "", folder=str(Path(g["exe"]).parent), look=g.get("look", True), missing=not Path(g["exe"]).exists(), **{"from": "Added by you"})
     return out
 
 
 def add(exe, name=""):
     f = Path(urllib.parse.unquote(exe[7:]) if exe.startswith("file://") else exe).expanduser()
     if not f.is_absolute() or not f.is_file() or f.suffix.lower() not in (".exe", ".msi", ".bat"): raise Bad("Choose a Windows program, a file that ends in .exe or .msi")
-    b = book()
-    if any(g["exe"] == str(f) for g in b.values()): raise Bad("This one is already here")
+    if any(g["exe"] == str(f) for g in book().values()): raise Bad("This one is already here")
     dull = re.compile(r"(?i)^(bin(aries)?|win(32|64|dows)?|x64|x86|release|game|downloads?|desktop)$")
     name = name.strip() or (f.stem if re.search(r"(?i)setup|install", f.stem) else next((p.name for p in f.parents if p.name and not dull.match(p.name) and p != HOME and HOME in p.parents), f.stem))
-    stem = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "game"; k = stem; n = 2
-    while k in b or (HOME / "Games/Ararya" / k).exists(): k = f"{stem}-{n}"; n += 1
+    stem = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:60] or "game"; k = stem; n = 2
     best = next((t["name"] for t in installed() if t["own"]), "")
-    b[k] = {"name": name[:80], "exe": str(f), "prefix": str(HOME / "Games/Ararya" / k), "tool": best, "options": "", "look": True}
-    keep_book(b); return {"done": True, "id": "own:" + k}
+    with edit() as b:
+        while k in b or (HOME / "Games/Ararya" / k).exists(): k = f"{stem}-{n}"; n += 1
+        b[k] = {"name": name[:80], "exe": str(f), "prefix": str(HOME / "Games/Ararya" / k), "tool": best, "options": "", "look": True}
+    return {"done": True, "id": "own:" + k}
 
 
-def forget(app):
-    b = book()
-    if app[:4] != "own:" or b.pop(app[4:], None) is None: raise Bad("Unknown game")
-    keep_book(b); return {"done": True}
+def forget(app, all_=False):
+    """out of the list. With all_, its Windows goes to the trash, never the folder of the game"""
+    g = book().get(app[4:]) if app[:4] == "own:" else None
+    if not g: raise Bad("Unknown game")
+    p = Path(g["prefix"])
+    if inside(p, busy()[2]): raise Bad("The game is running. Close it first.")
+    if all_ and p.is_dir():
+        if p.is_symlink() or p.parent != HOME / "Games/Ararya" or p in Path(g["exe"]).parents: raise Bad("The game itself is in there. Move it out first, or delete that folder yourself")
+        if run("gio", "trash", str(p)).returncode: raise Bad("It could not be moved to the trash")
+    with edit() as b: b.pop(app[4:], None)
+    return {"done": True}
+
+
+def change(app, new):
+    """name and picture of a game you added"""
+    if app[:4] != "own:": raise Bad("Unknown game")
+    with edit() as b:
+        if app[4:] not in b: raise Bad("Unknown game")
+        for k, v in new.items():
+            v = " ".join(str(v).split()) if k == "name" else str(v)
+            if k == "name" and v: b[app[4:]]["name"] = v[:80]
+            elif k == "cover" and (not v or Path(v).is_absolute() and Path(v).is_file() and Path(v).suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")): b[app[4:]]["cover"] = v
+            else: raise Bad("That picture can not be used" if k == "cover" else "That cannot be set")
+    return {"done": True}
+
+
+def family(pid, tree):
+    out = [pid]
+    for x in tree.get(pid, []): out += family(x, tree)
+    return out
+
+
+def stop(app):
+    """ends a game that hangs: first asked, then by force. Only what belongs to this one game"""
+    def mine():
+        tree, roots, out = {}, set(), set(); homes = set()
+        if app[:4] == "own:" and (g := book().get(app[4:])): homes = {os.path.realpath(p) for p in (g["prefix"], g["prefix"] + "/pfx")}
+        elif app[:7] == "heroic:" and (g := heroic_games(set(), 96).get(app)) and g["prefix"]: homes = {os.path.realpath(g["prefix"]), os.path.realpath(os.path.dirname(g["prefix"]) if g["prefix"].endswith("/pfx") else g["prefix"])}
+        for d in processes():
+            with contextlib.suppress(OSError, ValueError, IndexError):
+                pid = int(d.name); tree.setdefault(int((d / "stat").read_text().rsplit(")", 1)[1].split()[1]), []).append(pid)
+                line = (d / "cmdline").read_text(errors="replace")
+                if app.isdigit() and (d / "comm").read_text().strip() == "reaper" and f"\0AppId={app}\0" in line: roots.add(pid)
+                elif not app.isdigit() and f"game.py\0run\0{app}\0" in line: roots |= {pid}
+                elif homes and (p := env(d).get("WINEPREFIX")) and os.path.realpath(p) in homes: out.add(pid)
+        for r in roots: out |= set(family(r, tree))
+        # the one that counts the time and Steam's own watcher end by themselves when the game is gone
+        return out - roots - {os.getpid(), os.getppid()}
+    if not (app.isdigit() or re.fullmatch(r"(own|ps|heroic):[\w:.-]+", app)): raise Bad("This one can only be closed in its own app")
+    found = mine()
+    if not found: raise Bad("It is not running any more")
+    for sig, wait in ((signal.SIGTERM, 5), (signal.SIGKILL, 2)):
+        for p in mine():
+            with contextlib.suppress(OSError): os.kill(p, sig)
+        end = time.time() + wait
+        while time.time() < end and mine(): time.sleep(.2)
+        if not mine(): break
+    if mine(): raise Bad("It does not let itself be closed. Log out and in again")
+    return {"done": True}
+
+
+def note(title, words):
+    with contextlib.suppress(OSError, subprocess.SubprocessError): run("notify-send", "-a", "Ararya Game", title, words.replace("<", " ").replace("&", " "), timeout=5)
 
 
 def split_options(text):
@@ -282,17 +360,22 @@ def run_own(app):
     if not g: raise Bad("Unknown game")
     if not shutil.which("umu-run"): raise Bad("umu-launcher is missing, see Tools")
     tool = next((t["path"] for t in installed() if t["name"] == g.get("tool")), "")
+    if g.get("tool") and not tool: note(g["name"], f"{g['tool']} is gone, so it starts with the newest one there is")
+    if not Path(g["exe"]).is_file(): raise Bad("The program is gone. Was it moved?")
     prefix = Path(g["prefix"]); prefix.mkdir(parents=True, exist_ok=True)
+    if shutil.disk_usage(prefix).free < 2_000_000_000 and not (prefix / "user.reg").exists(): note(g["name"], "The disk is almost full. Its Windows needs about 1 GB"); raise Bad("The disk is almost full")
     more, lead, args = split_options(g.get("options", ""))
     e = {**os.environ, "WINEPREFIX": str(prefix), "GAMEID": "umu-default", **({"PROTONPATH": tool} if tool else {}), **more}
     if not (prefix / "user.reg").exists(): subprocess.run(["umu-run", ""], env=e, timeout=900)
     with contextlib.suppress(Bad): dress(prefix / "user.reg", g.get("look", True), round(scale() * 96))
     exe = ["msiexec", "/i", g["exe"]] if g["exe"].lower().endswith(".msi") else [g["exe"]]
-    began = time.time()
-    try: subprocess.run([*lead, "umu-run", *exe, *args], env=e, cwd=Path(g["exe"]).parent)
+    began = time.time(); code = 0
+    try: code = subprocess.run([*lead, "umu-run", *exe, *args], env=e, cwd=Path(g["exe"]).parent).returncode
+    except FileNotFoundError as x: note(g["name"], f"{x.filename} is not installed. Take it out of the launch options, or install it under Tools"); raise Bad(f"{x.filename} is not installed")
     finally:
-        b = book()
-        if app[4:] in b: b[app[4:]].update(played=int(time.time()), seconds=b[app[4:]].get("seconds", 0) + int(time.time() - began)); keep_book(b)
+        with edit() as b:
+            if app[4:] in b: b[app[4:]].update(played=int(time.time()), seconds=b[app[4:]].get("seconds", 0) + int(time.time() - began))
+    if code > 0 and time.time() - began < 20: note(g["name"], "It closed right away. Try another Proton for it in Ararya Game, or take out its launch options")
     return {"done": True}
 
 
@@ -363,8 +446,7 @@ DISCS = {".iso", ".chd", ".cue", ".bin", ".img", ".cso", ".pbp", ".m3u", ".ecm",
 
 
 def sony():
-    try: t = json.loads(read(SONY) or "{}")
-    except ValueError: t = {}
+    t = table(SONY)
     return {"folders": t.get("folders", []), "played": t.get("played", {})}
 
 
@@ -477,11 +559,11 @@ def consoles():
 
 
 def folder(path, add_=True):
-    p = Path(urllib.parse.unquote(path[7:]) if path.startswith("file://") else path); t = sony()
-    if not add_: t["folders"] = [f for f in t["folders"] if f != str(p)]
-    elif not p.is_dir() or p in (Path("/"), HOME): raise Bad("Choose the folder with the games in it, not everything")
-    elif str(p) not in t["folders"]: t["folders"].append(str(p))
-    write(SONY, json.dumps(t, indent=1)); return {"done": True}
+    p = Path(urllib.parse.unquote(path[7:]) if path.startswith("file://") else path)
+    if add_ and (not p.is_dir() or p in (Path("/"), HOME, Path("/home"), Path("/usr"), Path("/mnt"), Path("/run/media"))): raise Bad("Choose the folder with the games in it, not everything")
+    with alone(SONY):
+        t = sony(); t["folders"] = [f for f in t["folders"] if f != str(p)] + ([str(p)] if add_ else []); write(SONY, json.dumps(t, indent=1))
+    return {"done": True}
 
 
 def run_sony(app):
@@ -491,8 +573,8 @@ def run_sony(app):
     if not exe: raise Bad(f"{CONSOLES[g['kind']]['emulator']} is missing, see Shops")
     try: subprocess.run([exe, *CONSOLES[g["kind"]]["args"](g)])
     finally:
-        t = sony(); p = t["played"].get(app, {}); t["played"][app] = {"played": int(time.time()), "seconds": p.get("seconds", 0) + int(time.time() - began)}
-        write(SONY, json.dumps(t, indent=1))
+        with alone(SONY):
+            t = sony(); p = t["played"].get(app, {}); t["played"][app] = {"played": int(time.time()), "seconds": p.get("seconds", 0) + int(time.time() - began)}; write(SONY, json.dumps(t, indent=1))
     return {"done": True}
 
 
@@ -520,14 +602,13 @@ def save(changes, restart=False):
     needs = bool(games) or "default" in changes
     steam, playing, _ = busy()
     if needs and not playing and steam and not restart: return {"ask": "steam"}
-    b = book()
     for app, c in others.items():
-        if app[:4] == "own:": b[app[4:]].update({k: c[k] for k in ("tool", "options") if k in c})
+        if app[:4] == "own:":
+            with edit() as b: b[app[4:]].update({k: c[k] for k in ("tool", "options") if k in c})
         elif "tool" in c:
             heroic_save(app.split(":", 2)[2], tools.get(c["tool"]))
             if c["tool"]:
                 with contextlib.suppress(Bad): look(app, True)
-    if any(a[:4] == "own:" for a in others): keep_book(b)
     if not needs: return {"done": True, "restarted": False}
     if playing: raise Bad("A game is running. Close it first, then save.")
     if steam:
@@ -565,7 +646,8 @@ def save(changes, restart=False):
 
 
 def keep(f, tree):
-    old = f.with_name(f.name + ".before-ararya")
+    old, first = f.with_name(f.name + ".before-ararya"), f.with_name(f.name + ".first-ararya")
+    if not first.exists() and not old.exists(): shutil.copy2(f, first)       # how it was before Ararya ever touched it
     shutil.copy2(f, old)
     text = dump(tree)
     if parse(text) != tree: raise Bad("Steam's settings could not be written safely, so nothing was changed")
@@ -632,9 +714,10 @@ def dress(f, on, dpi):
 
 def look(app, on):
     if app[:4] == "own:":        # put in at every start
-        b = book()
-        if app[4:] not in b: raise Bad("Unknown game")
-        b[app[4:]]["look"] = on; keep_book(b); return {"done": True}
+        with edit() as b:
+            if app[4:] not in b: raise Bad("Unknown game")
+            b[app[4:]]["look"] = on
+        return {"done": True}
     if app[:7] == "heroic:":
         g = heroic_games(set(), 96).get(app); prefix = Path(g["prefix"]) if g and g["prefix"] else None
     else: prefix = next((p for lib in libraries() if (p := lib / "steamapps/compatdata" / app / "pfx").is_dir()), None) if app.isdigit() else None
@@ -805,7 +888,7 @@ def perf():
 def main():
     what, *a = sys.argv[1:] or ["state"]
     try:
-        r = {"state": state, "save": lambda: save(json.loads(a[0]), "restart" in a[1:]), "look": lambda: look(a[0], a[1] == "on"), "play": lambda: play(a[0]), "add": lambda: add(*a[:2]), "forget": lambda: forget(a[0]), "run": lambda: (run_sony if a[0][:3] == "ps:" else run_own)(a[0]), "folder": lambda: folder(a[0]), "unfolder": lambda: folder(a[0], False), "tools": lambda: {"tools": installed(True)}, "catalog": lambda: catalog("fresh" in a),
+        r = {"state": state, "save": lambda: save(json.loads(a[0]), "restart" in a[1:]), "look": lambda: look(a[0], a[1] == "on"), "play": lambda: play(a[0]), "add": lambda: add(*a[:2]), "forget": lambda: forget(a[0], "all" in a[1:]), "stop": lambda: stop(a[0]), "set": lambda: change(a[0], json.loads(a[1])), "run": lambda: (run_sony if a[0][:3] == "ps:" else run_own)(a[0]), "folder": lambda: folder(a[0]), "unfolder": lambda: folder(a[0], False), "tools": lambda: {"tools": installed(True)}, "catalog": lambda: catalog("fresh" in a),
              "get": lambda: get(a[0], a[1]), "drop": lambda: drop(a[0]), "perf": perf, "mangohud": lambda: mangohud(json.loads(a[0])), "gamemode": lambda: gamemode(json.loads(a[0]))}[what]()
     except (Bad, OSError, ValueError, LookupError, subprocess.SubprocessError) as e:
         r = {"error": str(e) if isinstance(e, Bad) else f"That did not work: {e}"}

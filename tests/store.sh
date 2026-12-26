@@ -64,6 +64,8 @@ flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.f
 flatpak install -y flathub org.gimp.GIMP
 flatpak install -y flathub org.gimp.GIMP
 flatpak uninstall -y org.a.Player" ] && ok "installs and removes, and adds Flathub once" || { cat "$T/did"; no commands; }
+mkdir -p "$HOME/.var/app/org.a.Player"; head -c 50000 /dev/zero > "$HOME/.var/app/org.a.Player/save"; s goes flatpak:org.a.Player; is "says what a Flatpak app saved" 'd["saved"] > 40000' True
+: > "$T/did"; s drop flatpak org.a.Player all && grep -q "uninstall -y --delete-data org.a.Player" "$T/did" && ok "and takes it along when you want that" || no data
 s bring aur spotify && no "aur by the assistant" || ok "the assistant cannot build from the AUR"
 touch "$T/bad"; s get own donat && no "wrong checksum" || { [ -z "$(find "$T/my data" -type f)" ] && ok "Donat with a wrong checksum is not installed" || no leftover; }; rm "$T/bad"
 if [ "$(uname -m)" = x86_64 ]; then

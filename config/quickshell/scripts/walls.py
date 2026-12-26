@@ -42,15 +42,17 @@ def spot(path):
 
 def catalog():
     f = CACHE / "catalog.json"
+    try: known = json.loads(f.read_text())
+    except (OSError, ValueError): f.unlink(missing_ok=True)            # cut off while it was written: fetch it again
     if f.exists() and time.time() - f.stat().st_mtime < 7 * 86400:
-        rows = json.loads(f.read_text())
+        rows = known
     else:
         try:
             tree = json.loads(body(ask(f"{API}/repos/{REPO}/git/trees/main?recursive=1")))["tree"]
         except (Bad, ValueError, KeyError):
             if not f.exists(): raise
             tree = None
-        if tree is None: rows = json.loads(f.read_text())
+        if tree is None: rows = known
         else:
             rows, seen = [], set()
             for x in tree:
@@ -59,7 +61,7 @@ def catalog():
                 seen.add(name)
                 rows.append({"path": x["path"], "size": x["size"], "name": re.sub(r"[-_\s]+", " ", re.sub(r"(?<=[a-z])(?=[A-Z])", " ", Path(name).stem)).strip().capitalize()})
             rows.sort(key=lambda r: r["name"].lower())
-            CACHE.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(rows))
+            CACHE.mkdir(parents=True, exist_ok=True); new = f.with_suffix(".new"); new.write_text(json.dumps(rows)); new.replace(f)
     for r in rows: r["file"] = str(spot(r["path"])); r["have"] = os.path.exists(r["file"])
     return rows
 

@@ -347,6 +347,7 @@ AppWindow {
                     visible: Ways.on("wine"); title: "DirectX through Vulkan"; note: Ways.trouble.wine || (Ways.busy("wine") ? (Ways.going("wine")?.words ?? "One moment") : "DXVK and VKD3D-Proton, for programs opened with Wine. Turn it off when a program stays black. Proton always has them")
                     Toggle { visible: !Ways.busy("wine"); anchors.verticalCenter: parent.verticalCenter; on: win.info.direct; onToggled: Ways.direct(win.info.direct ? "off" : "on") }
                 }
+                SetRow { title: "Something hangs"; note: "Closes every Windows program at once, also one without a window. What was not saved is lost"; Sure { icon: "cancel"; plain: "Close all"; ask: "Yes, close all"; onAgreed: win.run(r => win.news = r.closed ? "Closed" : "Nothing was running", "quit") } }
                 SetRow { visible: !win.info.tricks; title: "Missing parts"; note: "winetricks fetches what a program lacks, such as Visual C++"; Btn { icon: "download"; word: "Install"; onClicked: win.need(["winetricks"]) } }
             }
             Group {

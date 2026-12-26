@@ -138,8 +138,9 @@ def place(files, folder):
         raise Bad("No fonts in there")
     for f, family in good:
         to = MINE / (folder or re.sub(r"[^\w -]", "", family).strip() or "Font")
-        to.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(f, to / Path(f).name)
+        to.mkdir(parents=True, exist_ok=True); at = to / Path(f).name; n = 2; new = Path(f).read_bytes()
+        while at.exists() and at.read_bytes() != new and check(at) != family: at = to / f"{Path(f).stem}-{n}{Path(f).suffix}"; n += 1
+        part_ = at.with_name("." + at.name + ".new"); part_.write_bytes(new); part_.replace(at)       # never half a font
         if family not in names: names.append(family)
     return names
 
@@ -163,7 +164,7 @@ def install(paths):
                 if not files: raise Bad(f"No fonts in {p.name}")
                 names += place(files, "")
         elif p.suffix.lower() in KINDS: names += place([p], "")
-        else: raise Bad(f"{p.name} is not a font. Use ttf, otf, ttc or a zip with them")
+        else: raise Bad(f"{p.name} is packed. Unpack it first, then drop the folder here" if re.search(r"(?i)\.(7z|rar|tar|t?[gx]z|bz2|zst)$", p.name) else f"{p.name} is made for web pages. Look for the ttf or otf of it" if re.search(r"(?i)\.(woff2?|eot)$", p.name) else f"{p.name} is not a font. Use ttf, otf, ttc or a zip with them")
     if not names: raise Bad("No fonts in there")
     refresh()
     return {"families": sorted(set(names))}
@@ -179,6 +180,8 @@ def remove(family):
     if r.returncode: raise Bad(r.stderr.strip() or "Could not move it to the trash")
     for d in {Path(f).parent for f in files}:
         if d != DATA / "fonts" and d.is_relative_to(MINE) and d != MINE and not any(d.iterdir()): d.rmdir()
+    for role, name in chosen().items():
+        if name == family: default(role, "")          # apps go back to the usual one
     refresh()
     return {"families": [family, *others]}
 

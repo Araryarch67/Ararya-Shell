@@ -42,12 +42,18 @@ AppWindow {
                 anchors { top: dial.bottom; topMargin: 22; horizontalCenter: parent.horizontalCenter } width: parent.width; height: 48
                 Row {
                     visible: !Focus.phase; anchors.centerIn: parent; spacing: 16
+                    Row {
+                        anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                        IconButton { implicitWidth: 40; implicitHeight: 40; icon: "remove"; size: 20; enabled: f.pick > 5; onClicked: f.pick = Math.max(5, f.pick - 5) }
+                        IconButton { implicitWidth: 40; implicitHeight: 40; icon: "add"; size: 20; enabled: f.pick < 180; onClicked: f.pick = Math.min(180, f.pick + 5) }
+                    }
                     Chips { anchors.verticalCenter: parent.verticalCenter; width: 300; options: [15, 25, 45, 60].map(n => ({ name: n + " min", value: n })); value: f.pick; onPicked: v => f.pick = v }
                     Btn { anchors.verticalCenter: parent.verticalCenter; implicitHeight: 46; radius: 23; main: true; icon: "play_arrow"; word: "Start"; onClicked: Focus.start(f.pick) }
                 }
                 Row {
                     visible: Focus.phase !== ""; anchors.centerIn: parent; spacing: 10
                     Btn { implicitHeight: 46; radius: 23; main: true; icon: Focus.paused ? "play_arrow" : "pause"; word: Focus.paused ? "Continue" : "Pause"; onClicked: Focus.pause() }
+                    Btn { implicitHeight: 46; radius: 23; icon: "more_time"; word: "5 minutes more"; onClicked: Focus.more(5) }
                     Btn { implicitHeight: 46; radius: 23; icon: "stop"; word: Focus.on ? "Give up" : "Skip the break"; onClicked: Focus.stop() }
                 }
             }
@@ -55,7 +61,7 @@ AppWindow {
                 visible: Focus.missed.length === 0
                 anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter } spacing: 12
                 Repeater {
-                    model: [{ n: Score.keep.lastDay === Score.today() ? Score.keep.dayRounds : 0, w: "rounds today" }, { n: Score.keep.lastDay === Score.today() ? Score.keep.dayFocus : 0, w: "minutes today" }, { n: Score.keep.streak, w: "days in a row" }]
+                    model: [{ n: Score.keep.lastDay === Score.today() ? Score.keep.dayRounds : 0, w: "rounds today" }, { n: Score.keep.lastDay === Score.today() ? Score.keep.dayFocus : 0, w: "minutes today" }, { n: Score.streak, w: "days in a row" }]
                     Rectangle {
                         id: fact
                         required property var modelData
@@ -116,12 +122,15 @@ AppWindow {
                     id: set
                     required property var modelData
                     required property int index
+                    property bool sure: false
+                    Timer { running: set.sure; interval: 4000; onTriggered: set.sure = false }
                     width: sets.width; height: apps.height + 74; radius: 24; color: Theme.card
                     Enter { of: set; order: set.index; dy: 34; fade: false }
                     Label { x: 22; y: 20; width: parent.width - 260; elide: Text.ElideRight; text: set.modelData.name; bold: true; font.pixelSize: Theme.px(17) }
                     Row {
                         anchors { right: parent.right; rightMargin: 16; top: parent.top; topMargin: 14 } spacing: 8
-                        IconButton { implicitWidth: 34; implicitHeight: 34; icon: "delete"; size: 18; enabled: !Stages.busy; onClicked: Stages.run("delete", set.modelData.name) }
+                        IconButton { visible: !set.sure; implicitWidth: 34; implicitHeight: 34; icon: "delete"; size: 18; enabled: !Stages.busy; onClicked: set.sure = true }
+                        Btn { visible: set.sure; danger: true; icon: "delete"; word: "Delete it?"; onClicked: Stages.run("delete", set.modelData.name) }
                         Btn { main: true; icon: "play_arrow"; word: "Open"; opacity: Stages.busy ? 0.5 : 1; onClicked: Stages.run("open", set.modelData.name) }
                     }
                     Flow {

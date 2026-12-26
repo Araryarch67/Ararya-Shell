@@ -39,6 +39,11 @@ def run(*cmd, stdin=None):
     return r.stdout
 
 
+def plain(text):
+    """a name from a disk is somebody else's text: no line breaks, nothing invisible"""
+    return " ".join("".join(c if c.isprintable() else " " for c in text or "").split())
+
+
 def every(node):
     yield node
     for c in node.get("children") or []: yield from every(c)
@@ -47,6 +52,27 @@ def every(node):
 def read(path):
     try: return Path(path).read_text()
     except OSError: return ""
+
+
+def health():
+    """What the disks say about themselves, asked through udisks: serial number -> state in words, temperature, hours"""
+    try: got = json.loads(subprocess.run(["busctl", "--json=short", "--timeout=3", "call", "org.freedesktop.UDisks2", "/org/freedesktop/UDisks2", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects"], capture_output=True, text=True, timeout=5).stdout)["data"][0]
+    except (OSError, ValueError, LookupError, subprocess.SubprocessError): return {}
+    out = {}
+    for faces in got.values():
+        name = faces.get("org.freedesktop.UDisks2.Drive", {}).get("Serial", {}).get("data", "").strip()
+        if not name: continue
+        ata, nvme = (faces.get("org.freedesktop.UDisks2." + n, {}) for n in ("Drive.Ata", "NVMe.Controller"))
+        val = lambda d, k: d.get(k, {}).get("data")
+        if val(nvme, "SmartUpdated"):
+            bad = [w for w in val(nvme, "SmartCriticalWarning") or []]
+            out[name] = {"ok": not bad, "warm": round(val(nvme, "SmartTemperature") - 273) if val(nvme, "SmartTemperature") else None, "hours": val(nvme, "SmartPowerOnHours"),
+                "word": "" if not bad else "It is running out of spare space" if "spare" in bad else "It is too hot" if "temperature" in bad else "It can only be read now" if "readonly" in bad else "It reports that it wears out"}
+        elif val(ata, "SmartUpdated"):
+            worn = val(ata, "SmartNumBadSectors") or 0
+            out[name] = {"ok": not val(ata, "SmartFailing") and worn < 1, "warm": round(val(ata, "SmartTemperature") - 273.15) if val(ata, "SmartTemperature") else None, "hours": (val(ata, "SmartPowerOnSeconds") or 0) // 3600,
+                "word": "It says it will fail soon" if val(ata, "SmartFailing") else f"{worn} damaged spots were found" if worn > 0 else ""}
+    return out
 
 
 def booted():
@@ -63,6 +89,7 @@ def snapshot():
     data = json.loads(run("lsblk", "-J", "-b", "-o", cols))["blockdevices"]
     kept = ours()
     table = [l.split()[0] for l in read(FSTAB).splitlines() if l.strip() and not l.lstrip().startswith("#")]
+    table += [os.path.realpath(t) for t in table if t.startswith("/dev/")]          # also /dev/disk/by-uuid/... and the like
     start = booted()
     multi = {p.name for d in Path("/sys/fs/btrfs").glob("*/devices") for p in d.iterdir()} if Path("/sys/fs/btrfs").exists() else set()
     disks = []
@@ -76,20 +103,20 @@ def snapshot():
             names = {p["path"], f"UUID={p['uuid']}", f"PARTUUID={p['partuuid']}", f"LABEL={p['label']}", f"PARTLABEL={p['partlabel']}"}
             lock = ("Used as swap right now" if "[SWAP]" in mounts else
                     "Your system runs from here" if "/" in mounts else
-                    "In use by your system" if any(not m.startswith(OURS) for m in mounts) else
-                    "Holds an open encrypted or LVM volume" if p.get("children") else
-                    "Part of a RAID, LVM or ZFS set" if p["fstype"] in ("LVM2_member", "linux_raid_member", "zfs_member") else
-                    "Part of a mounted btrfs volume" if p["name"] in multi and not mounts else
+                    "Your system uses it" if any(not m.startswith(OURS) for m in mounts) else
+                    "Something inside it is open" if p.get("children") else
+                    "It belongs together with other disks (RAID, LVM or ZFS)" if p["fstype"] in ("LVM2_member", "linux_raid_member", "zfs_member") else
+                    "It is part of a larger volume that is in use" if p["name"] in multi and not mounts else
                     "This computer starts from here" if start and (p["partuuid"] or "").lower() == start else
-                    "Listed in /etc/fstab" if any(t.replace('"', "") in names for t in table) else "")
-            parts.append({"n": p["partn"], "path": p["path"], "start": p["start"], "size": p["size"] // SECTOR, "fs": p["fstype"] or "", "label": p["label"] or p["partlabel"] or "",
+                    "The computer opens it at every start" if any(t.replace('"', "") in names for t in table) else "")
+            parts.append({"n": p["partn"], "path": p["path"], "start": p["start"], "size": p["size"] // SECTOR, "fs": p["fstype"] or "", "label": plain(p["label"] or p["partlabel"]),
                 "uuid": p["uuid"] or "", "partuuid": p["partuuid"] or "", "esp": (p["parttype"] or "").lower() == ESP, "used": int(p["fsused"]) if p["fsused"] else None,
                 "mounts": mounts, "always": kept.get(p["uuid"], ""), "keeps": p["fstype"] in KEEPS and bool(p["uuid"]), "lock": lock, "grows": p["fstype"] in GROWS})
         parts.sort(key=lambda p: p["start"])
         fixed = ("Read only" if d["ro"] else "Uses the whole disk without partitions" if not parts and (d["fstype"] or any(m for m in d["mountpoints"])) else
                  "Has no partition table" if not d["pttype"] else "Uses an old MBR table, so partitions can only be formatted" if d["pttype"] != "gpt" else
                  "Has 4K sectors, which are not supported yet" if d["log-sec"] != SECTOR else "")
-        disks.append({"path": d["path"], "name": (d["model"] or d["name"]).strip(), "serial": d["serial"] or "", "ptuuid": d["ptuuid"] or "", "table": d["pttype"] or "", "size": total,
+        disks.append({"path": d["path"], "name": plain(d["model"] or d["name"]), "serial": d["serial"] or "", "ptuuid": d["ptuuid"] or "", "table": d["pttype"] or "", "size": total,
             "first": MIB, "last": (total - 34) // MIB * MIB if d["pttype"] == "gpt" else total, "bus": d["tran"] or "", "removable": bool(d["rm"]) or d["tran"] == "usb",
             "fixed": fixed, "format": d["pttype"] in ("gpt", "dos") and not d["ro"], "parts": parts})
     return {"disks": disks, "make": [k for k, v in MAKE.items() if shutil.which(v[0], path="/usr/bin:/usr/sbin")]}
@@ -112,6 +139,7 @@ def check(plan):
         if any(p["start"] < end and start < p["start"] + p["size"] for n, p in now.items() if n != but): raise Stop("Partitions would overlap")
     for i, op in enumerate(plan["ops"]):
         do = op["do"]
+        if any(type(op[k]) is not int for k in ("n", "start", "size") if op.get(k) is not None): raise Stop("The plan can not be read")
         if do not in ("delete", "format", "create", "grow"): raise Stop("Unknown step")
         if disk["fixed"] and not (do == "format" and disk["format"]): raise Stop(disk["fixed"])
         if do != "create" and op["n"] not in now: raise Stop("A partition in the plan does not exist")
@@ -168,7 +196,9 @@ def mounted(path): return subprocess.run(["findmnt", "-rno", "TARGET", "--source
 
 
 def let_go(path):
-    for target in mounted(path): run("umount", re.sub(r"\\x([0-9a-f]{2})", lambda m: chr(int(m[1], 16)), target))
+    for target in mounted(path):
+        try: run("umount", re.sub(r"\\x([0-9a-f]{2})", lambda m: chr(int(m[1], 16)), target))
+        except Stop as e: raise reason(str(e))
 
 
 class At:
@@ -323,7 +353,8 @@ def always(dev, how):
         while any(len(l.split()) > 1 and l.split()[1] == at for l in lines) or os.path.isdir(at) and os.listdir(at): at = f"{ROOM}/{name}-{n}"; n += 1
     kind = "ntfs3" if p["fs"] == "ntfs" and any(Path("/usr/lib/modules").glob("*/kernel/fs/ntfs3")) else p["fs"]
     mine = [f"uid={uid}", f"gid={gid}", "umask=022"] if p["fs"] in ("ntfs", "exfat", "vfat") else []
-    options = ",".join((["ro"] if how == "ro" else ["rw"]) + mine + (["windows_names"] if kind == "ntfs3" and how != "ro" else []))
+    # like udisks: nothing on it may give rights on this computer
+    options = ",".join((["ro"] if how == "ro" else ["rw"]) + ["nosuid", "nodev"] + mine + (["windows_names"] if kind == "ntfs3" and how != "ro" else []))
     for m in p["mounts"]:
         try: run("umount", m)
         except Stop as e: raise reason(str(e))
@@ -333,6 +364,7 @@ def always(dev, how):
         try: os.rmdir(at)
         except OSError: pass
         raise reason(str(e), p["fs"])
+    if not re.fullmatch(r"[A-Za-z0-9-]{4,64}", p["uuid"]): raise Stop("This one can not be kept")
     out += [f"{MARK}{p['label'] or at.split('/')[-1]}", f"UUID={p['uuid']} {at} {kind} {options},nofail,x-systemd.device-timeout=10s 0 0"]
     try: write_fstab(before, out)
     except (Stop, OSError):
@@ -343,10 +375,12 @@ def always(dev, how):
 def write_fstab(before, lines):
     keep = Path(os.environ.get("ARARYA_KEEP") or "/var/backups/ararya-disks"); keep.mkdir(parents=True, exist_ok=True, mode=0o700)
     (keep / f"fstab-{time.strftime('%Y%m%d-%H%M%S')}").write_text(before)
-    new = FSTAB + ".ararya"; Path(new).write_text("\n".join(lines) + "\n"); os.chmod(new, 0o644)
+    to = os.path.realpath(FSTAB); new = to + ".ararya"
+    with open(new, "w") as f: f.write("\n".join(lines) + "\n"); f.flush(); os.fsync(f.fileno())
+    os.chmod(new, 0o644)
     fine = lambda f: subprocess.run(["findmnt", "--verify", "--tab-file", f], capture_output=True).returncode == 0
     if fine(FSTAB) and not fine(new): os.unlink(new); raise Stop("The new /etc/fstab would not be right, so the old one stays")
-    os.replace(new, FSTAB); subprocess.run(["systemctl", "daemon-reload"], capture_output=True)
+    os.replace(new, to); subprocess.run(["systemctl", "daemon-reload"], capture_output=True)
 
 
 def one(a):
@@ -371,7 +405,10 @@ def say(**what):
 
 
 def main():
-    if sys.argv[1:] == ["list"]: print(json.dumps(snapshot())); return 0
+    if sys.argv[1:] == ["list"]:
+        got, well = snapshot(), health()
+        for d in got["disks"]: d["health"] = well.get(d["serial"].strip()) if d["serial"] else None
+        print(json.dumps(got)); return 0
     if len(sys.argv) > 2 and sys.argv[1] in ("mount", "unmount", "unlock", "always"):
         try: say(done=True, **one(sys.argv[1:])); return 0
         except (Stop, OSError, KeyError) as e: say(error=str(e), dirty=isinstance(e, Dirty)); return 1
@@ -382,7 +419,7 @@ def main():
         plan = json.loads(sys.argv[2])
         carry_out(plan, check(plan))
     except (Stop, KeyError, TypeError, ValueError, OSError) as e:
-        say(error=str(e) if isinstance(e, Stop) else f"{type(e).__name__}: {e}")
+        say(error=str(e) if isinstance(e, Stop) else "Something unexpected happened", detail="" if isinstance(e, Stop) else f"{type(e).__name__}: {e}")
         return 1
     say(done=True)
     return 0

@@ -14,6 +14,7 @@ Column {
     readonly property var live: !p?.on ? null : wifi ? Net.state.wifi : Net.state.wired.find(w => w.uuid === uuid) ?? null
     readonly property string secret: Net.secrets[uuid] ?? ""
     property bool sure: false
+    property bool code: false
     property string ip: p?.ip ?? "auto"
     readonly property var fast: [{ name: "Automatic", value: "" }, { name: "Cloudflare", value: "1.1.1.1 1.0.0.1" }, { name: "Google", value: "8.8.8.8 8.8.4.4" }, { name: "Quad9", value: "9.9.9.9 149.112.112.112" }, { name: "AdGuard", value: "94.140.14.14 94.140.15.15" }]
     width: parent?.width ?? 0
@@ -56,6 +57,12 @@ Column {
         Btn { visible: root.secret !== ""; icon: "content_copy"; word: "Copy"; onClicked: Quickshell.execDetached(["wl-copy", "--sensitive", "--", root.secret]) }
         Btn { icon: "edit"; word: "Change"; onClicked: root.again() }
     }
+    SetRow {
+        visible: root.wifi && !(root.p?.sec ?? "").startsWith("eap")
+        title: "Let a phone join"; note: "A code for its camera, so nobody has to type the password"
+        Btn { icon: root.code ? "expand_less" : "qr_code_2"; word: root.code ? "Hide" : "Show the code"; onClicked: { root.code = !root.code; if (root.code && !root.secret) Net.go("password", { uuid: root.uuid }); } }
+    }
+    Loader { width: root.width; active: root.code && (root.secret !== "" || ["open", "owe"].includes(root.p?.sec ?? "")); visible: active; sourceComponent: WifiCode { ssid: root.p?.ssid ?? ""; sec: root.p?.sec ?? "psk"; password: root.secret; hidden: root.p?.hidden ?? false } }
     Item {
         width: root.width; height: 54
         Row {

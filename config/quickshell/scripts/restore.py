@@ -9,7 +9,7 @@ because an old system does not start with a newer kernel."""
 import contextlib, fcntl, filecmp, json, os, re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 
-INDEX, STORE, KEEP = Path("/var/lib/ararya/restore.json"), "@ararya-snapshots", 8
+INDEX, STORE, KEEP = Path("/var/lib/ararya/restore.json"), "@ararya-snapshots", {"auto": 8, "before": 3}
 HOOK, HOME = Path("/etc/pacman.d/hooks/10-ararya-snapshot.hook"), Path("/usr/local/lib/ararya/restore.py")
 BOOT = ("vmlinuz*", "initramfs-*", "*-ucode.img", "EFI/Linux/*.efi")
 HOOK_TEXT = f"""# Written by Ararya Restore
@@ -71,7 +71,7 @@ def infos(at):
 def index(at, base=Path("/"), **more):
     f = base / INDEX.relative_to("/")
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"items": infos(at), **more})); f.chmod(0o644)
+    t = f.with_suffix(".new"); t.write_text(json.dumps({"items": infos(at), **more})); t.chmod(0o644); t.replace(f)
 
 
 def apart(): return subprocess.run(["mountpoint", "-q", "/boot"]).returncode == 0
@@ -98,7 +98,8 @@ def make(at, kind, note):
         (d / "info.json").write_text(json.dumps({"id": now, "time": int(time.time()), "kind": kind, "note": note[:80], "kernel": os.uname().release}))
     except BaseException:
         remove(at, now); raise
-    for i in [i for i in infos(at) if i["kind"] == "auto"][KEEP:]: remove(at, i["id"])
+    for k, n in KEEP.items():
+        for i in [i for i in infos(at) if i["kind"] == k][n:]: remove(at, i["id"])
     return now
 
 
@@ -160,9 +161,10 @@ def restore(at, sub, one):
 
 
 def main():
-    what, arg = sys.argv[1], (sys.argv[2:] or [""])[0]
+    what, arg = (sys.argv[1:] or [""])[0], (sys.argv[2:] or [""])[0]
     if what == "list":
-        out = {"items": [], "on": HOOK.exists(), "why": "", "went": 0, "to": 0}
+        out = {"items": [], "on": HOOK.exists(), "why": "", "went": 0, "to": 0, "old": False}
+        with contextlib.suppress(OSError): out["old"] = HOOK.exists() and HOME.read_text() != Path(__file__).read_text()
         try: root()
         except Stop as e: out["why"] = str(e)
         with contextlib.suppress(OSError, ValueError): out.update(json.loads(INDEX.read_text()))

@@ -243,8 +243,10 @@ def create(name, m):
     m = clean(m, True)
     fit(name); at = ROOT / name
     if not m["iso"]: raise Stop("Choose an ISO file first")
+    if not (FW / "OVMF_VARS.4m.fd").is_file(): raise Stop("The firmware is missing. Install edk2-ovmf first")
     ROOT.mkdir(parents=True, exist_ok=True)
-    at.mkdir()
+    if shutil.disk_usage(ROOT).free < 12 * GB: raise Stop("The disk is almost full. A new system needs at least 12 GB")
+    at.mkdir(mode=0o700)               # what is in a machine is for you alone
     try:
         subprocess.run(["chattr", "+C", str(at)], capture_output=True)       # btrfs: no copy-on-write for disk images
         with open(at / "disk.img", "wb") as f: f.truncate(m["disk"] * GB)      # takes room only as it fills up
@@ -295,6 +297,8 @@ def start(name):
     if virsh("domstate", name).startswith(("running", "paused")): raise Stop("It is running in virt-manager. Shut it down there first")
     if not os.access("/dev/kvm", os.R_OK | os.W_OK): raise Stop("Virtualization is off. Turn on VT-x or SVM in the BIOS")
     if m["ram"] * GB > free() - GB // 2: raise Stop(f"It wants {m['ram']} GB of memory and {free() / GB:.1f} GB is free. Close something, or give it less")
+    if not (ROOT / name / "disk.img").is_file(): raise Stop("The disk of this machine is gone")
+    if shutil.disk_usage(ROOT).free < GB: raise Stop("Less than 1 GB is free on this computer. Make room first, or the machine can lose what it writes")
     c = card() if m["gpu"] else None
     if c:
         if c["state"] != "ready": raise Stop("The graphics card is still with Linux. Set it aside on the Graphics card page first")
@@ -307,20 +311,26 @@ def start(name):
     if len(str(run / "tpm")) > 100: raise Stop("The name is too long")
     shutil.rmtree(run, ignore_errors=True); run.mkdir(parents=True, mode=0o700)
     (ROOT / name / "tpm").mkdir(exist_ok=True)
-    subprocess.run(["swtpm", "socket", "--tpm2", "--tpmstate", f"dir={ROOT / name / 'tpm'}", "--ctrl", f"type=unixio,path={run / 'tpm'}", "--terminate", "--daemon"], check=True, capture_output=True)
+    subprocess.run(["swtpm", "socket", "--tpm2", "--tpmstate", f"dir={ROOT / name / 'tpm'}", "--ctrl", f"type=unixio,path={run / 'tpm'}", "--terminate", "--daemon", "--pid", f"file={run / 'swtpm.pid'}"], check=True, capture_output=True)
     log = open(run / "log", "w")
     env = os.environ | {"GDK_BACKEND": "wayland" if os.environ.get("WAYLAND_DISPLAY") else "x11"}
+    def chip():
+        """the TPM waits for a machine that never came"""
+        with contextlib.suppress(OSError, ValueError):
+            n = int(text(run / "swtpm.pid"))
+            if b"swtpm" in Path(f"/proc/{n}/cmdline").read_bytes(): os.kill(n, signal.SIGTERM)
     p = subprocess.Popen(command(name, m, run, c), stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, env=env)
     t = time.time()
     while time.time() - t < 30:
         if p.poll() is not None:
+            chip()
             said = [l for l in text(run / "log").splitlines() if "warning" not in l.lower()]
             if any("write\" lock" in l for l in said): raise Stop("Its disk is in use. Is it running in virt-manager?")
             raise Stop("It did not start: " + re.sub(r"^qemu-system-x86_64: ", "", said[-1] if said else "no reason given")[:220])
         with contextlib.suppress(OSError, ValueError, Stop):
             ask(name, {"execute": "query-status"}); break
         time.sleep(.2)
-    else: p.kill(); raise Stop("It did not answer in time")
+    else: p.kill(); chip(); raise Stop("It did not answer in time")
     # Windows discs wait for a key before they boot
     if m["fresh"] and m["iso"] and m["kind"].startswith("windows"):
         for _ in range(14):
@@ -370,7 +380,7 @@ def main():
         if not m["disk"] < gb <= 4000: raise Stop("A disk can only grow")
         os.truncate(ROOT / name / "disk.img", gb * GB); write(name, m | {"disk": gb})
     elif what == "save":
-        m = off(name); at = ROOT / name / "saves" / str(int(time.time())); at.mkdir(parents=True)
+        m = off(name); at = ROOT / name / "saves" / str(int(time.time())); at.mkdir(parents=True, mode=0o700)
         try: state(ROOT / name, at); (at / "machine.json").write_text(json.dumps(m))
         except (OSError, subprocess.CalledProcessError): shutil.rmtree(at); raise Stop("This disk can not keep copies without doubling the room they take")
     elif what == "back":

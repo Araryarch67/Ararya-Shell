@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Installs and updates without a terminal. A job goes on when the window closes or the shell restarts, one after the other.
-  job.py start JSON        {title, cmd, dir, tag, only, ask}: only = programs that may run as root, ask = also ask what pacman always asks
+  job.py start JSON        {title, cmd, dir, tag, only, ask, plain}: only = programs that may run as root, plain = nothing may, ask = also ask what pacman always asks
   job.py watch             the jobs, as JSON, whenever something changes
   job.py answer ID TEXT    to what a program asked
   job.py stop ID | clear ID
@@ -15,18 +15,30 @@ BAR = re.compile(r"\[[#\-\sCco.=>]{4,}\]\s*(\d+)%|^\s*[#=O\-\s]*\s(\d+(?:\.\d+)?
 STEP = re.compile(r"^\(\s*(\d+)/(\d+)\)\s+(.+?)(?:\s{2,}.*|\s*\[.*|\.\.\.)?$")
 YES = re.compile(r"\[(Y/n|y/N|Y\|n|y\|N|yes/no)\][\s:?]*$", re.I)
 SURE = re.compile(r"Proceed with (installation|download)\? \[Y/n\]\s*$")
+# what went wrong, for people who do not read the output of pacman, and what the window can do about it
+WHY = [(r"unable to lock database", "Another program is installing something. If nothing is, press Repair", "unlock"),
+       (r"unknown trust|invalid or corrupted package|required key missing|signature from .* is (invalid|marginal)|keyring is not writable", "The signatures of the packages could not be checked. Repair gets the newest keys first", "keys"),
+       (r"not enough free disk space|no space left on device", "The disk is full. Make some room, then try again", "clean"),
+       (r"could not resolve host|temporary failure in name resolution|network is unreachable|failed to synchronize all databases", "The servers could not be reached. Is the internet on?", ""),
+       (r"failed retrieving file|failed to retrieve some files|returned error: 404|target not found", "The list of packages is too old for this. Update first, then try again", "arch"),
+       (r"conflicting files|exists in filesystem", "A file that belongs to no package is in the way. Details shows which one", ""),
+       (r"breaks dependency|could not satisfy dependencies|unresolvable package conflicts", "Some packages do not fit together right now. This often solves itself within a day", ""),
+       (r"a failure occurred in (build|prepare|package|check)|failed to build", "It could not be built on this computer. Its page on the AUR may say why", "")]
+def why(lines):
+    text = "\n".join(l for l in lines[-80:] if not l.startswith("# "))
+    return next(((w, f) for r, w, f in WHY if re.search(r, text, re.I)), None)
 DOING = ("installing", "upgrading", "reinstalling", "downgrading", "removing")
 
 
 class Job:
     def __init__(s, d):
         s.d = d; s.id = f"{time.time_ns():x}"; s.lines = []; s.part = ""; s.fresh = True; s.child = s.root = s.master = None; s.stopped = s.refused = False; s.lock = threading.RLock(); s.turn = threading.Lock(); s.wrote = 0
-        s.s = {"id": s.id, "title": str(d["title"]), "tag": d.get("tag", ""), "state": "waiting", "doing": "Waiting for the one before it", "part": -1, "ask": None, "sure": False, "time": time.time(), "end": 0, "code": 0}
+        s.s = {"id": s.id, "title": str(d["title"]), "tag": d.get("tag", ""), "state": "waiting", "doing": "Waiting for the one before it", "part": -1, "ask": None, "sure": False, "fix": "", "time": time.time(), "end": 0, "code": 0}
     def put(s, now=True, **k):
         with s.lock:
             s.s.update(k)
             if not now and time.time() - s.wrote < 0.2: s.late = True; return
-            s.late = False; s.wrote = time.time(); t = DIR / f"{s.id}.new"; t.write_text(json.dumps(s.s | {"log": s.lines[-400:]})); t.replace(DIR / f"{s.id}.json")
+            s.late = False; s.wrote = time.time(); t = DIR / f"{s.id}.new"; t.write_text(json.dumps(s.s | {"log": s.lines[-400:], "job": s.d})); t.replace(DIR / f"{s.id}.json")
 
     # ---- what the program prints
     def line(s, t, soft):
@@ -74,6 +86,7 @@ class Job:
             except (OSError, ValueError): return False
         return False
     def unlock(s):
+        if s.d.get("plain"): s.lines.append("Something in it asked for administrator rights. It did not get them, because this job needs none"); return False
         if s.root: return True
         if s.refused: return False
         a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET); s.put(doing="Waiting for your password")
@@ -113,6 +126,7 @@ class Job:
             with c:
                 try: m = json.loads(c.recv(20_000))
                 except (OSError, ValueError): continue
+                if not isinstance(m, dict): continue
                 if "answer" in m and s.s["ask"] and s.s["ask"]["kind"] != "secret": s.answer(str(m["answer"])[:2000])
                 elif m.get("stop") and (s.s["ask"] or not s.s["sure"]) and not s.stopped: s.stopped = True; threading.Thread(target=s.halt, daemon=True).start()
     def halt(s):
@@ -143,7 +157,7 @@ class Job:
             except OSError: time.sleep(0.2)
         try:
             if s.stopped: return s.put(state="stopped", doing="Stopped", end=time.time())
-            try: awake = subprocess.Popen(["systemd-inhibit", "--what=sleep:shutdown", "--who=Ararya Shell", "--why=" + s.s["title"], "--mode=block", "cat"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try: awake = subprocess.Popen(["systemd-inhibit", "--what=sleep:shutdown:handle-lid-switch", "--who=Ararya Shell", "--why=" + s.s["title"], "--mode=block", "cat"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except OSError: pass
             s.master, tty = pty.openpty(); fcntl.ioctl(tty, termios.TIOCSWINSZ, struct.pack("4H", 40, 110, 0, 0))
             env = dict(os.environ, PATH=f"{HERE / 'asroot'}:{os.environ.get('PATH', '/usr/bin')}", ARARYA_ROOT_SOCKET=str(DIR / f"{s.id}.root"), ARARYA_JOB="1", LC_ALL="C.UTF-8", NO_COLOR="1", TERM="xterm", PAGER="cat", GIT_PAGER="cat", SYSTEMD_PAGER="cat")
@@ -170,7 +184,8 @@ class Job:
             code = s.child.wait(); s.line(s.part, False) if s.part.strip() else None
             said = [l for l in s.lines if not l.startswith("# ")][-1:] or [""]
             how = "stopped" if s.stopped or s.refused and code else "done" if code == 0 else "failed"
-            s.put(state=how, code=code, ask=None, sure=False, end=time.time(), part=-1, doing="No password, so nothing more was done" if how == "stopped" and s.refused else "Stopped" if how == "stopped" else re.sub(r"^(::|==>|\s)*", "", said[0])[:160] or ("Done" if code == 0 else "It did not work"))
+            told = why(s.lines) if how == "failed" else None
+            s.put(state=how, code=code, fix=told[1] if told else "", ask=None, sure=False, end=time.time(), part=-1, doing="No password, so nothing more was done" if how == "stopped" and s.refused else "Stopped" if how == "stopped" else told[0] if told else re.sub(r"^(::|==>|\s)*", "", said[0])[:160] or ("Done" if code == 0 else "It did not work"))
         finally:
             if s.root: s.root.close()
             if awake: awake.stdin.close()

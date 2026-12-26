@@ -89,10 +89,25 @@ def running(e):
     return False
 
 
+KNOWN = Path(env("XDG_STATE_HOME") or HOME / ".local/state") / "ararya/startup.json"
+def mark_known():
+    try: KNOWN.parent.mkdir(parents=True, exist_ok=True); KNOWN.write_text(json.dumps(sorted(f.name for f in CONF.glob("*.desktop")))) if CONF.is_dir() or KNOWN.exists() else None
+    except OSError: pass
+def news():
+    """says so when a program put itself on the list since the last login"""
+    try: old = json.loads(KNOWN.read_text())
+    except (OSError, ValueError): old = None
+    fresh = [a["name"] for a in every() if old is not None and a["on"] and a["id"] not in old and (CONF / a["id"]).exists()]; mark_known()
+    if fresh:
+        try: subprocess.Popen(["notify-send", "-a", "Ararya Shell", "New at login: " + ", ".join(fresh)[:120], "It put itself on the list. You can turn it off in Settings, Startup apps"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError: pass
+
+
 def start():
     here = Path(env("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"); mark = here / f"ararya-startup-{env('HYPRLAND_INSTANCE_SIGNATURE') or '0'}"
     try: os.close(os.open(mark, os.O_CREAT | os.O_EXCL, 0o600))
     except FileExistsError: return {"started": [], "again": True}
+    news()
     if managed(): return {"started": []}
     out = []
     for a in every():
@@ -130,6 +145,7 @@ def main(a):
         quoted = '"' + re.sub(r'(["`$\\])', r"\\\1", cmd).replace("\\", "\\\\").replace("%", "%%") + '"' if re.search(r"[|&;<>$`*?~]", cmd) else cmd.replace("%", "%%")
         write(["[Desktop Entry]", "Type=Application", f"Name={name}", f"Exec={'sh -c ' if quoted[0] == chr(34) else ''}{quoted}", "Icon=utilities-terminal"], f)
     elif what != "list": return {"error": __doc__}
+    if what in ("on", "off", "remove", "add", "command") and KNOWN.exists(): mark_known()
     return {"list": every(), "managed": managed()}
 
 

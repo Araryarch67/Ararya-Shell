@@ -17,7 +17,6 @@ Singleton {
         doing = what; error = "";
         work.command = ["python3", "-I", Quickshell.shellPath("scripts/stages.py"), what, name];
         work.running = true;
-        if (what === "save") Score.add("stages");
     }
     Process {
         id: ask
@@ -29,7 +28,7 @@ Singleton {
         id: work
         stdout: StdioCollector { id: said }
         onExited: code => {
-            try { root.error = JSON.parse(said.text).error ?? ""; } catch (e) { root.error = "Stopped unexpectedly"; }
+            try { const d = JSON.parse(said.text); root.error = d.error ?? ""; if (d.done && root.doing === "save") Score.add("stages"); } catch (e) { root.error = "Stopped unexpectedly"; }
             root.doing = "";
             root.refresh();
         }

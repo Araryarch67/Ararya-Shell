@@ -1,5 +1,37 @@
 # Changes
 
+## 1.8.0
+
+Every app was gone through for mistakes, safety and things that were hard to understand.
+
+### New
+- **Ararya Disks** shows the health of a disk in words, ejects a whole drive, and explains what each partition is for.
+- **Ararya Updates** says in plain words why something failed and has a button that repairs it. It warns before a large update with too little room or battery.
+- **Ararya Store** has more than the first page of every shelf, and can remove a Flatpak app together with its saved data.
+- **Ararya Dev** puts database backups back, brings in `.sql` files, and opens projects in the editor you choose. A public link closes after 12 hours.
+- **Ararya Game** closes a game that hangs, says why one did not start, and lets you choose its name and picture. **Ararya Runner** closes all Windows programs at once.
+- **Ararya Backup** searches by name, checks whether the backups are whole, leaves out folders, gets everything back at once, shows the password again and ejects the disk.
+- **Ararya Phone** sends a link or a note, and shows the signal.
+- **Ararya Monitor** says what a program is and where it comes from.
+- **Quick Look** copies what it shows and opens its folder.
+- **Settings**: a code that lets a phone join your Wi-Fi, a copy of all your settings to keep or take along, and undo after a reset. Check-up also looks at the firewall, logins from afar, old updates and missing backups.
+- **Ararya Hub** finds things with several words, and offers the store, your apps or the assistant when nothing has that name. Lock and turn off are there too.
+- **Ararya Arcade**: rounds of any length, and five minutes more while one runs.
+
+### Safer
+- Previews of downloads are made in a closed room, without the internet or your other files.
+- Joining a Wi-Fi without a password asks first, and warns when a network you know has lost its password.
+- A program that puts itself on the list of startup apps is announced at the next login.
+- Shared sites, partitions mounted at every start, programs from Git, and what the assistant may send or run have stricter limits.
+- Forgetting a phone, deleting a snapshot or a stage, and forcing a program to stop ask first. The shell itself can not be stopped by accident.
+
+### Fixed
+- The computer no longer goes to sleep in the middle of an update, a backup or a change to a disk.
+- Damaged lists of games, programs and stages are kept aside instead of being written over.
+- The hub showed the last backup with a date in 1970.
+- Choosing a default app no longer breaks the shortcut of another one with quotes in its command.
+- One database with an odd name no longer stops the backup of all others.
+
 ## 1.7.1
 
 ### Better

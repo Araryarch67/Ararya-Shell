@@ -43,6 +43,8 @@ Flickable {
         }
         Group {
             title: "This computer"
+            SetRow { visible: Web.has.length > 1; title: "Editor"; note: "What the button Code opens"
+                Chips { options: Web.editors.filter(e => Web.has.includes(e.cmd)).map(e => ({ name: e.name, value: e.cmd })); value: Config.s.devEditor || "nvim"; onPicked: v => Config.s.devEditor = v } }
             SetRow { title: "Start when you log in"; note: "The web server, and the services that were on"; Toggle { on: root.d.auto; onToggled: Web.run(["set", JSON.stringify({ auto: !on })]) } }
             SetRow { title: "Trust the certificate"; note: root.d.trusted ? "Browsers accept HTTPS on your sites" : "For HTTPS without a warning. It can only vouch for names that end in .localhost"; Btn { icon: root.d.trusted ? "undo" : "verified_user"; word: root.d.trusted ? "Stop trusting" : "Trust"; onClicked: Web.trust(!root.d.trusted) } }
             SetRow { title: "Share sites"; note: root.d.tunnel ? "Through a Cloudflare tunnel, with a switch on each site" : "Needs cloudflared. A site gets a public link while its switch is on"; Btn { visible: !root.d.tunnel; icon: "download"; word: "Install"; onClicked: Web.setup("share") } Icon { visible: root.d.tunnel; text: "check_circle"; filled: true; size: 22; color: Theme.accent } }

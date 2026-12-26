@@ -8,7 +8,7 @@
   store.py goes PACKAGE               what leaves together with it, or why it has to stay
   store.py get flatpak|arch|own ID    installs. In a terminal, or a job of job.py
   store.py bring flatpak|arch ID      installs as a job, and says if it worked
-  store.py drop flatpak|pacman|own ID removes, the same way"""
+  store.py drop flatpak|pacman|own ID [all]   removes, the same way; all = what a Flatpak app saved goes too"""
 import hashlib, html, json, math, os, re, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -54,7 +54,7 @@ def hub(path, ask=None): return fetch(f"{HUB}/{path}", ask)
 def aur(kind, names): return fetch(f"{AUR}/info?" + urllib.parse.urlencode([("arg[]", n) for n in names]) if kind == "info" else f"{AUR}/search/{urllib.parse.quote(names, safe='')}?by=name-desc").get("results") or []
 def soft(f, *a, other=None):
     try: return f(*a)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError): return other
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, Stop): return other
 def together(*jobs):
     with ThreadPoolExecutor(len(jobs)) as p: return [x.result() for x in [p.submit(*(j if isinstance(j, tuple) else (j,))) for j in jobs]]
 def secure(u): return u if isinstance(u, str) and re.match(r"https://", u) else ""
@@ -154,16 +154,19 @@ def page(i):
     d = {"name": o["name"], "note": o["note"], "about": o["about"], "icon": f"{RAW}/{o['repo']}/main/{o['icon']}", "by": "Ararya, who makes this shell", "license": o["license"], "free": True, "web": o["web"], "sure": False, "shots": [], "changes": "", "sources": [src], "helper": "", "trouble": "" if new else "GitHub did not answer", "key": "own:" + i}
     yield d                            # the pictures may take a moment
     yield d | {"shots": [{"small": p, "big": p, "ratio": 1.6} for p in together(*((soft, shown, i, p) for p in o["shots"])) if p]}
+def summed(f):
+    with open(f, "rb") as h: return hashlib.file_digest(h, "sha256").hexdigest()
 def settle(i):
     """A program that is one file: into your home folder, with its place in the menu. Needs no password."""
     o, to = OWN[i], nest(i); new = newest(i)
     if os.uname().machine != "x86_64": raise Stop("There is none for this kind of processor")
     if not re.fullmatch(r"[0-9a-f]{64}", new["sum"]): raise Stop("GitHub gave no checksum for it, so it was not installed")
     to.parent.mkdir(parents=True, exist_ok=True); part = to.with_suffix(".part")
+    if shutil.disk_usage(to.parent).free < 2 * new["size"]: raise Stop("There is not enough room on the disk")
     print(f":: Getting {o['name']} {new['version']}", flush=True)
     try:
         if step("curl", "-fL", "--proto", "=https,http" if API.startswith("http://127.") else "=https", "--retry", "2", "-#", "-o", str(part), "--", new["url"]): raise Stop("The download did not work. Are you online?")
-        if hashlib.sha256(part.read_bytes()).hexdigest() != new["sum"]: raise Stop("The file does not match its checksum, so it was not installed")
+        if summed(part) != new["sum"]: raise Stop("The file does not match its checksum, so it was not installed")
         print("The checksum is right", flush=True); part.chmod(0o755); part.replace(to)
     finally: part.unlink(missing_ok=True)
     pic = to.parent / f"{i}.png"
@@ -236,7 +239,7 @@ def rank(q, name, note, words=()):
     return 0
 def in_arch(q):
     out = []
-    l = run("pacman", "-Ss", *(re.sub(r"([.^$*+?()\[\]{}|\\])", r"\\\1", w) for w in q.split()))[1].splitlines()
+    l = run("pacman", "-Ss", "--", *(re.sub(r"([.^$*+?()\[\]{}|\\])", r"\\\1", w) for w in q.split()))[1].splitlines()
     for a, b in zip(l[::2], l[1::2]):
         m = re.match(r"([\w-]+)/(\S+) (\S+)", a)
         if m: out.append((m[2], b.strip(), m[1]))
@@ -355,6 +358,7 @@ def app(*keys):
     return {"name": one["id"], "note": one.get("note", ""), "about": "", "icon": "", "by": "", "license": one.get("license", ""), "free": True, "web": one.get("web", ""), "sure": False, "shots": [], "changes": ""} | about | {"sources": src, "helper": helper(), "trouble": trouble, "key": " ".join(f"{w}:{i}" for w, i in k.items())}
 def goes(n):
     """What pacman would take away together with a package."""
+    if n.startswith("flatpak:") and re.fullmatch(ID, n[8:]): return {"stays": "", "goes": [], "size": flats().get(n[8:], {}).get("size", 0), "saved": saved(n[8:])}
     if not re.fullmatch(PACK, n): raise Stop("That is not the name of a package")
     if GUARD.fullmatch(n): return {"stays": "This computer, or Ararya Shell, does not work without it", "goes": [], "size": 0}
     c, o, e = run("pacman", "-Rs", "--print", "--print-format", "%n %s", "--", n)
@@ -384,8 +388,13 @@ def bring(w, i):
     step("python3", "-I", str(here / "job.py"), "start", json.dumps(job))
     if i not in (packages() if w == "arch" else flats()): raise Stop("It was not installed. Ararya Store shows why")
     return {"done": True}
-def drop(w, i):
-    if w == "flatpak" and re.fullmatch(ID, i): return step("flatpak", "uninstall", "-y", i)
+def saved(i):
+    """What a Flatpak app keeps of its own: settings, games, logins"""
+    d = Path.home() / ".var/app" / i
+    try: return sum(f.lstat().st_blocks * 512 for f in d.rglob("*")) if d.is_dir() and not d.is_symlink() else 0
+    except OSError: return 0
+def drop(w, i, all=""):
+    if w == "flatpak" and re.fullmatch(ID, i): return step("flatpak", "uninstall", "-y", *(["--delete-data"] if all == "all" else []), i)
     if w == "own" and i in OWN and not OWN[i]["packs"]: return unsettle(i)
     if w != "pacman": raise Stop("There is: drop flatpak ID, drop pacman PACKAGE")
     if s := goes(i)["stays"]: raise Stop(s)            # looked at again, right before
@@ -394,7 +403,7 @@ def drop(w, i):
 
 def main():
     w, *a = sys.argv[1:] or [""]
-    if w in ("get", "drop") and len(a) == 2:
+    if w == "get" and len(a) == 2 or w == "drop" and len(a) in (2, 3):
         try: return (get if w == "get" else drop)(*a)
         except Stop as e: print(e); return 1
     f = {"front": front, "kind": kind, "mine": mine, "app": app, "goes": goes, "bring": bring, "search": lambda *a: search(" ".join(a[1:] if a[:1] == ("--",) else a))}.get(w)

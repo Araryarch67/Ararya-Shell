@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.config
 
 // Sites, databases and mail of Ararya Dev (scripts/web.py). They run on their own, also when the shell restarts.
 Singleton {
@@ -25,6 +26,17 @@ Singleton {
     // for typing
     function term(args) { Quickshell.execDetached(DefaultApps.terminal(["python3", "-I", script, ...args])); }
     function job(title, args) { error = ""; Jobs.run(title, ["python3", "-I", script, ...args], { tag: "web", only: ["pacman", "tee", "systemctl", "trust", "rm"] }); }
+    // runs code of a project, so it never gets more rights than you have
+    function plain(title, args) { error = ""; Jobs.run(title, ["python3", "-I", script, ...args], { tag: "web", plain: true }); }
+    // the editor: your own choice, or what is there
+    readonly property var editors: [{ name: "Neovim", cmd: "nvim" }, { name: "VS Code", cmd: "code" }, { name: "VSCodium", cmd: "codium" }, { name: "Cursor", cmd: "cursor" }, { name: "Zed", cmd: "zeditor" }, { name: "PhpStorm", cmd: "phpstorm" }]
+    property var has: []
+    Process { running: true; command: ["sh", "-c", 'for e; do command -v "$e" >/dev/null && echo "$e"; done', "sh", ...root.editors.map(e => e.cmd)]; stdout: StdioCollector { onStreamFinished: root.has = text.trim().split("\n") } }
+    function code(dir) {
+        const e = Config.s.devEditor;
+        if (e && e !== "nvim" && has.includes(e)) Quickshell.execDetached({ command: [e, dir], workingDirectory: dir });
+        else Quickshell.execDetached({ command: DefaultApps.terminal(["sh", "-c", 'command -v nvim >/dev/null && exec nvim . || exec "${EDITOR:-vim}" .']), workingDirectory: dir });
+    }
     function setup(what) { job(what ? "Ararya Dev: " + what : "Setting up Ararya Dev", ["setup", ...(what ? [what] : [])]); }
     function trust(on) { job(on ? "Trusting your certificate" : "Taking the certificate back", [on ? "trust" : "untrust"]); }
     readonly property bool busyBelow: Jobs.has("web")          // the strip at the foot shows it

@@ -2,11 +2,12 @@
 """Updates for this computer from Arch, the AUR, Flatpak, programs you build from Git, and firmware; and Arch news since the last update.
   updates.py                          looks everywhere at once (JSON). Changes nothing but what Git knows of a source
   updates.py install WHAT...          in a terminal, or a job of job.py: arch, aur, flatpak, firmware, git, git:NAME
+  updates.py repair unlock|keys       after another program left pacman locked; or when signatures are not known
   updates.py sources                  the programs from Git (JSON)
   updates.py add ADDRESS|FOLDER [NAME]     one more. An address is fetched to ~/.local/src
   updates.py build NAME [COMMAND]     how it is built and installed. It runs when you update it, never before
   updates.py forget NAME              off the list. Its folder and the program stay"""
-import calendar, email.utils, html, json, os, re, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request
+import calendar, contextlib, email.utils, html, json, os, re, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -14,6 +15,8 @@ HOME = Path.home()
 BOOK = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "ararya/sources.json"
 SRC = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share").parent / "src"
 AUR = os.environ.get("ARARYA_AUR", "https://aur.archlinux.org/rpc/v5/info")
+# in your own folder: /tmp is open to everybody, and is memory
+os.environ.setdefault("CHECKUPDATES_DB", str(Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "ararya-shell/checkup-db"))
 JOB = "ARARYA_JOB" in os.environ         # in Ararya Updates, not in a terminal
 class Stop(Exception): pass
 
@@ -23,21 +26,33 @@ def run(*cmd, t=120, **k):
     except (OSError, subprocess.TimeoutExpired): return None
 def helper(): return next((h for h in ("yay", "paru") if shutil.which(h)), "")
 out = {"error": "", "updates": [], "news": [], "download": 0, "restart": not Path("/usr/lib/modules", os.uname().release).is_dir(), "last": 0, "version": "0.0.0", "releases": [], "shellError": "", "checked": int(time.time()),
-       "trouble": {}, "helper": helper(), "flatpak": bool(shutil.which("flatpak")), "firmware": bool(shutil.which("fwupdmgr")), "sources": []}
+       "trouble": {}, "helper": helper(), "flatpak": bool(shutil.which("flatpak")), "firmware": bool(shutil.which("fwupdmgr")), "sources": [], "free": 0, "waiting": []}
 def item(of, name, old, new, size=0, **k): return {"from": of, "name": name, "old": old, "new": new, "size": size, "repo": "", "id": name, "note": ""} | k
 
 
 # ---- where they come from. Each returns its updates
 def arch():
+    with contextlib.suppress(OSError): Path(os.environ["CHECKUPDATES_DB"]).parent.mkdir(parents=True, exist_ok=True)
     r = run("checkupdates", "--nocolor")
     if r is None: out["error"] = "The package pacman-contrib is missing"; return []
     if r.returncode not in (0, 2): out["error"] = "Could not reach the package servers"; return []
     l = [item("arch", m[1], m[2], m[3]) for m in (re.match(r"(\S+) (\S+) -> (\S+)", x) for x in r.stdout.splitlines()) if m]
-    db = os.environ.get("CHECKUPDATES_DB") or f"{os.environ.get('TMPDIR', '/tmp')}/checkup-db-{os.getuid()}"
+    db = os.environ["CHECKUPDATES_DB"]
     s = run("pacman", "-Sup", "--dbpath", db, "--print-format", "%n %s %r") if l else None
     more = {f[0]: (int(f[1]), f[2]) for f in (x.split() for x in (s.stdout if s else "").splitlines()) if len(f) == 3 and f[1].isdigit()}
     for u in l: u["size"], u["repo"] = more.get(u["name"], (0, ""))
+    name = ""
+    about = {}
+    for x in (run("pacman", "-Qi", "--", *(u["name"] for u in l)).stdout if l else "").splitlines():
+        m = re.match(r"(Name|Description)\s*: (.*)", x)
+        if m and m[1] == "Name": name = m[2]
+        elif m: about[name] = m[2][:160]
+    for u in l: u["what"] = about.get(u["name"], "")
     out["download"] = sum(v[0] for v in more.values()); return l
+def left():
+    """Room on the disk, and settings that came with an update while yours were kept"""
+    out["free"] = shutil.disk_usage("/").free
+    r = run("find", "/etc", "-name", "*.pacnew", "-type", "f", t=15); out["waiting"] = sorted((r.stdout if r else "").splitlines()); return []
 def aur():
     q = run("pacman", "-Qm"); mine = dict(x.split()[:2] for x in (q.stdout if q else "").splitlines() if len(x.split()) >= 2)
     if not mine: return []
@@ -103,6 +118,7 @@ def sources(fetch=True):
 def gits():
     out["sources"] = l = sources()
     return [item("git", s["name"], s["old"], s["new"] if s["behind"] else "not built yet", note=f"{s['behind']} new " + ("commit" if s["behind"] == 1 else "commits") + (": " + s["log"][0] if s["log"] else "") if s["behind"] else "") for s in l if s.get("waits")]
+RUNS = re.compile(r"core\.(sshcommand|fsmonitor|askpass|gitproxy|hookspath|pager|editor)|credential\..*helper|remote\..*\.(uploadpack|receivepack|proxy|vcs)|include.*\.path|url\..*|filter\..*\.(clean|smudge|process)|diff\..*\.(command|textconv)", re.I)
 def add(at, name=""):
     b = book(); away = re.fullmatch(r"(https://|ssh://|git@[\w.-]+:)[^\s]+", at); p = Path(at).expanduser()
     name = re.sub(r"[^\w.+-]+", "-", name or re.sub(r"\.git$", "", at.rstrip("/")).split("/")[-1].split(":")[-1]).strip("-.")
@@ -114,6 +130,9 @@ def add(at, name=""):
         SRC.mkdir(parents=True, exist_ok=True); r = run("git", "-c", "core.hooksPath=/dev/null", "-c", "protocol.ext.allow=never", "clone", "--quiet", "--", at, p, t=1200)
         if r is None or r.returncode: raise Stop("It could not be fetched: " + ((r.stderr if r else "").strip().splitlines() or ["no answer"])[-1][:200])
     elif not (p / ".git").exists(): raise Stop("That is not a Git address, and not a folder with a Git project")
+    else:          # Git runs what the settings inside a folder say, already when it only looks for news
+        odd = [k for k in git(p, "config", "--local", "--name-only", "--list")[1].splitlines() if RUNS.fullmatch(k) and not k.startswith("filter.lfs.")]
+        if odd: raise Stop(f"The settings in this folder make Git run programs ({odd[0]}). Take that out of .git/config first, if you trust it")
     b[name] = {"dir": str(p.resolve()), "build": "", "built": ""}; keep(b); return {"done": True, "name": name, "guess": guess(p)}
 def change(name, **k):
     b = book()
@@ -135,7 +154,7 @@ def news():
         for i in list(feed.iter("item"))[:5]:
             at = int(email.utils.parsedate_to_datetime(i.findtext("pubDate")).timestamp())
             words = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", i.findtext("description") or ""))).strip()
-            out["news"].append({"title": i.findtext("title"), "link": i.findtext("link"), "time": at, "text": re.sub(r" ([.,;:)])", r"\1", words)[:600], "fresh": at > out["last"]})
+            out["news"].append({"title": i.findtext("title"), "link": i.findtext("link") if (i.findtext("link") or "").startswith("https://") else "https://archlinux.org/news/", "time": at, "text": re.sub(r" ([.,;:)])", r"\1", words)[:600], "fresh": at > out["last"]})
     except (OSError, ET.ParseError, TypeError, ValueError): pass
     return []
 def itself():
@@ -158,7 +177,7 @@ def look():
         try: got[f.__name__] = f()
         except Stop as e: out["trouble"][f.__name__] = str(e)
         except Exception as e: out["trouble"][f.__name__] = "Could not look: " + str(e)[:120]
-    l = [threading.Thread(target=one, args=(f,)) for f in (arch, aur, flatpak, gits, firmware, news, itself)]
+    l = [threading.Thread(target=one, args=(f,)) for f in (arch, aur, flatpak, gits, firmware, news, itself, left)]
     for t in l: t.start()
     for t in l: t.join()
     for f in (arch, aur, flatpak, gits, firmware): out["updates"] += got.get(f.__name__) or []
@@ -175,9 +194,17 @@ def make(name):
     if not s.get("build"): print(f"   {name} has no build command yet. Write one in Ararya Updates, Sources."); return False
     p = s["dir"]
     if git(p, "status", "--porcelain", "--untracked-files=no")[1]: print(f"   You changed files in {p}, so it is left alone."); return False
-    if not step(f"{name}: getting the new code", ["git", "-C", p, "pull", "--ff-only"]): return False
+    if not step(f"{name}: getting the new code", ["git", "-c", "core.hooksPath=/dev/null", "-C", p, "pull", "--ff-only"]): return False
+    if Path(p, ".gitmodules").is_file() and not step(f"{name}: the parts it borrows", ["git", "-C", p, "submodule", "update", "--init", "--recursive"]): return False
     if not step(f"{name}: {s['build']}", ["bash", "-c", s["build"]], p): return False
     change(name, built=git(p, "rev-parse", "HEAD")[1]); return True
+def repair(what):
+    if what == "unlock":
+        r = run("pgrep", "-lx", "pacman|makepkg|yay|paru|packagekitd|pamac-daemon|pamac")
+        if r and r.stdout.strip(): raise Stop("It is still in use: " + ", ".join(sorted({x.split()[-1] for x in r.stdout.splitlines()})) + ". Wait until that is done")
+        return step("Taking away the old lock", ["sudo", "rm", "-f", "--", "/var/lib/pacman/db.lck"])
+    if what == "keys": return step("The newest keys", ["sudo", "pacman", "-Sy", "--needed", "archlinux-keyring"]) and step("Everything else", ["sudo", "pacman", "-Su"])
+    raise Stop("There is: unlock, keys")
 def install(what):
     bad = []
     for w in what:
@@ -208,6 +235,8 @@ def main():
             try: input()
             except (EOFError, KeyboardInterrupt): pass
         return not good
+    elif w == "repair" and a:
+        good = repair(a[0]); print("Repaired. You can try again" if good else "That did not work"); return not good
     elif w == "sources": print(json.dumps(sources("fetch" in a)))
     elif w == "add" and a: print(json.dumps(add(*a[:2])))
     elif w == "build" and a: change(a[0], build=" ".join(a[1:]).strip()); print(json.dumps({"done": True}))

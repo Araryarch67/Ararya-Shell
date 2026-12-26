@@ -102,8 +102,8 @@ def assign(role, app_id):
     if role in ("browser", "terminal", "files"):
         data = CONFIG / "hypr/apps-data.lua"
         # only what was chosen here; the rest keeps the choice in hyprland.lua
-        now = dict(re.findall(r'(browser|terminal|files) = "((?:[^"\\\\]|\\\\.)*)"', data.read_text())) if data.exists() else {}
-        now = {k: re.sub(r"\\\\(.)", r"\\1", v) for k, v in now.items()}
+        now = dict(re.findall(r'(browser|terminal|files) = "((?:[^"\\]|\\.)*)"', data.read_text())) if data.exists() else {}
+        now = {k: re.sub(r"\\(.)", r"\1", v) for k, v in now.items()}
         now[role] = command(app)
         q = lambda s: '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
         save(data, "-- Written by Ararya Shell Settings > Default apps\nreturn { " + ", ".join(f"{k} = {q(v)}" for k, v in now.items() if v) + " }\n")

@@ -39,7 +39,17 @@ AppWindow {
     function human(b) { return b >= 1073741824 ? (b / 1073741824).toFixed(1) + " GB" : Math.round(b / 1048576) + " MB"; }
     function stop(a, hard) {
         Quickshell.execDetached(["kill", hard ? "-KILL" : "-TERM", ...a.pids.map(String)]);
+        asked = Object.assign({}, asked, { [a.name]: Date.now() });
     }
+    property var asked: ({})               // when an app was told to close
+    property string sure: ""               // the app that is about to be forced
+    Timer { running: win.sure !== ""; interval: 4000; onTriggered: win.sure = "" }
+    // what the desktop itself lives on
+    readonly property var core: ({ Hyprland: "This is your desktop: stopping it would close everything", quickshell: "This is Ararya Shell itself: the bar, the panels and this window", qs: "This is Ararya Shell itself: the bar, the panels and this window",
+        "dbus-broker": "Apps talk to each other through it: stopping it ends your session", "dbus-daemon": "Apps talk to each other through it: stopping it ends your session", systemd: "It keeps your session together: stopping it logs you out", Xwayland: "Older apps and most games are drawn by it: stopping it closes them all" })
+    property var known: ({})               // what an app is, from its package
+    function tell(a) { if (known[a.name] || about.running) return; about.app = a.name; about.command = ["python3", "-I", Quickshell.shellPath("scripts/procs.py"), "about", String(a.procs[0]?.pid ?? a.pids[0])]; about.running = true; }
+    Process { id: about; property string app; stdout: StdioCollector { onStreamFinished: { try { win.known = Object.assign({}, win.known, { [about.app]: JSON.parse(text) }); } catch (e) {} } } }
     Process {
         running: true
         command: ["setpriv", "--pdeathsig", "TERM", "python3", "-I", Quickshell.shellPath("scripts/procs.py")]
@@ -254,9 +264,11 @@ AppWindow {
                     id: app
                     required property var modelData
                     readonly property bool on: pane.open === modelData.name
-                    readonly property bool desk: modelData.name === "Hyprland"
+                    readonly property bool desk: !!win.core[modelData.name]
+                    readonly property var info: win.known[modelData.name] ?? null
+                    readonly property bool stays: modelData.mine && !desk && Date.now() - (win.asked[modelData.name] ?? Date.now()) > 5000 && modelData.pids.length > 0
                     readonly property real part: win.page === 1 ? modelData.mem / win.total : win.page === 3 ? modelData.disk / win.peak : modelData[win.key] ?? 0
-                    width: rows.width; height: on ? 104 + inner.implicitHeight : 50; radius: 18; clip: true
+                    width: rows.width; height: on ? 110 + inner.implicitHeight : 50; radius: 18; clip: true
                     readonly property var first: modelData.procs[0] ?? { core: 0 }
                     color: on ? Theme.card : "transparent"
                     Behavior on height { Anim {} }
@@ -264,10 +276,11 @@ AppWindow {
                     Label { x: 20; width: parent.width - 400; elide: Text.ElideRight; height: 50; verticalAlignment: Text.AlignVCenter; text: app.modelData.name; font.pixelSize: Theme.px(14) }
                     Label { anchors { right: value.left; rightMargin: 20 } height: 50; verticalAlignment: Text.AlignVCenter; text: [win.page === 2 && win.card && win.hard?.igpu ? app.modelData.on : "", win.page === 0 ? "core " + [...new Set(app.modelData.procs.filter(p => p.cpu > 0).slice(0, 3).map(p => p.core))].join(", ").replace(/^$/, String(app.first.core)) : "", app.modelData.pids.length > 1 ? app.modelData.pids.length + " processes" : "", app.modelData.threads + (app.modelData.threads === 1 ? " thread" : " threads")].filter(t => t).join("  \u00b7  "); color: Theme.dim; font.pixelSize: Theme.px(12) }
                     Label { id: value; anchors { right: parent.right; rightMargin: 20 } width: 78; horizontalAlignment: Text.AlignRight; height: 50; verticalAlignment: Text.AlignVCenter; bold: true; text: win.page === 1 ? win.human(app.modelData.mem) : win.page === 3 ? win.rate(app.modelData.disk) : (app.part * 100).toFixed(app.part < 0.1 ? 1 : 0) + "%" }
-                    StateLayer { anchors.fill: undefined; width: parent.width; height: 50; onClicked: pane.open = app.on ? "" : app.modelData.name }
+                    StateLayer { anchors.fill: undefined; width: parent.width; height: 50; onClicked: { pane.open = app.on ? "" : app.modelData.name; if (app.on) win.tell(app.modelData); } }
                     Column {
                         id: inner
                         x: 20; y: 52; width: parent.width - 40; visible: app.on
+                        Label { visible: text !== ""; width: parent.width; bottomPadding: 8; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; textFormat: Text.PlainText; text: app.info?.what ?? ""; color: app.info?.odd ? Theme.critical : Theme.text }
                         readonly property var wide: [0.13, 0.1, 0.13, 0.17, 0.13, 0.16, 0.18]
                         Repeater {
                             model: app.on ? [["Process", "Core", "Threads", "State", "Processor", "Memory", "Running for"], ...app.modelData.procs.map(p => [p.pid, p.core, p.threads, ({ R: "running", S: "waiting", D: "waits for disk", T: "paused", Z: "ended", I: "idle" })[p.state] ?? p.state, (p.cpu * 100).toFixed(1) + "%", win.human(p.mem), win.since((win.hard?.up ?? 0) - p.age)])] : []
@@ -279,11 +292,11 @@ AppWindow {
                     }
                     Row {
                         x: 20; y: 58 + inner.implicitHeight; spacing: 8
-                        Label { visible: app.desk; height: 34; verticalAlignment: Text.AlignVCenter; text: "This is your desktop: stopping it would close everything"; color: Theme.dim }
+                        Label { visible: app.desk; height: 34; verticalAlignment: Text.AlignVCenter; text: win.core[app.modelData.name] ?? ""; color: Theme.dim }
                         Btn { visible: app.modelData.mine && !app.desk; icon: "close"; word: "Ask it to close"; onClicked: win.stop(app.modelData, false) }
-                        Btn { visible: app.modelData.mine && !app.desk; danger: true; icon: "dangerous"; word: "Force it to stop"; onClicked: win.stop(app.modelData, true) }
+                        Btn { visible: app.modelData.mine && !app.desk; danger: win.sure === app.modelData.name; icon: "dangerous"; word: danger ? "Force it? Unsaved work is lost" : "Force it to stop"; onClicked: { if (danger) { win.sure = ""; win.stop(app.modelData, true); } else win.sure = app.modelData.name; } }
                         Label { visible: !app.modelData.mine; height: 34; verticalAlignment: Text.AlignVCenter; text: "Part of the system, so it can not be stopped here"; color: Theme.dim }
-                        Label { visible: app.modelData.mine && !app.desk; height: 34; verticalAlignment: Text.AlignVCenter; leftPadding: 6; text: "Unsaved work is lost when it is forced"; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                        Label { visible: app.modelData.mine && !app.desk; height: 34; verticalAlignment: Text.AlignVCenter; leftPadding: 6; text: app.stays ? "Still open. It may be asking you something in its window" : win.asked[app.modelData.name] ? "Asked to close..." : ""; color: Theme.dim; font.pixelSize: Theme.px(12) }
                     }
                 }
             }

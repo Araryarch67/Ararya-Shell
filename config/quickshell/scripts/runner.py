@@ -9,6 +9,7 @@
   runner.py direct on|off|get      DirectX through Vulkan (DXVK, VKD3D-Proton) for Wine
   runner.py start ID | stop ID | remove ID | set ID JSON | clear ID
   runner.py parts ID VERB          gets a part a Windows program lacks (winetricks), and starts it again
+  runner.py quit                   closes every Windows program, also those that hang
   runner.py fresh wine|proton      a new Windows; the old one goes to the trash
   runner.py watch                  what runs right now, as JSON, whenever it changes
   runner.py picture FILE OUT       the icon in a file as PNG, for previews in Files
@@ -34,9 +35,7 @@ SERVANTS = {"wineserver", "services.exe", "winedevice.exe", "explorer.exe", "plu
 
 
 class Bad(Exception): pass
-def book():
-    try: return json.loads(game.read(BOOK) or "{}")
-    except ValueError: return {}
+def book(): return game.table(BOOK)
 @contextlib.contextmanager
 def edit():
     ROOT.mkdir(parents=True, exist_ok=True)
@@ -46,7 +45,7 @@ def slug(t): return re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-")[:40] or "pr
 def path(t):
     import urllib.parse
     p = Path(urllib.parse.unquote(t[7:]) if t.startswith("file://") else t).expanduser(); p = Path(os.path.abspath(p))
-    if p.suffix.lower() not in KINDS: raise Bad("This opens Windows programs (.exe, .msi), Android apps (.apk) and macOS apps (.dmg)")
+    if p.suffix.lower() not in KINDS: raise Bad("This opens Windows programs (.exe, .msi), Android apps (.apk) and macOS apps (.dmg, .pkg). Is it in a .zip or .rar? Unpack that first")
     if not p.is_file(): raise Bad("The file is not there any more")
     return p
 def known(p): return next((k for k, g in book().items() if g.get("exe") == str(p)), "")
@@ -233,6 +232,7 @@ def ready(k, layer, log):
         fcntl.flock(l, fcntl.LOCK_EX)
         if not (at / "user.reg").exists():
             put(k, step="prepare", words="Setting up Windows. Only this once" if layer == "wine" else "Getting Proton and setting up Windows. Only this once, it can take some minutes")
+            if shutil.disk_usage(ROOT).free < (2 if layer == "wine" else 4) * 1_000_000_000: raise Bad("The disk is almost full. Make room in Ararya Disks first")
             at.mkdir(exist_ok=True)
             subprocess.run(["wineboot", "-i"] if layer == "wine" else ["umu-run", ""], env=env(layer, k), stdout=log, stderr=log, stdin=subprocess.DEVNULL, timeout=1800)
             if layer == "wine": subprocess.run(["wineserver", "-w"], env=env(layer), timeout=120)
@@ -511,6 +511,13 @@ def stop(k):
         while time.time() < end and mates(k): time.sleep(.1)
     if status(k).get("layer") == "mac" and shutil.which("darling") and not used("mac", k): subprocess.run(["darling", "shutdown"], env=mac_env(k), capture_output=True, timeout=20)
     return {"done": True}
+def quit_all():
+    """for when something hangs and shows no window any more"""
+    n = 0
+    for k, s in all_status().items():
+        if busy(s) and s.get("layer") in ("wine", "proton"): stop(k); n += 1
+    if room("wine").is_dir() and shutil.which("wineserver"): subprocess.run(["wineserver", "-k"], env=env("wine"), capture_output=True, timeout=20)
+    return {"done": True, "closed": n}
 def change(k, new):
     with edit() as b:
         if k not in b: raise Bad("Unknown program")
@@ -614,7 +621,7 @@ def main():
         with contextlib.suppress(BrokenPipeError, KeyboardInterrupt): watch()
         return
     acts = {"picture": lambda: preview(path(a[0]), a[1]), "open": lambda: opened(a[0]) if a else {"done": not subprocess.run(["qs", "ipc", "call", "runner", "toggle"], capture_output=True, timeout=10).returncode}, "look": lambda: look(path(a[0])), "list": listing, "run": lambda: run(path(a[0]), json.loads(a[1]) if a[1:] else {}), "start": lambda: start(a[0]), "stop": lambda: stop(a[0]), "remove": lambda: remove(a[0]), "set": lambda: change(a[0], json.loads(a[1])),
-        "parts": lambda: parts(*a[:2]), "enable": lambda: enable(a[0], json.loads(a[1]) if a[1:] else {}), "disable": lambda: disable(a[0]), "direct": lambda: directx(a[0]), "fresh": lambda: fresh(a[0]), "fit": lambda: small(a[0] == "on"), "default": lambda: {"default": default(a[:1] == ["on"])}, "clear": lambda: ((RUN / f"{a[0]}.json").unlink(missing_ok=True) if not busy(status(a[0])) else None, {"done": True})[1]}
+        "parts": lambda: parts(*a[:2]), "enable": lambda: enable(a[0], json.loads(a[1]) if a[1:] else {}), "disable": lambda: disable(a[0]), "direct": lambda: directx(a[0]), "quit": quit_all, "fresh": lambda: fresh(a[0]), "fit": lambda: small(a[0] == "on"), "default": lambda: {"default": default(a[:1] == ["on"])}, "clear": lambda: ((RUN / f"{a[0]}.json").unlink(missing_ok=True) if not busy(status(a[0])) else None, {"done": True})[1]}
     if what not in acts: sys.exit(__doc__)
     try: r = acts[what]()
     except (Bad, game.Bad, OSError, ValueError, LookupError, subprocess.SubprocessError) as e:

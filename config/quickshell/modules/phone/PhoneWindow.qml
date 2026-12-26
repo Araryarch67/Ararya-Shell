@@ -46,7 +46,7 @@ AppWindow {
                     required property var modelData
                     required property int index
                     readonly property bool live: modelData.paired && modelData.near
-                    width: list.width; height: live ? 206 : 84; radius: 26; color: drop.containsDrag ? Theme.selected : Theme.card; clip: true
+                    width: list.width; height: live ? 262 : 84; radius: 26; color: drop.containsDrag ? Theme.selected : Theme.card; clip: true
                     Behavior on height { Anim {} }
                     Behavior on color { CAnim {} }
                     Enter { of: dev; order: dev.index; dy: 34; fade: false }
@@ -55,14 +55,14 @@ AppWindow {
                     Column {
                         x: 84; y: 21; width: parent.width - 330; spacing: 2
                         Label { width: parent.width; elide: Text.ElideRight; text: dev.modelData.name; bold: true; font.pixelSize: Theme.px(16) }
-                        Label { color: Theme.dim; font.pixelSize: Theme.px(12); text: dev.modelData.key ? `Code: ${dev.modelData.key}` : dev.live ? (dev.modelData.battery >= 0 ? `${dev.modelData.battery}% battery` + (dev.modelData.charging ? ", charging" : "") : "Connected") : dev.modelData.paired ? "Not here" : "Found on this network" }
+                        Label { color: Theme.dim; font.pixelSize: Theme.px(12); text: dev.modelData.key ? `Code: ${dev.modelData.key}` : dev.live ? (dev.modelData.battery >= 0 ? `${dev.modelData.battery}% battery` + (dev.modelData.charging ? ", charging" : "") + (dev.modelData.signal >= 0 ? `, signal ${dev.modelData.signal} of 4` : "") : "Connected") : dev.modelData.paired ? "Not here" : "Found on this network" }
                     }
                     Row {
                         anchors { right: parent.right; rightMargin: 18 } y: 25; spacing: 8
                         Btn { visible: dev.modelData.asks; word: "Refuse"; onClicked: Phone.run("refuse", [dev.modelData.id]) }
                         Btn { visible: dev.modelData.asks; main: true; word: "Accept"; onClicked: Phone.run("accept", [dev.modelData.id]) }
                         Btn { visible: !dev.modelData.paired && !dev.modelData.asks; main: !dev.modelData.asked; icon: "link"; word: dev.modelData.asked ? "Waiting for the phone" : "Pair"; onClicked: if (!dev.modelData.asked) Phone.run("pair", [dev.modelData.id]) }
-                        Btn { visible: dev.modelData.paired; icon: "link_off"; word: "Forget"; onClicked: Phone.run("unpair", [dev.modelData.id]) }
+                        Btn { id: part; property bool sure: false; visible: dev.modelData.paired; icon: "link_off"; danger: sure; word: sure ? "Yes, forget it" : "Forget"; onClicked: if (sure) { sure = false; Phone.run("unpair", [dev.modelData.id]); } else { sure = true; calm.restart(); } Timer { id: calm; interval: 4000; onTriggered: part.sure = false } }
                     }
                     Row {
                         id: acts
@@ -81,7 +81,9 @@ AppWindow {
                             }
                         }
                     }
-                    Label { x: 22; y: 172; visible: dev.live; text: "Or drop files on this card. Its notifications appear here, next to your own"; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                    Field { id: say; x: 18; y: 170; width: parent.width - 36 - 98; implicitHeight: 40; radius: 20; visible: dev.live; hint: "A link or a note for the phone"; onAccepted: t => { if (t.trim()) { Phone.run("text", [dev.modelData.id, t.trim()]); text = ""; } } }
+                    Btn { anchors { right: parent.right; rightMargin: 18 } y: 170; implicitHeight: 40; radius: 20; visible: dev.live; icon: "send"; word: "Send"; onClicked: if (say.text.trim()) { Phone.run("text", [dev.modelData.id, say.text.trim()]); say.text = ""; } }
+                    Label { x: 22; y: 226; visible: dev.live; text: "Or drop files on this card. Its notifications appear here, next to your own"; color: Theme.dim; font.pixelSize: Theme.px(12) }
                 }
             }
             Column {

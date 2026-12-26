@@ -23,10 +23,14 @@ Column {
         if (busy) { Net.go("down", { uuid }); return; }
         if (on) { open = open === "info" ? "" : "info"; return; }
         if (!net) { open = open === "info" ? "" : "info"; return; }
+        if (bare) { open = open ? "" : "bare"; return; }
         if (uuid) { Net.result = null; Net.go("up", { uuid, ssid }); return; }
-        if (sec === "open" || sec === "owe") Net.connectTo({ ssid, sec });
+        if (sec === "owe") Net.connectTo({ ssid, sec });
         else open = open ? "" : eap ? "eap" : "password";
     }
+    // no password at all: say so once. If it had one before, this may be somebody else's copy of it
+    readonly property bool fake: uuid !== "" && !!net && ["open", "wep"].includes(sec) && !["open", "wep", "owe", ""].includes(profile?.sec ?? "")
+    readonly property bool bare: fake || uuid === "" && sec === "open"
     function send() {
         const p = pass.item.text;
         if (sec !== "wep" && p.length < 8) { fail = { text: "The password has at least 8 characters" }; return; }
@@ -68,6 +72,16 @@ Column {
             Icon { visible: root.busy; anchors.verticalCenter: parent.verticalCenter; text: "progress_activity"; size: 19; color: Theme.accent; RotationAnimation on rotation { running: root.busy; from: 0; to: 360; duration: 900; loops: Animation.Infinite } }
             Icon { visible: !root.busy && !["open", "owe"].includes(root.sec); anchors.verticalCenter: parent.verticalCenter; text: root.eap ? "school" : "lock"; size: 17; color: root.on ? Theme.selectedText : Theme.dim }
             IconButton { visible: root.uuid !== ""; icon: root.open === "info" ? "expand_less" : "settings"; tone: root.on ? Theme.selectedText : Theme.variant; onClicked: root.open = root.open === "info" ? "" : "info" }
+        }
+    }
+    Loader {
+        x: 20; width: root.width - 40
+        active: root.open === "bare"; visible: active
+        sourceComponent: Item {
+            height: Math.max(say.implicitHeight, 34) + 18
+            Label { id: say; width: parent.width - 240; wrapMode: Text.Wrap; font.pixelSize: Theme.px(12); color: root.fake ? Theme.critical : Theme.variant
+                text: root.fake ? "This network had a password before and has none now. It may be a copy that somebody set up to read along" : "It has no password, so others nearby can see which websites you open. Avoid banking here, or use a VPN" }
+            Row { anchors.right: parent.right; spacing: 8; Btn { word: "Cancel"; onClicked: root.open = "" } Btn { main: !root.fake; danger: root.fake; word: "Connect"; onClicked: { root.open = ""; Net.connectTo({ ssid: root.ssid, sec: root.sec }); } } }
         }
     }
     Loader {

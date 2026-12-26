@@ -40,7 +40,7 @@ Singleton {
             let m = { error: "Stopped unexpectedly" };
             try { m = JSON.parse(said.text); } catch (e) {}
             root.error = m.error ?? "";
-            if (m.done) root.note = ({ send: m.sent === 1 ? "File on its way" : `${m.sent} files on their way`, clipboard: "Clipboard sent", ring: "Ringing", pair: "Now accept it on the phone" })[job.what] ?? "";
+            if (m.done) root.note = ({ send: m.sent === 1 ? "File on its way" : `${m.sent} files on their way`, clipboard: "Clipboard sent", text: "Sent. The phone shows it, or copies it", ring: "Ringing", pair: "Now accept it on the phone" })[job.what] ?? "";
             if (root.on) root.refresh();
         }
     }

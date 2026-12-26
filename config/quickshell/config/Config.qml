@@ -16,9 +16,18 @@ Singleton {
         bar: "left", workspaces: 5, pacman: true, showTitle: true, showTray: true, trayPins: [], clockIcon: true, clock12: false,
         peek: true, peekQuick: true, peekSide: true, sideKeys: true, peekBar: true, lyrics: false, osd: true, toasts: true, dnd: 0, eqOn: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], scheme: "scheme-tonal-spot", wallEffect: "reveal", wallMotion: true, wallBattery: true, palette: "wallpaper",
         termFont: "Iosevka Nerd Font", termSize: 12, termOpacity: 1,
-        boost: false, idleLock: 10, idleScreen: 0, idleSleep: 0, idleSleepAc: 0, clip: true, recSound: "system", updCheck: true, saver: "battery", usb: "ask", backupAuto: true, nightAuto: false, nightFrom: 18.5, nightTo: 6, nightTemp: 4000,
+        boost: false, idleLock: 10, idleScreen: 0, idleSleep: 0, idleSleepAc: 0, clip: true, recSound: "system", updCheck: true, devEditor: "", saver: "battery", usb: "ask", backupAuto: true, nightAuto: false, nightFrom: 18.5, nightTo: 6, nightTemp: 4000,
         viz: true, vizStyle: "bars", vizBars: 48, vizMirror: true, vizGlow: 0.6, vizPeaks: true, vizReflect: false, vizW: 0.46, vizH: 0.16, vizX: 0.52, vizY: 0.94
     })
+    // a copy of every setting, to keep or to take to another computer. Only what this version knows is taken back, and never a command
+    function copy() { const o = {}; for (const k in defaults) o[k] = adapter[k]; return JSON.stringify(o, null, 2); }
+    function take(text) {
+        let o; try { o = JSON.parse(text); } catch (e) { return false; }
+        if (!o || typeof o !== "object" || Array.isArray(o)) return false;
+        const good = Object.keys(defaults).filter(k => k !== "devEditor" && k in o && o[k] !== null && typeof o[k] === typeof defaults[k] && Array.isArray(o[k]) === Array.isArray(defaults[k]));
+        for (const k of good) adapter[k] = o[k];
+        return good.length > 0;
+    }
     function reset() { for (const k in defaults) adapter[k] = defaults[k]; }
 
     FileView {
@@ -82,6 +91,7 @@ Singleton {
             property real idleSleep: 0            // on battery
             property real idleSleepAc: 0
             property bool updCheck: true
+            property string devEditor: ""
             property string version: ""           // the last version you have seen
             property string saver: "battery"      // use less power: battery, low, always, never
             property string usb: "ask"             // a drive is plugged in: ask, open, quiet

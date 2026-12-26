@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Dialogs
 import Quickshell
 import qs.config
 import qs.components
@@ -15,6 +16,11 @@ Item {
     readonly property var icons: ({ valkey: "bolt", meilisearch: "search", typesense: "search", minio: "cloud", mail: "mail" })     // the ones without a logo
     function table(engine, db, name, sql) { view.engine = engine; view.db = db; view.table = name ?? ""; Web.ask(["look", engine, db, name ?? "", sql ?? ""], r => { view.fault = r.error ?? ""; if (!r.error) { view.tables = r.tables; view.columns = r.columns; view.rows = r.rows; if (!name && !sql && r.tables.length) hall.table(engine, db, r.tables[0]); } view.open = true; }); }
     Component.onCompleted: if (Web.peek) { const p = Web.peek; Web.peek = null; table(p.engine, p.db); }
+    property var kept: []
+    function saves() { Web.ask(["db", "kept"], r => { if (!r.error) hall.kept = r; }); }
+    onOpenChanged: saves()
+    Connections { target: Web; function onSaidChanged() { hall.saves(); } }
+    FileDialog { id: bring; property string engine; property string name; title: "A file with SQL"; nameFilters: ["SQL (*.sql)"]; onAccepted: Web.run(["db", "import", name, decodeURIComponent(String(selectedFile)).replace("file://", ""), "--on", engine], engine) }
     readonly property var files: d.sites.filter(s => s.db === "sqlite")
 
     Column {
@@ -77,6 +83,12 @@ Item {
                                 Btn { icon: "terminal"; word: "SQL"; onClicked: Web.term(["db", "shell", base.modelData.name, "--on", one.s.id]) }
                                 HoldButton { implicitHeight: 34; icon: "delete"; word: "Hold to drop"; onHeld: { fill = 0; Web.run(["db", "drop", base.modelData.name, "--on", one.s.id], one.s.id); } }
                             }
+                        }
+                        SetRow { title: "Bring one in"; note: "From a .sql file, into a new database or on top of one that is there"; Field { id: into; width: 200; hint: "shop" } Btn { icon: "upload_file"; word: "Choose a file"; onClicked: if (into.text.trim()) { bring.engine = one.s.id; bring.name = into.text.trim(); bring.open(); } else into.take() } }
+                        Repeater {
+                            model: hall.kept.filter(k => k.on === one.s.id).slice(0, 8)
+                            SetRow { id: old; required property var modelData; title: "Backup of " + modelData.name; note: Qt.formatDateTime(new Date(modelData.time * 1000), "d MMM yyyy, HH:mm") + "  \u00b7  " + (modelData.size > 1048576 ? (modelData.size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(modelData.size / 1024)) + " KB")
+                                HoldButton { implicitHeight: 34; icon: "history"; word: "Hold to put back"; onHeld: { fill = 0; Web.run(["db", "restore", old.modelData.file, "--on", one.s.id], one.s.id); } } }
                         }
                     }
                 }

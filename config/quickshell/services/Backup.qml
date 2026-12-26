@@ -43,7 +43,7 @@ Singleton {
     }
     Process {
         id: work
-        command: ["setpriv", "--pdeathsig", "TERM", "python3", "-I", root.script, "run"]
+        command: ["systemd-inhibit", "--what=sleep:shutdown", "--who=Ararya Backup", "--why=A backup is running", "--mode=block", "setpriv", "--pdeathsig", "TERM", "python3", "-I", root.script, "run"]
         stdout: SplitParser {
             onRead: line => {
                 let m = {}; try { m = JSON.parse(line); } catch (e) { return; }
@@ -73,19 +73,21 @@ Singleton {
             const what = root.doing;
             root.error = m.error ?? ""; root.doing = "";
             root.finished(what, m);
-            if (what !== "files") root.refresh();
+            if (what !== "files" && what !== "find" && what !== "key") root.refresh();
             if (what === "setup" && m.done) Qt.callLater(root.run);
         }
     }
     // every day; a disk that was just plugged in is opened once
     property real tried: 0
     property bool opened: false
+    property bool letGo: false             // ejected here, so it is not opened again
+    function eject() { if (busy) return; letGo = true; go("eject"); }
     property real nagged: 0
     function look() {
         const d = data.disk;
         if (!data.set || !Config.s.backupAuto) return;
-        if (!d) opened = false;
-        else if (!d.at) { if (d.away && !opened && !busy) { opened = true; go("mount", [d.uuid]); } return; }
+        if (!d) { opened = false; letGo = false; }
+        else if (!d.at) { if (d.away && !opened && !busy && !letGo) { opened = true; go("mount", [d.uuid]); } return; }
         const now = Date.now(), age = now - data.last * 1000;
         if (d && age > 20 * 3600000 && now - tried > 2 * 3600000 && !(Sys.hasBattery && !Sys.plugged && Sys.battery < 30)) { tried = now; run(); }
         else if (!d && data.last && age > 7 * 86400000 && now - nagged > 3 * 86400000) {

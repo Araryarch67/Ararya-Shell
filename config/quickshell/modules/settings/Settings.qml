@@ -44,7 +44,7 @@ FloatingWindow {
         }
         Field {
             id: find
-            readonly property var hits: { const q = text.trim().toLowerCase(); return q === "" ? [] : win.pages.map((p, i) => ({ p, i })).filter(x => (x.p.name + " " + x.p.find).toLowerCase().split(/\s+/).some(w => w.startsWith(q)) || x.p.name.toLowerCase().includes(q)).map(x => x.i); }
+            readonly property var hits: { const q = text.trim().toLowerCase(); return q === "" ? [] : win.pages.map((p, i) => ({ p, i })).filter(x => Pages.hit(x.p, q)).map(x => x.i); }
             x: 14; y: 62; width: 196; height: 38; radius: 19; color: Theme.card; hint: "Search"
             onSent: if (hits.length) { Shell.settingsPage = win.pages[hits[0]].id; text = ""; }
         }

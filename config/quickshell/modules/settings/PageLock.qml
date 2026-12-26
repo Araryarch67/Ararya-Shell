@@ -17,11 +17,11 @@ Column {
     property string shown: ""        // theme whose actions are open
     readonly property string script: Quickshell.shellPath("scripts/qylock.py")
     readonly property var chosen: themes.find(t => t.id === now) ?? null
-    function run(verb, name) { if (work.running) return; error = ""; busy = name || "builtin"; work.command = verb === "login" ? ["pkexec", "python3", "-I", script, verb, name] : ["python3", script, verb, name]; work.running = true; }
+    function run(verb, name) { if (work.running) return; error = ""; busy = name || "builtin"; work.command = verb === "login" ? ["pkexec", "python3", "-I", script, verb, name] : ["python3", "-I", script, verb, name]; work.running = true; }
     Process {
         id: look
         running: true
-        command: ["python3", root.script, "list"]
+        command: ["python3", "-I", root.script, "list"]
         stdout: StdioCollector { onStreamFinished: { try { const d = JSON.parse(text); root.themes = d.themes; root.now = d.now; root.login = d.login; } catch (e) {} } }
         stderr: StdioCollector { id: lookSaid }
         onExited: code => { if (code !== 0) root.error = "Could not get the list of themes. Is there an internet connection?"; }

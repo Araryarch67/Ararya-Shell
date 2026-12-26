@@ -85,13 +85,16 @@ Singleton {
         seen = Date.now();
     }
 
+    // only plain marks stay in what other programs write. No pictures, so nothing is loaded from the internet, also not from a tag inside a tag
+    function tame(s) { let was; do { was = s; s = s.replace(/<(?![\/!?a-z])/gi, "&lt;").replace(/<(?!\/?(b|i|u|a|br)\b)[^>]*(>|$)/gi, ""); } while (s !== was); return s.trim(); }
+
     // ---- kept for the next start of the shell
     onHistoryChanged: if (ready) save.restart()
     onSeenChanged: if (ready) save.restart()
     property bool ready: false
     FileView {
         id: file
-        path: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/ararya-notifs-${Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "0"}.json`
+        path: `${Quickshell.env("XDG_RUNTIME_DIR") || Quickshell.env("HOME") + "/.cache"}/ararya-notifs-${Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "0"}.json`
         blockLoading: true
         printErrors: false
     }
@@ -147,7 +150,7 @@ Singleton {
             if (!n) return;
             app = n.appName === "notify-send" ? "" : n.appName;
             title = n.summary;
-            body = n.body.replace(/<img[^>]*>/gi, "").trim();   // pictures from the internet are not loaded
+            body = root.tame(n.body);
             image = path(n.image);
             icon = path(n.appIcon) || path(n.desktopEntry ? DesktopEntries.byId(n.desktopEntry)?.icon : "");
             critical = n.urgency === NotificationUrgency.Critical;

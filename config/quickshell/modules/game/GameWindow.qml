@@ -119,6 +119,7 @@ AppWindow {
         signal flipped()
         Toggle { anchors.verticalCenter: parent.verticalCenter; enabled: sw.can; on: sw.on; onToggled: sw.flipped() }
     }
+    FileDialog { id: askCover; title: "A picture for this game"; nameFilters: ["Pictures (*.png *.jpg *.jpeg *.webp)"]; onAccepted: win.run(null, "set", win.open, JSON.stringify({ cover: decodeURIComponent(String(selectedFile)).replace("file://", "") })) }
     // a question before something that cannot be taken back at once
     component Sure: Btn {
         id: sure
@@ -197,6 +198,10 @@ AppWindow {
                     icon: one.g.running ? "stadia_controller" : "play_arrow"; word: one.g.running ? "Running" : win.staged[one.g.id] ? "Save first" : "Play"
                     onClicked: win.run(() => win.news = `${one.g.name} is starting`, "play", one.g.id)
                 }
+                Sure {
+                    visible: !!one.g.running; anchors { right: parent.right; rightMargin: 22; top: parent.top; topMargin: 20 }
+                    icon: "cancel"; plain: "It hangs"; ask: "Close it, unsaved is lost"; onAgreed: win.run(() => win.news = `${one.g.name} is closed`, "stop", one.g.id)
+                }
             }
             Group {
                 visible: one.lutris
@@ -251,7 +256,13 @@ AppWindow {
                     Btn { icon: "folder_open"; word: "Game"; onClicked: Quickshell.execDetached(["gio", "open", one.g.folder]) }
                     Btn { visible: one.g.prefix !== ""; icon: "hard_drive"; word: "Drive C"; onClicked: Quickshell.execDetached(["gio", "open", one.g.prefix + "/drive_c"]) }
                 }
-                SetRow { visible: one.own; title: "Remove it from here"; note: "The game and its saves stay on the disk"; Sure { icon: "playlist_remove"; plain: "Remove"; ask: "Yes, remove"; onAgreed: win.run(() => { win.open = ""; win.news = "Removed from the list"; }, "forget", one.g.id) } }
+                SetRow { visible: one.own; title: "Name"; Field { width: 260; value: one.g.name; onAccepted: t => { if (t.trim() && t.trim() !== one.g.name) win.run(null, "set", one.g.id, JSON.stringify({ name: t.trim() })); } } }
+                SetRow { visible: one.own; title: "Picture"; note: "A cover from your files, best when it stands upright"
+                    Btn { visible: one.g.cover !== ""; icon: "hide_image"; word: "Take off"; onClicked: win.run(null, "set", one.g.id, JSON.stringify({ cover: "" })) }
+                    Btn { icon: "image"; word: "Choose"; onClicked: askCover.open() } }
+                SetRow { visible: one.own; title: "Remove it from here"; note: one.g.prefix ? "Remove takes it off this list. With its Windows, the saves in there go to the trash too" : "The game stays on the disk"
+                    Sure { visible: one.g.prefix !== ""; icon: "delete"; plain: "With its Windows"; ask: "Yes, saves too"; onAgreed: win.run(() => { win.open = ""; win.news = "Removed. Its Windows is in the trash"; }, "forget", one.g.id, "all") }
+                    Sure { icon: "playlist_remove"; plain: "Remove"; ask: "Yes, remove"; onAgreed: win.run(() => { win.open = ""; win.news = "Removed from the list"; }, "forget", one.g.id) } }
             }
         }
     }

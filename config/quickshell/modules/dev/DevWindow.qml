@@ -180,7 +180,7 @@ AppWindow {
                         IconButton { implicitWidth: 38; implicitHeight: 38; color: Theme.surface; icon: "folder_open"; onClicked: Quickshell.execDetached(["xdg-open", job.modelData.dir]) }
                         IconButton { implicitWidth: 38; implicitHeight: 38; color: Theme.surface; icon: "delete"; onClicked: win.part(job.modelData) }
                         Btn { visible: job.modelData.web && !Web.data.sites.some(s => s.dir === job.modelData.dir); implicitHeight: 38; radius: 19; icon: "language"; word: "Add to Sites"; onClicked: { Web.run(["link", job.modelData.name, job.modelData.dir]); win.page = 0; } }
-                        Btn { implicitHeight: 38; radius: 19; main: true; icon: "edit"; word: "Edit"; onClicked: { win.term(job.modelData.dir, ["sh", "-c", 'command -v nvim >/dev/null && exec nvim . || exec "${EDITOR:-vim}" .']); win.quit(); } }
+                        Btn { implicitHeight: 38; radius: 19; main: true; icon: "edit"; word: "Edit"; onClicked: { Web.code(job.modelData.dir); win.quit(); } }
                     }
                 }
             }

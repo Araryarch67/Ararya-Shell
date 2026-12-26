@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """What uses the processor, memory, graphics card, disks and network, and how the hardware does; one line of JSON every two seconds.
-Processes of one program are added up. The NVIDIA card is only asked while it is awake."""
-import json, os, re, subprocess, time
+Processes of one program are added up. The NVIDIA card is only asked while it is awake.
+  procs.py about PID    what this program is, in the words of its package"""
+import json, os, re, subprocess, sys, time
 from collections import defaultdict
 from pathlib import Path
 
@@ -42,6 +43,28 @@ def nvidia():
         f = l.split()
         if len(f) > 3 and f[1].isdigit() and f[3].isdigit(): per[int(f[1])] = int(f[3])
     return ({"name": m[1].replace("NVIDIA ", "").replace("GeForce ", ""), "use": int(m[2]) / 100, "mem": int(m[3]) / 1024, "of": int(m[4]) / 1024, "temp": int(m[5])} if m else None), per
+
+
+def about(pid):
+    """a program that no package brought is worth a second look"""
+    def ask(*a):
+        try: return subprocess.run(a, capture_output=True, text=True, timeout=8, env={**os.environ, "LC_ALL": "C"}).stdout
+        except (OSError, subprocess.TimeoutExpired): return ""
+    m = re.search(r"app-flatpak-(.+?)-\d+\.scope", text(f"/proc/{pid}/cgroup"))
+    if m:
+        n = re.sub(r"\\x([0-9a-f]{2})", lambda x: chr(int(x[1], 16)), m[1]); i = [l.strip() for l in ask("flatpak", "info", n).splitlines() if l.strip()]
+        return {"what": f"{i[0]}. From Flathub, {n}" if i else f"A Flatpak app, {n}"}
+    try: exe = os.readlink(f"/proc/{pid}/exe")
+    except OSError: return {"what": "Part of the system, or it is gone already"}
+    old = exe.endswith(" (deleted)"); exe = exe.removesuffix(" (deleted)")
+    script = next((a for a in text(f"/proc/{pid}/cmdline").split("\0")[1:] if a.startswith("/") and os.path.isfile(a)), "") if WRAP.match(os.path.basename(exe)) else ""
+    path = script or exe; own = ask("pacman", "-Qoq", path).split()
+    if own:
+        d = re.search(r"^Description\s*: (.+)$", ask("pacman", "-Qi", own[0]), re.M)
+        return {"what": f"{d[1].rstrip('.') if d else own[0]}. From the package {own[0]}" + (". It was updated since it started: open it again for the new version" if old else "")}
+    home = str(Path.home())
+    return {"what": "It is not from a package, so it updates itself or you put it there: " + path.replace(home, "~", 1) + (". Programs do not belong there, so look at it closely" if path.startswith(("/tmp/", "/var/tmp/", "/dev/shm/")) else ""), "odd": path.startswith(("/tmp/", "/var/tmp/", "/dev/shm/"))}
+if sys.argv[1:2] == ["about"]: print(json.dumps(about(int(sys.argv[2])))); sys.exit()
 
 
 # ---- the hardware

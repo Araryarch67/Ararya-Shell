@@ -46,6 +46,8 @@ p = start("sleep 60"); d = until(lambda d: d["state"] == "running" and d["doing"
 p = start("sudo sleep 61.7"); d = until(lambda d: "# sleep 61.7" in d.get("log", [])); time.sleep(0.3); tell(d, "stop"); p.wait(14); ok("stops what runs as root too", look()["state"] == "stopped" and subprocess.run(["pgrep", "-xf", "sleep 61.7"], capture_output=True).returncode == 1, look())
 p = start("printf 'Password: '; read -s x; echo \"$x\""); d = until(lambda d: d["ask"]); ok("a password is never typed into a job", d["ask"]["kind"] == "secret" and tell(d, "answer", "hunter2") and look()["ask"], d); tell(d, "stop"); p.wait(14)
 start("read -p 'Press Enter to close '; echo end").wait(10); ok("does not wait for an Enter nobody can press", look()["state"] == "done", look())
+asked(); start("sudo true; exit 1", plain=True).wait(10); d = look(); ok("the code of a project cannot ask for your password", asked() == 0 and d["state"] == "failed" and any("administrator" in l for l in d["log"]), d)
+start("echo 'error: failed to synchronize'; echo 'error: failed to init transaction (unable to lock database)'; exit 1").wait(10); d = look(); ok("says in plain words what went wrong, and what helps", d["fix"] == "unlock" and "Another program" in d["doing"] and d["job"]["title"] == "A job", d)
 tell(look(), "clear"); ok("a finished job can be put away", not look())
 sys.exit(bad)
 P

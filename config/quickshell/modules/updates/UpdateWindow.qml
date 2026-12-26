@@ -69,11 +69,15 @@ AppWindow {
                     }
                 }
                 Banner { visible: Updates.next !== ""; icon: "auto_awesome"; words: `Ararya Shell ${Updates.next} is out`; Btn { word: "Look"; onClicked: win.page = 3 } }
-                Banner { visible: Updates.data.restart; icon: "restart_alt"; words: "A new kernel is installed. Restart when it suits you" }
+                Banner { visible: Updates.data.restart; icon: "restart_alt"; words: "A new kernel is installed. Until you restart, a new USB drive or device may not work"; HoldButton { implicitHeight: 36; icon: "restart_alt"; word: "Hold to restart"; onHeld: { fill = 0; Quickshell.execDetached(["systemctl", "reboot"]); } } }
+                Banner { visible: Updates.count > 0 && Updates.tight; tone: Theme.critical; icon: "hard_drive"; words: `Only ${Updates.size(Updates.data.free)} is free, which may be too little for this`; Btn { word: "Make room"; onClicked: { Shell.diskClean = true; Shell.disks = true; } } }
+                Banner { visible: Updates.count > 0 && Sys.hasBattery && !Sys.plugged && Sys.battery < 40; tone: Theme.critical; icon: "battery_alert"; words: `The battery is at ${Sys.battery}%. Plug in the charger first, an update should not be cut short` }
+                Banner { visible: Updates.count > 0 && Updates.days > 45 && !Updates.tight; icon: "event"; words: `The last update was ${Updates.days} days ago. This one is large. Give it some time, and leave the computer on` }
                 Banner { visible: Updates.count > 0 && Updates.fresh.length > 0; tone: Theme.critical; icon: "priority_high"; words: "Read the news first: " + (Updates.fresh[0]?.title ?? ""); Btn { word: "Read"; onClicked: win.page = 2 } }
                 Banner { visible: Updates.count > 0 && !Restore.data.on && !Restore.data.why; icon: "history"; words: "Turn on snapshots, so you can go back if an update breaks something"; Btn { word: "Turn on"; onClicked: { win.page = 1; Restore.run("on"); } } }
                 Banner { visible: Updates.here.some(k => k.id === "aur") && !Updates.data.helper; icon: "info"; words: "Packages from the AUR need yay or paru. Without one they are only shown here" }
                 Banner { visible: Object.keys(Updates.data.trouble).length > 0; tone: Theme.critical; icon: "cloud_off"; words: Object.values(Updates.data.trouble).join(". ") }
+                Banner { visible: (Updates.data.waiting?.length ?? 0) > 0 && !Updates.count; icon: "description"; words: !Updates.data.waiting ? "" : `Updates brought ${Updates.data.waiting.length === 1 ? "a new settings file" : Updates.data.waiting.length + " new settings files"} for the system. Yours were kept, so nothing has to be done: ` + Updates.data.waiting.slice(0, 4).join(", ") }
                 Banner { visible: up.at === "firmware"; icon: "restart_alt"; words: "Firmware is the software inside your hardware. It is put in while the computer restarts, so keep the charger connected" }
                 Chips { visible: Updates.here.length > 1; width: parent.width; value: up.at; onPicked: v => up.of = v; options: [{ name: "Everything  " + Updates.count, value: "" }, ...Updates.here.map(k => ({ name: k.name + "  " + Updates.data.updates.filter(u => u.from === k.id).length, value: k.id }))] }
             }
@@ -86,15 +90,19 @@ AppWindow {
                     id: row
                     required property var modelData
                     required property int index
-                    width: list.width; height: 46
+                    width: list.width; height: row.modelData.what ? 54 : 46
                     Enter { of: row; order: row.index; dy: 24; zoom: 0.98 }
                     Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; size: 18; color: Theme.variant; text: ({ aur: "group", flatpak: "package_2", git: "account_tree", firmware: "developer_board" })[row.modelData.from] ?? (/^linux(-|$)/.test(row.modelData.name) ? "memory" : /hypr|quickshell|qt6/.test(row.modelData.name) ? "desktop_windows" : "deployed_code") }
-                    Label { id: n; x: 52; width: 270; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.name; font.pixelSize: Theme.px(14) }
+                    Column {
+                        x: 52; width: parent.width * 0.42 - 52; anchors.verticalCenter: parent.verticalCenter; spacing: 1
+                        Label { width: parent.width; elide: Text.ElideRight; text: row.modelData.name; font.pixelSize: Theme.px(14) }
+                        Label { visible: text !== ""; width: parent.width; elide: Text.ElideRight; text: row.modelData.what ?? ""; color: Theme.dim; font.pixelSize: Theme.px(11) }
+                    }
                     Row {
-                        x: 330; width: parent.width - 470; anchors.verticalCenter: parent.verticalCenter; spacing: 7
+                        x: parent.width * 0.42 + 16; width: parent.width * 0.58 - 156; anchors.verticalCenter: parent.verticalCenter; spacing: 7
                         Label { text: row.modelData.old; color: Theme.dim; font.pixelSize: Theme.px(12) }
                         Icon { anchors.verticalCenter: parent.verticalCenter; text: "arrow_forward"; size: 13; color: Theme.dim }
-                        Label { width: Math.min(implicitWidth, 260); elide: Text.ElideRight; text: row.modelData.note && row.modelData.from === "git" ? row.modelData.note : row.modelData.new; color: Theme.accent; font.pixelSize: Theme.px(12) }
+                        Label { width: Math.min(implicitWidth, Math.max(60, parent.width - x)); elide: Text.ElideRight; text: row.modelData.note && row.modelData.from === "git" ? row.modelData.note : row.modelData.new; color: Theme.accent; font.pixelSize: Theme.px(12) }
                     }
                     Label { anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } text: [row.modelData.from === "arch" ? "" : Updates.kinds.find(k => k.id === row.modelData.from)?.name, row.modelData.size ? Updates.size(row.modelData.size) : ""].filter(x => x).join("  \u00b7  "); color: Theme.dim; font.pixelSize: Theme.px(12) }
                 }
@@ -115,15 +123,16 @@ AppWindow {
                 width: parent.width; spacing: 10
                 Banner { visible: Restore.data.why !== ""; tone: Theme.critical; icon: "block"; words: Restore.data.why }
                 Banner { visible: Restore.error !== ""; tone: Theme.critical; icon: "error"; words: Restore.error }
-                Banner { visible: Restore.data.pending; icon: "restart_alt"; words: "Ready. The next start uses the snapshot you chose"; Btn { main: true; icon: "restart_alt"; word: "Restart now"; onClicked: Quickshell.execDetached(["systemctl", "reboot"]) } }
+                Banner { visible: Restore.data.pending; icon: "restart_alt"; words: "Ready. The next start uses the snapshot you chose"; HoldButton { implicitHeight: 36; icon: "restart_alt"; word: "Hold to restart"; onHeld: { fill = 0; Quickshell.execDetached(["systemctl", "reboot"]); } } }
                 Banner { visible: Restore.data.went > 0 && !Restore.data.pending && Date.now() / 1000 - Restore.data.went < 86400; icon: "check_circle"; words: "Welcome back. The system is as it was on " + win.day(Restore.data.to) }
+                Banner { visible: Restore.data.old ?? false; icon: "upgrade"; words: "A newer version of the part that takes snapshots is here"; Btn { word: "Put it in"; onClicked: Restore.run("on") } }
                 Rectangle {
                     visible: Restore.data.why === ""
                     width: parent.width; height: 74; radius: 24; color: Theme.card
                     Column {
                         x: 22; anchors.verticalCenter: parent.verticalCenter; spacing: 3
                         Label { text: "Snapshot before every update"; font.pixelSize: Theme.px(14) }
-                        Label { text: "The last eight are kept. Files in your home folder are never touched"; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                        Label { text: "The last eight are kept. They take room as the system changes. Files in your home folder are never touched"; color: Theme.dim; font.pixelSize: Theme.px(12) }
                     }
                     Row {
                         anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter } spacing: 14
@@ -158,7 +167,7 @@ AppWindow {
                     Row {
                         x: 64; y: 70; spacing: 8
                         HoldButton { icon: "history"; word: "Hold to go back to this"; visible: !Restore.busy && !Restore.data.pending; onHeld: { fill = 0; Restore.run("restore", save.modelData.id); } }
-                        Btn { implicitHeight: 46; radius: 23; visible: !Restore.busy; icon: "delete"; word: "Delete"; onClicked: { Restore.run("delete", save.modelData.id); rs.chosen = ""; } }
+                        HoldButton { visible: !Restore.busy; icon: "delete"; word: "Hold to delete"; onHeld: { fill = 0; Restore.run("delete", save.modelData.id); rs.chosen = ""; } }
                         Label { visible: Restore.busy; height: 46; verticalAlignment: Text.AlignVCenter; text: "Working on it"; color: Theme.dim }
                     }
                 }
@@ -209,7 +218,7 @@ AppWindow {
                             Label { text: rel.modelData.version; bold: true; font.pixelSize: Theme.px(16) }
                             Label { anchors.verticalCenter: parent.verticalCenter; text: Qt.formatDateTime(new Date(rel.modelData.time * 1000), "d MMMM yyyy") + (Updates.newer(rel.modelData.version, Updates.version) ? "  \u00b7  New" : rel.modelData.version === Updates.version ? "  \u00b7  You have this one" : ""); color: Updates.newer(rel.modelData.version, Updates.version) ? Theme.accent : Theme.dim; font.pixelSize: Theme.px(12) }
                         }
-                        Label { width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.MarkdownText; text: rel.modelData.notes.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/<[^>]*>/g, ""); color: Theme.variant; linkColor: Theme.accent; lineHeight: 1.15; onLinkActivated: l => { if (/^https:/.test(l)) Qt.openUrlExternally(l); } }
+                        Label { width: parent.width; wrapMode: Text.WordWrap; textFormat: Text.MarkdownText; text: rel.modelData.notes.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/!\[/g, "[").replace(/<[^>]*>/g, ""); color: Theme.variant; linkColor: Theme.accent; lineHeight: 1.15; onLinkActivated: l => { if (/^https:/.test(l)) Qt.openUrlExternally(l); } }
                     }
                 }
             }

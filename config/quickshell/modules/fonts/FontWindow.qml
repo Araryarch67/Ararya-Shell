@@ -232,7 +232,7 @@ AppWindow {
                             required property var modelData
                             width: (col.width - 16) / 3; height: 82; radius: 20; color: Theme.card
                             Text {
-                                x: 18; y: 12; width: parent.width - 36; elide: Text.ElideRight; color: Theme.text; text: "Aa Gg 123"
+                                x: 18; y: 12; width: parent.width - 36; elide: Text.ElideRight; color: Theme.text; textFormat: Text.PlainText; text: "Aa Gg 123"
                                 font: big.f.variable ? Qt.font({ family: big.f.family, pixelSize: 26, weight: style.modelData[1], variableAxes: { wght: style.modelData[1] } }) : Qt.font({ family: big.f.family, pixelSize: 26, styleName: style.modelData[0] })
                             }
                             Label { x: 18; anchors { bottom: parent.bottom; bottomMargin: 10 } width: parent.width - 36; elide: Text.ElideRight; text: style.modelData[0]; color: Theme.dim; font.pixelSize: Theme.px(12) }
@@ -279,7 +279,7 @@ AppWindow {
                         FontLoader { id: peeked; source: item.look?.path ? Files.url(item.look.path) : "" }
                         Text {
                             x: 22; y: 10; width: parent.width - 200; height: 46; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
-                            text: item.modelData.family; color: Theme.text; font.pixelSize: 29
+                            textFormat: Text.PlainText; text: item.modelData.family; color: Theme.text; font.pixelSize: 29
                             font.family: item.look?.path ? peeked.font.family : Theme.textFont
                             opacity: item.pack || item.look ? 1 : 0.25
                             Behavior on opacity { Anim { type: Anim.Effects } }

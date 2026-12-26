@@ -46,6 +46,8 @@ Rectangle {
             Label { visible: (root.j?.part ?? -1) >= 0; anchors.verticalCenter: parent.verticalCenter; color: Theme.variant; text: Math.round((root.j?.part ?? 0) * 100) + "%" }
             Btn { visible: !root.bad && !root.j?.ask; icon: root.more ? "expand_more" : "subject"; word: root.more ? "Less" : "Details"; onClicked: root.more = !root.more }
             Btn { visible: root.there && !root.j.end && (!root.j.sure || !!root.j.ask); icon: "stop_circle"; word: "Stop"; onClicked: Jobs.stop(root.j) }
+            Btn { visible: root.bad && !!Jobs.fixes[root.j.fix]; main: true; icon: "build"; word: Jobs.fixes[root.j?.fix] ?? ""; onClicked: { root.more = false; Jobs.fix(root.j); } }
+            Btn { visible: root.bad && !!root.j.job; icon: "refresh"; word: "Try again"; onClicked: { root.more = false; Jobs.again(root.j); } }
             Btn { visible: !!root.j?.end; icon: "close"; word: "Close"; onClicked: { root.more = false; Jobs.clear(root.j); } }
         }
         Rectangle {

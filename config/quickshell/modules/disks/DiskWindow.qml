@@ -41,7 +41,23 @@ FloatingWindow {
     Connections { target: Disks; function onOpened(at) { win.typing = false; Quickshell.execDetached(["xdg-open", at]); } }
     onChosenChanged: { form = ""; typing = false; }
     onPartChanged: if (!part && chosen) Qt.callLater(() => { if (!win.part) win.chosen = ""; })
-    function start(what) { fs = Disks.make.indexOf("ext4") >= 0 ? "ext4" : Disks.make[0]; label = ""; amount = part.size; form = what; }
+    // a stick or card is for carrying things to other computers
+    readonly property string best: { const l = disk?.removable ? ["exfat", "fat32", "ext4"] : ["ext4", "btrfs", "xfs"]; return l.find(f => Disks.make.includes(f)) ?? Disks.make[0] ?? ""; }
+    readonly property string about: {
+        const p = part, t = (p?.label ?? "").toLowerCase();
+        if (!p || p.kind !== "part" || p.fresh) return "";
+        if (p.esp) return "The computer needs this small one to start. Leave it as it is.";
+        if (p.mounts?.includes("/")) return "Your system and your files are in here.";
+        if (/swap/i.test(p.fs)) return "Extra memory for when the computer runs out of it.";
+        if (/microsoft reserved/.test(t)) return "Windows keeps this for itself. Leave it if you still use Windows.";
+        if (/recovery|winre|oem/.test(t)) return "For repairing the system that came with the computer. Leave it unless you are sure.";
+        if (/BitLocker/i.test(p.fs)) return "Locked by Windows (BitLocker). It opens with your recovery key or password.";
+        if (/LUKS/i.test(p.fs)) return "Encrypted. It opens with its password.";
+        if (p.fs === "ntfs") return "Files from Windows. Mount it to open them here.";
+        if (!p.fs) return "Nothing readable is in here. Format it to use it.";
+        return p.lock ? "" : p.mounts?.length ? "Open and ready to use." : "Mount it to see what is inside.";
+    }
+    function start(what) { if (!Disks.make.length) return; fs = best; label = ""; amount = part.size; form = what; }
     function plan() {
         if (form === "format") Disks.add([{ do: "format", n: part.n, fs, label, was: Disks.name(part) }]);
         else Disks.add([{ do: "create", start: part.start, size: Math.min(part.size, Math.max(8 * 2048, Math.round(amount / 2048) * 2048)), fs, label }]);
@@ -115,7 +131,19 @@ FloatingWindow {
             layer.enabled: sheet.p > 0
             layer.effect: MultiEffect { blurEnabled: true; blurMax: 32; blur: sheet.p }
             Label { text: win.disk?.name ?? "Looking for disks"; bold: true; font.pixelSize: Theme.px(24) }
-            Label { y: 34; text: win.disk ? `${Disks.human(win.disk.size)} at ${win.disk.path}${win.disk.fixed ? ". " + win.disk.fixed : ""}` : ""; color: Theme.dim }
+            Label { y: 34; text: win.disk ? [Disks.human(win.disk.size) + (win.disk.size * 512 >= 1e11 ? ` (sold as ${win.disk.size * 512 >= 9.5e11 ? +(win.disk.size * 512 / 1e12).toFixed(1) + " TB" : Math.round(win.disk.size * 512 / 1e9) + " GB"})` : ""), win.disk.path, ...(win.disk.fixed ? [win.disk.fixed] : [])].join("  \u00b7  ") : ""; color: Theme.dim }
+            Rectangle {
+                id: well
+                visible: !!Disks.state
+                anchors.right: parent.right; y: 2; width: wellRow.implicitWidth + 28; height: 36; radius: 18
+                color: Disks.state?.ok === false ? Theme.critical : Theme.card
+                readonly property color ink: Disks.state?.ok === false ? Theme.base : Theme.text
+                Row {
+                    id: wellRow; anchors.centerIn: parent; spacing: 8
+                    Icon { anchors.verticalCenter: parent.verticalCenter; size: 17; text: Disks.state?.ok === false ? "warning" : "favorite"; color: well.ink }
+                    Label { anchors.verticalCenter: parent.verticalCenter; color: well.ink; font.pixelSize: Theme.px(12); text: !Disks.state ? "" : [Disks.state.ok ? "Healthy" : Disks.state.word + ". Copy your files somewhere else", Disks.state.warm ? Disks.state.warm + " \u00b0C" : "", Disks.state.hours > 48 ? Math.round(Disks.state.hours / 24) + " days in use" : ""].filter(x => x).join("  \u00b7  ") }
+                }
+            }
             DiskMap { id: map; y: 68; width: parent.width; height: 132; chosen: win.chosen; onPicked: key => win.chosen = win.chosen === key ? "" : key }
 
             // the chosen partition
@@ -155,12 +183,14 @@ FloatingWindow {
                             }
                         }
                     }
+                    Label { visible: text !== "" && win.form === ""; width: parent.width; wrapMode: Text.WordWrap; text: win.about; color: Theme.variant; font.pixelSize: Theme.px(13) }
                     Flow {
                         visible: win.form === ""
                         width: parent.width; spacing: 8
                         Btn { visible: win.part?.kind === "free" && !win.disk.fixed; main: true; icon: "add"; word: "New partition"; onClicked: win.start("create") }
                         Btn { visible: win.usable && (win.part.mounts.length > 0 || !win.part.lock || !!win.part.always); icon: win.at ? "folder_open" : "drive_file_move"; word: Disks.hand === win.part?.path ? "One moment..." : win.at ? "Open" : "Mount and open"; onClicked: win.at ? Quickshell.execDetached(["xdg-open", win.at]) : Disks.use("mount", win.part) }
                         Btn { visible: win.usable && win.at !== "" && win.part.mounts.every(m => /^\/(run\/media|media|mnt)\//.test(m)); icon: "eject"; word: "Unmount"; onClicked: Disks.use("unmount", win.part) }
+                        Btn { visible: !!win.disk?.removable && Usb.list.some(d => d.path === win.disk.path); icon: "eject"; word: "Eject the whole drive"; onClicked: Usb.eject(Usb.list.find(d => d.path === win.disk.path)) }
                         Btn { visible: win.usable && !!win.part.keeps && !win.disk.removable && (!win.part.lock || !!win.part.always); main: !!win.part?.always; icon: win.part?.always ? "check" : "bolt"; word: win.part?.always ? win.part.always === "ro" ? "At every start, for reading" : "At every start" : "Mount at every start"; onClicked: Disks.use("always", win.part, win.part.always ? "off" : "on") }
                         Btn { visible: win.sealed; icon: "lock_open"; word: "Unlock"; onClicked: { win.typing = !win.typing; if (win.typing) word.take(); } }
                         Btn { visible: win.usable && Disks.dirty && Disks.handOf === win.part?.path; main: true; icon: "visibility"; word: "Open for reading"; onClicked: Disks.use("mount", win.part, "ro") }
@@ -171,7 +201,7 @@ FloatingWindow {
                         Btn { visible: win.room >= 8 * 2048; main: true; icon: "open_in_full"; word: `Grow by ${Disks.human(win.room)}`; onClicked: Disks.add([{ do: "grow", n: win.part.n, size: win.part.size + win.room, was: Disks.name(win.part), had: win.part.size }]) }
                         Btn { visible: win.part?.kind === "part" && !win.part.lock && !win.part.fresh && !!win.disk?.format; icon: "restart_alt"; word: "Format"; onClicked: win.start("format") }
                         Btn { visible: win.part?.kind === "part" && !win.part.lock && !win.part.fresh && !win.disk?.fixed; danger: true; icon: "delete"; word: "Delete"; onClicked: { const p = win.part; Disks.add([{ do: "delete", n: p.n, was: Disks.name(p), had: p.size }]); win.chosen = ""; } }
-                        Label { visible: !!win.part?.lock; height: 34; verticalAlignment: Text.AlignVCenter; text: "Locked, so it can not be erased by accident"; color: Theme.dim }
+                        Label { visible: !!win.part?.lock; height: 34; verticalAlignment: Text.AlignVCenter; text: "Can not be erased by accident"; color: Theme.dim }
                     }
                     Field { id: word; visible: win.sealed && win.typing; width: 300; echoMode: TextInput.Password; hint: "Its password, then Enter"; onSent: if (text) { Disks.use("unlock", win.part, "", text); text = ""; } }
                     Label { visible: text !== ""; width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: Disks.handOf === win.part?.path ? Disks.handError : ""; color: Theme.critical; font.pixelSize: Theme.px(12) }
@@ -185,7 +215,7 @@ FloatingWindow {
                             width: parent.width; spacing: 8
                             Repeater { model: Disks.make; Btn { required property string modelData; word: win.labels[modelData]; main: win.fs === modelData; onClicked: win.fs = modelData } }
                         }
-                        Label { text: win.uses[win.fs] ?? ""; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                        Label { text: (win.uses[win.fs] ?? "") + (win.fs === win.best ? ". The best choice here" : ""); color: Theme.dim; font.pixelSize: Theme.px(12) }
                         Row {
                             spacing: 8
                             Field { width: 190; hint: "Name (optional)"; value: win.label; wrong: !/^([A-Za-z0-9_][A-Za-z0-9 _-]{0,10})?$/.test(text); onTextChanged: win.label = text }
@@ -213,7 +243,7 @@ FloatingWindow {
                 Row {
                     x: 18; height: 58; spacing: 10
                     Icon { anchors.verticalCenter: parent.verticalCenter; text: Disks.ops.length ? "checklist" : "verified_user"; size: 20; color: Theme.accent }
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: Disks.ops.length ? `${Disks.ops.length} planned ${Disks.ops.length === 1 ? "change" : "changes"}. Nothing is written yet` : "No planned changes. The disk is only touched after you confirm" }
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: Disks.ops.length ? `${Disks.ops.length} planned ${Disks.ops.length === 1 ? "change" : "changes"}. Nothing is written yet` : (Disks.note || "No planned changes. The disk is only touched after you confirm") }
                 }
                 Row {
                     visible: Disks.ops.length > 0

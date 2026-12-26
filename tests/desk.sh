@@ -63,9 +63,11 @@ import os, runpy, sys
 os.geteuid = lambda: 0; sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name="__main__")
 P
 }
-if d always /dev/sda3 on > "$T/o" && grep -q "^UUID=BBBB $T/room/Games ext4 rw,nofail,x-systemd.device-timeout=10s 0 0$" "$T/fstab"; then ok "is there at every start, and the computer also starts without it"; else cat "$T/o" "$T/fstab"; no "always"; fi
+if d always /dev/sda3 on > "$T/o" && grep -q "^UUID=BBBB $T/room/Games ext4 rw,nosuid,nodev,nofail,x-systemd.device-timeout=10s 0 0$" "$T/fstab"; then ok "is there at every start, and the computer also starts without it"; else cat "$T/o" "$T/fstab"; no "always"; fi
+sed -i 's/sda3 3 ext4 Games/sda3 3 ext4 "Ga\\\\nUUID=9 \/etc ext4 rw 0 0"/' "$T/bin/lsblk"; d always /dev/sda3 off > /dev/null; d always /dev/sda3 on > "$T/o" && ! grep -q "^UUID=9" "$T/fstab" && grep -q "nosuid,nodev" "$T/fstab" && ok "a disk with a trick in its name gets no line of its own in fstab" || { cat "$T/o" "$T/fstab"; no "injection"; }
+d always /dev/sda3 off > /dev/null; sed -i 's/"Ga.*0 0" BBBB/Games BBBB/' "$T/bin/lsblk"; d always /dev/sda3 on > /dev/null
 touch "$T/dirty"; cp "$T/fstab" "$T/one"; d always /dev/sda2 on > "$T/o" || true; is 'd["dirty"] and "Fast Startup" in d["error"]' < "$T/o" && cmp -s "$T/fstab" "$T/one" && ok "a Windows that sleeps is not written to, and nothing is noted down" || { cat "$T/o"; no "dirty"; }
-d always /dev/sda2 ro | is 'd["done"]' && grep -Eq "^UUID=AAAA $T/room/Windows ntfs3? ro,uid=[0-9]+" "$T/fstab" && ok "but can be there for reading" || no "read only"
+d always /dev/sda2 ro | is 'd["done"]' && grep -Eq "^UUID=AAAA $T/room/Windows ntfs3? ro,nosuid,nodev,uid=[0-9]+" "$T/fstab" && ok "but can be there for reading" || no "read only"
 d list | is '[p["always"] for p in d["disks"][0]["parts"]] == ["", "ro", "on"]' && ok "the window knows" || no "known"
 d always /dev/sda1 on > "$T/o" && no "system" || ok "the partition of the system stays out of it"
 d always /dev/sda2 off | is 'd["done"]' && d always /dev/sda3 off | is 'd["done"]' && cmp -s "$T/fstab" "$T/fstab.was" && ls "$T/keep"/fstab-* > /dev/null && ok "taken off again, fstab is what it was, and the old ones are kept" || { cat "$T/fstab"; no "off"; }
@@ -81,8 +83,21 @@ s run | is 'len(d["started"]) == 2'; sleep .5; grep -qx notes "$T/ran" && grep -
 s run | is 'd["again"]' && ok "but only once" || no "startup twice"
 s off notes.desktop | is '[a["on"] for a in d["list"] if a["id"] == "notes.desktop"] == [False]' && s on notes.desktop | is '[a["on"] for a in d["list"] if a["id"] == "notes.desktop"] == [True]' && s on tray.desktop | is 'all(a["on"] for a in d["list"])' && [ ! -s "$T/none" ] && ok "on and off" || no "startup on off"
 s remove notes.desktop | is 'len(d["list"]) == 2' && s remove tray.desktop | is 'len(d["list"]) == 2' && [ -e "$T/share/applications/notes.desktop" ] && ok "off the list, and the app itself stays" || no "startup remove"
+printf '#!/bin/sh\necho "$@" >> %s/told\n' "$T" > "$T/tell"; chmod +x "$T/tell"; mkdir -p "$T/tb"; mv "$T/tell" "$T/tb/notify-send"
+(export XDG_CONFIG_HOME="$T/sc" XDG_STATE_HOME="$T/ss" XDG_RUNTIME_DIR="$T/sr" PATH="$T/tb:$PATH"; mkdir -p "$T/sc/autostart" "$T/sr"
+e() { printf '[Desktop Entry]\nType=Application\nName=%s\nExec=true\n' "$1" > "$XDG_CONFIG_HOME/autostart/$1.desktop"; }
+e Old; HYPRLAND_INSTANCE_SIGNATURE=n1 python3 -I "$S/startup.py" run >/dev/null; [ ! -e "$T/told" ] || exit 1; e Sneaky; HYPRLAND_INSTANCE_SIGNATURE=n2 python3 -I "$S/startup.py" run >/dev/null; sleep .3; grep -q Sneaky "$T/told" && ! grep -q Old "$T/told"
+rm "$T/told"; HYPRLAND_INSTANCE_SIGNATURE=n3 python3 -I "$S/startup.py" run >/dev/null; sleep .3; [ ! -e "$T/told" ]) && ok "tells when a program put itself on the list" || no "startup news"
 
 echo "== a look inside"
+python3 -I - "$S" "$HOME" <<'X' && ok "a preview can not reach your files or the internet" || no "fence"
+import os, sys; sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True; import look
+if look.FENCE:
+    a, b = sys.argv[2] + "/one", sys.argv[2] + "/other"; open(a, "w").write("mine"); open(b, "w").write("secret")
+    assert look.shut(a, "cat", look.ORIGINAL)[1] == b"mine"
+    assert look.shut(a, "cat", b)[0] and look.shut(a, "sh", "-c", f"echo x > {a}")[0]
+    assert look.shut(a, "cat", "/proc/net/dev")[1].count(b":") <= 1; os.unlink(a); os.unlink(b)
+X
 l() { python3 -I "$S/look.py" "$@"; }; L=$HOME/look; mkdir -p "$L/sub"; printf 'one\ntwo\n' > "$L/2 words.txt"; printf 'x' > "$L/10.txt"; head -c 3000 /dev/urandom > "$L/noise.bin"; : > "$L/empty"; ln -s /nowhere "$L/broken"; touch "$L/.hidden"
 (cd "$L" && bsdtar -caf pack.zip "2 words.txt" 10.txt)
 l "$L/2 words.txt" | is 'd["kind"] == "text" and d["lines"] == 2 and d["after"].endswith("/10.txt")' && ok "text, and the next file in the order people expect" || no "look text"

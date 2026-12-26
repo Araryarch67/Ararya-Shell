@@ -30,6 +30,9 @@ Singleton {
     readonly property int points: won.reduce((n, b) => n + b.points, 0) + (adapter.stats.focus ?? 0)
     function stat(name) { return adapter.stats[name] ?? 0; }
     function today() { return Qt.formatDate(new Date(), "yyyy-MM-dd"); }
+    // a streak that was not kept up yesterday is over, also before the next round says so
+    readonly property int streak: { seenDay; const d = new Date(); return [today(), Qt.formatDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1), "yyyy-MM-dd")].includes(adapter.lastDay) ? adapter.streak : 0; }
+    readonly property string seenDay: adapter.seen
     function add(name, by = 1) { set(name, stat(name) + by); }
     function set(name, value) {
         if (stat(name) === value) return;

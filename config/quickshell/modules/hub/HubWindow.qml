@@ -28,7 +28,7 @@ FloatingWindow {
         { id: "runner", name: "Runner", icon: "play_circle", petals: 7, note: "Opens .exe, .msi, .apk and .dmg", find: "windows wine proton umu android apk exe msi dmg macos darling install setup program compatibility", go: () => Shell.runner = true },
         { id: "assist", name: "Assistant", icon: "auto_awesome", petals: 6, note: "Gemini finds what is wrong", find: "ai gemini help debug error log fix problem", go: () => Shell.assist = true },
         { id: "dev", name: "Dev", icon: "code_blocks", petals: 8, note: "Web sites, databases, projects", find: "laravel php wordpress mail port node_modules cargo neovim", go: () => Shell.dev = true },
-        { id: "backup", name: "Backup", icon: "backup", petals: 5, note: "Your files on another disk", state: Backup.known && Backup.data.set && Backup.data.last ? "Last one " + Qt.formatDateTime(new Date(Backup.data.last), "d MMM") : "", find: "restic save files", go: () => Shell.backup = true },
+        { id: "backup", name: "Backup", icon: "backup", petals: 5, note: "Your files on another disk", state: Backup.known && Backup.data.set && Backup.data.last ? "Last one " + Qt.formatDateTime(new Date(Backup.data.last * 1000), "d MMM") : "", find: "restic save files", go: () => Shell.backup = true },
         { id: "restore", name: "Restore", icon: "history", petals: 9, note: "The system as it was before", find: "snapshot rollback btrfs snapper", go: () => { Shell.updatesPage = 1; Shell.updates = true; } },
         { id: "phone", name: "Phone", icon: "smartphone", petals: 4, note: "Files, calls and messages", state: Phone.near.length ? Phone.near[0].name + " is here" : "", find: "kde connect android send", go: () => Shell.phone = true },
         { id: "arcade", name: "Arcade", icon: "stadia_controller", petals: 7, note: "Focus, stages and score", state: Score.points ? Score.points + " points" : "", find: "pomodoro timer game rara", go: () => Shell.arcade = true }
@@ -44,17 +44,20 @@ FloatingWindow {
         { name: "Emoji", icon: "mood", find: "emoticon smiley", go: () => Shell.launcher(":") },
         { name: Night.on ? "Night light off" : "Night light", icon: "nightlight", find: "warm blue", stay: true, go: () => Night.toggle() },
         { name: "Shortcuts", icon: "keyboard", find: "keys help cheatsheet", go: () => Shell.cheatsheet() },
-        { name: "Screens", icon: "desktop_windows", find: "monitor hdmi mirror display", go: () => Shell.show("displays") }
+        { name: "Screens", icon: "desktop_windows", find: "monitor hdmi mirror display", go: () => Shell.show("displays") },
+        { name: "Lock", icon: "lock", find: "screen away", go: () => Quickshell.execDetached(["loginctl", "lock-session"]) },
+        { name: "Turn off or restart", icon: "power_settings_new", find: "shutdown shut down reboot power sleep suspend log out logout", go: () => Shell.show("session") }
     ]
     readonly property string q: find.text.trim().toLowerCase()
-    function hit(x) { return (x.name + " " + x.find).toLowerCase().split(/\s+/).some(w => w.startsWith(q)) || x.name.toLowerCase().includes(q); }
+    function hit(x) { return Pages.hit(x, q); }
     readonly property var foundApps: q === "" ? apps : apps.filter(hit)
     readonly property var foundTools: q === "" ? tools : tools.filter(hit)
     readonly property var foundPages: q === "" ? [] : Pages.list.filter(hit)
     function start(x) { if (!x.stay) Shell.hub = false; const f = x.go; if (x.stay) f(); else Shell.later(f); }
     // the window is gone by then, so it takes the name along
     function page(id) { const shell = Shell; shell.hub = false; shell.later(() => shell.setUp(id)); }
-    function first() { if (foundApps.length) start(foundApps[0]); else if (foundPages.length) page(foundPages[0].id); else if (foundTools.length) start(foundTools[0]); }
+    function first() { if (foundApps.length) start(foundApps[0]); else if (foundPages.length) page(foundPages[0].id); else if (foundTools.length) start(foundTools[0]); else shop(); }
+    function shop() { const shell = Shell, words = find.text.trim(); shell.hub = false; shell.later(() => shell.shop(words)); }
     readonly property string hello: { const h = new Date().getHours(); return h < 5 ? "Still up?" : h < 11 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; }
 
     FocusScope {
@@ -131,7 +134,16 @@ FloatingWindow {
                         Btn { required property var modelData; implicitHeight: 44; radius: 22; color: Theme.card; icon: modelData.icon; word: modelData.name; onClicked: win.start(modelData) }
                     }
                 }
-                Label { visible: !win.foundApps.length && !win.foundTools.length && !win.foundPages.length; width: parent.width; topPadding: 150; horizontalAlignment: Text.AlignHCenter; text: "Nothing here has that name"; color: Theme.dim }
+                Column {
+                    visible: !win.foundApps.length && !win.foundTools.length && !win.foundPages.length; width: parent.width; topPadding: 130; spacing: 16
+                    Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: "Nothing here has that name. It may be an app, or a question"; color: Theme.dim }
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter; spacing: 10
+                        Btn { implicitHeight: 44; radius: 22; main: true; icon: "storefront"; word: "Look in the Store"; onClicked: win.shop() }
+                        Btn { implicitHeight: 44; radius: 22; color: Theme.card; icon: "apps"; word: "Your apps"; onClicked: { const shell = Shell, words = find.text.trim(); shell.hub = false; shell.later(() => shell.launcher(words)); } }
+                        Btn { implicitHeight: 44; radius: 22; color: Theme.card; icon: "auto_awesome"; word: "Ask the Assistant"; onClicked: { const shell = Shell, words = find.text.trim(); shell.hub = false; shell.later(() => shell.help(words)); } }
+                    }
+                }
             }
         }
         Navigator { id: nav }

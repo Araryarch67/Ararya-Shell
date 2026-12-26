@@ -10,6 +10,8 @@ Singleton {
     property var disks: []
     property var make: []             // filesystems this computer can create
     property string path: ""          // chosen disk
+    property var well: ({})           // how healthy each one says it is
+    readonly property var state: well[path] ?? null
     property var ops: []              // planned, nothing is written before apply()
     property bool running: false
     property bool finished: false
@@ -21,14 +23,18 @@ Singleton {
     readonly property var view: plan(disk, ops)          // the disk as it will be
 
     function refresh() { if (!running) look.running = true; }
-    function pick(p) { if (running || p === path) return; clear(); path = p; }
+    // changes planned for one disk wait there while you look at another
+    property var kept: ({})
+    property string note: ""
+    function pick(p) { if (running || p === path) return; const k = Object.assign({}, kept); k[path] = ops; clear(); note = ""; path = p; ops = k[p] ?? []; k[p] = []; kept = k; }
     function add(list) { finished = false; error = ""; ops = [...ops, ...list]; }
     function undo() { ops = ops.slice(0, -1 * (ops[ops.length - 1]?.group ?? 1)); }
     function clear() { if (running) return; ops = []; finished = false; error = ""; step = -1; }
     function apply() {
         if (running || !ops.length) return;
-        error = ""; step = -1; finished = false; running = true;
-        work.command = ["pkexec", "python3", "-I", script, "apply", JSON.stringify({ disk: disk, ops: ops.map(o => ({ do: o.do, n: o.n, fs: o.fs, label: o.label, start: o.start, size: o.size })) })];
+        error = ""; step = -1; finished = false; running = true; note = "";
+        // the computer must not go to sleep or switch off half way
+        work.command = ["systemd-inhibit", "--what=sleep:shutdown:idle:handle-lid-switch", "--who=Ararya Disks", "--why=Partitions are being changed", "pkexec", "python3", "-I", script, "apply", JSON.stringify({ disk: Object.assign({}, disk, { health: undefined }), ops: ops.map(o => ({ do: o.do, n: o.n, fs: o.fs, label: o.label, start: o.start, size: o.size })) })];
         work.running = true;
     }
 
@@ -103,12 +109,12 @@ Singleton {
             onStreamFinished: {
                 let d;
                 try { d = JSON.parse(text); } catch (e) { return; }
-                root.make = d.make;
+                root.make = d.make; const well = {}; for (const x of d.disks) { well[x.path] = x.health; delete x.health; } root.well = well;
                 if (JSON.stringify(d.disks) === JSON.stringify(root.disks)) return;
                 const old = JSON.stringify(root.disk?.parts);
                 root.disks = d.disks;
                 if (!root.disk) { root.ops = []; root.path = d.disks[0]?.path ?? ""; }
-                else if (JSON.stringify(root.disk.parts.map(p => [p.n, p.start, p.size, p.uuid])) !== JSON.stringify(JSON.parse(old ?? "[]").map(p => [p.n, p.start, p.size, p.uuid])) && !root.finished) root.ops = [];
+                else if (JSON.stringify(root.disk.parts.map(p => [p.n, p.start, p.size, p.uuid])) !== JSON.stringify(JSON.parse(old ?? "[]").map(p => [p.n, p.start, p.size, p.uuid])) && !root.finished) { if (root.ops.length) root.note = "This disk changed in the meantime, so the planned changes were dropped"; root.ops = []; }
             }
         }
     }
@@ -118,7 +124,7 @@ Singleton {
             onRead: line => {
                 let m;
                 try { m = JSON.parse(line); } catch (e) { return; }
-                if (m.error) root.error = m.error;
+                if (m.error) root.error = m.error + (m.detail ? "\n" + m.detail : "") + (root.step >= 0 ? "\n\nHow the disk was divided before is kept in /var/backups/ararya-disks" : "");
                 else if (m.done) root.finished = true;
                 else if (m.state === "run") root.step = m.step;
                 else if (m.state === "ok") root.step = m.step + 1;

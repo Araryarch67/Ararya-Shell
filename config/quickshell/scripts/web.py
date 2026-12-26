@@ -13,7 +13,7 @@
   ararya dev secure | unsecure SITE  HTTPS
   ararya dev run | halt SITE WHAT    vite, queue, schedule, reverb, dumps, share
   ararya dev service start | stop mariadb | postgresql | valkey | memcached | meilisearch | mail | ...
-  ararya dev db list | create NAME | drop NAME | backup [NAME] | import NAME FILE      (--on postgresql)
+  ararya dev db list | create NAME | drop NAME | backup [NAME] | kept | restore BACKUP | import NAME FILE      (--on postgresql)
   ararya dev server SITE caddy | apache | nginx       Apache reads .htaccess
   ararya dev command SITE "COMMAND"  how an app that is not PHP starts. It gets its port in $PORT
   ararya dev tool SITE node@22       another version of Node, Python, Go, Ruby, Java, Bun ... for one site (mise)
@@ -36,7 +36,7 @@ RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "a
 UNITS = CONF / "systemd/user"
 BIN = Path(os.environ.get("ARARYA_DEV_BIN") or "/usr/bin")
 ROOTDIR = Path(os.environ.get("ARARYA_DEV_ETC") or "/etc/systemd/system")
-HTTP, HTTPS, APACHE, NGINX, SHARE, APPS = 8480, 8443, 8481, 8482, 8500, 8900
+HTTP, HTTPS, APACHE, NGINX, SHARE, APPS, DOOR = 8480, 8443, 8481, 8482, 8500, 8900, 5000
 PMA = Path("/usr/share/webapps/phpMyAdmin")
 NEED = ["php", "php-fpm", "php-sqlite", "php-gd", "composer", "caddy", "git", "unzip", "openssl", "nss"]
 KITS = {"": "laravel/laravel", "react": "laravel/react-starter-kit", "vue": "laravel/vue-starter-kit", "svelte": "laravel/svelte-starter-kit", "livewire": "laravel/livewire-starter-kit"}
@@ -258,13 +258,15 @@ def caddyfile(c, plain):
     out = [MINE, "{", f"\tadmin unix/{RUN}/caddy.sock", f"\thttp_port {HTTP}", f"\thttps_port {HTTPS}", "\tdefault_bind 127.0.0.1 [::1]", f"\tstorage file_system {q(DATA / 'caddy')}", "\tskip_install_trust", "\tauto_https disable_redirects",
         "\tservers {", "\t\tprotocols h1 h2", "\t}", "\tlog {", "\t\tlevel WARN", "\t}"]
     if (ca / "root.crt").exists(): out += ["\tpki {", "\t\tca local {", "\t\t\tname \"Ararya Dev\"", "\t\t\troot {", f"\t\t\t\tcert {q(ca / 'root.crt')}", f"\t\t\t\tkey {q(ca / 'root.key')}", "\t\t\t}", "\t\t}", "\t}"]
-    out += ["}", "", "(hidden) {", "\t@hidden {", "\t\tpath_regexp (^|/)\\.|/(composer\\.(json|lock)|artisan)$", "\t\tnot path /.well-known/*", "\t}", "\terror @hidden 404", "}", ""]
+    out += ["}", "", "(hidden) {", "\t@hidden {", "\t\tpath_regexp (^|/)\\.|/(composer\\.(json|lock)|artisan)$", "\t\tnot path /.well-known/*", "\t}", "\terror @hidden 404", "}", "",
+        # what the whole internet must never see, when a site is shared: copies of databases and settings, logs, keys, and code of others
+        "(closed) {", "\t@closed path_regexp (?i)\\.(sql|sqlite3?|db|bak|old|orig|swp|log|pem|key|env|ya?ml|ini|sh)(\\.(gz|zip|bz2|xz))?$|/(vendor|node_modules)/.*\\.php$|/storage/(logs|framework)/|/(package(-lock)?|composer)\\.json$|/wp-config[^/]*$|~$", "\terror @closed 404", "}", ""]
     def body(s, extra=()):
         if s["proxy"]: return [f"\treverse_proxy {s['proxy']}"]
         mine = CONF / "ararya/dev/caddy" / (s["name"] + ".caddy"); own = [f"\timport {q(mine)}"] if mine.is_file() else []
         if s["app"]: return own + [f"\treverse_proxy 127.0.0.1:{s['port'] or 1}", "\thandle_errors 502 {", f"\t\trespond \"{s['name']} is not running. Start it in Ararya Dev.\" 502", "\t}"]
-        if s["server"] != "caddy": return own + [f"\treverse_proxy 127.0.0.1:{APACHE if s['server'] == 'apache' else NGINX}" + (" {" if extra else "")] + (["\t\theader_up X-Forwarded-Proto https", "\t}"] if extra else [])
-        o = own + ["\timport hidden", f"\troot * {q(s['root'])}", "\tencode zstd gzip"]
+        if s["server"] != "caddy": return own + ["\timport hidden"] + (["\timport closed"] if extra else []) + [f"\treverse_proxy 127.0.0.1:{s['share'] + DOOR if extra else APACHE if s['server'] == 'apache' else NGINX}" + (" {" if extra else "")] + (["\t\theader_up X-Forwarded-Proto https", "\t}"] if extra else [])
+        o = own + ["\timport hidden", *(["\timport closed"] if extra else []), f"\troot * {q(s['root'])}", "\tencode zstd gzip"]
         if s["kind"] != "Static":
             e = list(extra) + (["VAR_DUMPER_FORMAT server", "VAR_DUMPER_SERVER 127.0.0.1:9912"] if s["dumps"] else [])
             o += [f"\tphp_fastcgi unix/{RUN}/php-{s['php']}.sock" + (" {" if e else "")] + ["\t\tenv " + x for x in e] + (["\t}"] if e else [])
@@ -285,19 +287,21 @@ def apache(c):
     mods = Path("/usr/lib/httpd/modules"); l = [MINE, 'ServerRoot "/etc/httpd"', f"Listen 127.0.0.1:{APACHE}", f'PidFile "{RUN}/httpd.pid"', f'DefaultRuntimeDir "{RUN}"', f'ErrorLog "{DATA}/apache.log"', "LogLevel warn", "ServerName localhost", "TypesConfig /etc/httpd/conf/mime.types", "EnableSendfile on"]
     for m in ("mpm_event", "unixd", "authn_core", "authn_file", "authz_core", "authz_host", "authz_user", "auth_basic", "access_compat", "dir", "autoindex", "mime", "rewrite", "headers", "expires", "filter", "deflate", "alias", "env", "setenvif", "proxy", "proxy_fcgi", "negotiation"):
         if (mods / f"mod_{m}.so").exists(): l.append(f"LoadModule {m}_module {mods}/mod_{m}.so")
-    l += ["SetEnvIf X-Forwarded-Proto https HTTPS=on", "DirectoryIndex index.php index.html", '<Directory "/">', "Require all denied", "</Directory>", '<FilesMatch "^\\.(ht|env|git)">', "Require all denied", "</FilesMatch>"]
+    l += ["SetEnvIf X-Forwarded-Proto https HTTPS=on", "DirectoryIndex index.php index.html", '<Directory "/">', "Require all denied", "</Directory>", '<FilesMatch "^\\.(ht|env|git)">', "Require all denied", "</FilesMatch>", '<LocationMatch "/\\.(?!well-known/)">', "Require all denied", "</LocationMatch>",
+        f"<VirtualHost 127.0.0.1:{APACHE}>", "ServerName nothing.invalid", '<Location "/">', "Require all denied", "</Location>", "</VirtualHost>"]          # an unknown name must not end up at the first site
     for s in found(c).values():
         if s["server"] != "apache" or s["off"] or s["app"] or s["proxy"]: continue
         n = s["name"] + ".localhost"; r = str(s["root"]).replace('"', '\\"')
-        l += [f"<VirtualHost 127.0.0.1:{APACHE}>", f"ServerName {n}", f"ServerAlias *.{n}", f'DocumentRoot "{r}"', f'<Directory "{r}">', "Options FollowSymLinks", "AllowOverride All", "Require all granted", "</Directory>", '<FilesMatch "\\.php$">', f'SetHandler "proxy:unix:{RUN}/php-{s["php"]}.sock|fcgi://localhost"', "</FilesMatch>", "</VirtualHost>"]
+        away = s["share"] + DOOR if s["share"] and "share" in s["wants"] else 0          # a tunnel comes under another name, so it has a door of its own
+        l += [*([f"Listen 127.0.0.1:{away}"] if away else []), f"<VirtualHost 127.0.0.1:{APACHE}{f' 127.0.0.1:{away}' if away else ''}>", f"ServerName {n}", f"ServerAlias *.{n}", f'DocumentRoot "{r}"', f'<Directory "{r}">', "Options FollowSymLinks", "AllowOverride All", "Require all granted", "</Directory>", '<FilesMatch "\\.php$">', f'SetHandler "proxy:unix:{RUN}/php-{s["php"]}.sock|fcgi://localhost"', "</FilesMatch>", "</VirtualHost>"]
     return "\n".join(l) + "\n"
 def nginx(c):
     t = RUN / "nginx"; l = [MINE, f"pid {RUN}/nginx.pid;", "error_log stderr warn;", "daemon off;", "events {}", "http {", "include /etc/nginx/mime.types;", "default_type application/octet-stream;", "access_log off;", "types_hash_max_size 4096;", "server_names_hash_bucket_size 128;", f"client_max_body_size {(LIMITS | c['limits'])['upload_max_filesize'].replace('-1', '0')};",
-        *[f"{k}_temp_path {t}/{k};" for k in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi")], 'map $http_x_forwarded_proto $ararya_https { https on; default ""; }']
+        *[f"{k}_temp_path {t}/{k};" for k in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi")], 'map $http_x_forwarded_proto $ararya_https { https on; default ""; }', f"server {{ listen 127.0.0.1:{NGINX} default_server; return 404; }}"]
     for s in found(c).values():
         if s["server"] != "nginx" or s["off"] or s["app"] or s["proxy"]: continue
         n = s["name"] + ".localhost"; own = CONF / "ararya/dev/nginx" / (s["name"] + ".conf")
-        l += ["server {", f"listen 127.0.0.1:{NGINX};", f"server_name {n} *.{n};", f"root {q(s['root'])};", "index index.php index.html;", *([f"include {q(own)};"] if own.is_file() else []), "location / { try_files $uri $uri/ /index.php?$query_string; }", "location ~ /\\.(?!well-known) { return 404; }",
+        l += ["server {", f"listen 127.0.0.1:{NGINX};", *([f"listen 127.0.0.1:{s['share'] + DOOR} default_server;"] if s["share"] and "share" in s["wants"] else []), f"server_name {n} *.{n};", f"root {q(s['root'])};", "index index.php index.html;", *([f"include {q(own)};"] if own.is_file() else []), "location / { try_files $uri $uri/ /index.php?$query_string; }", "location ~ /\\.(?!well-known) { return 404; }",
             f"location ~ \\.php$ {{ try_files $uri =404; include /etc/nginx/fastcgi_params; fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name; fastcgi_param HTTPS $ararya_https if_not_empty; fastcgi_pass unix:{RUN}/php-{s['php']}.sock; }}", "}"]
     return "\n".join(l) + "\n}\n"
 def service(words, start, more="", want=True):
@@ -382,7 +386,7 @@ def begin(c, s, what):
     e = around(s["php"], c) if s["php"] else dict(os.environ); e.setdefault("PHP_INI_SCAN_DIR", ""); u = unit(s["name"], what); user("stop", u)
     if s["port"]: e["PORT"] = str(s["port"])
     cmd = [*(["mise", "exec", "--"] if tools(s) and (BIN / "mise").exists() else []), *can[what]]; user("reset-failed", u)
-    code, said = run("systemd-run", "--user", "--quiet", "--collect", "--unit", u, "--working-directory", s["dir"], "-p", "KillMode=mixed", "-p", "TimeoutStopSec=5", "--setenv=PHP_INI_SCAN_DIR=" + e["PHP_INI_SCAN_DIR"], "--setenv=PATH=" + e["PATH"], "--setenv=FORCE_COLOR=0", *([f"--setenv=PORT={s['port']}", f"--setenv=SERVER_PORT={s['port']}"] if what == "app" else []), "--", "/usr/bin/env", *cmd)
+    code, said = run("systemd-run", "--user", "--quiet", "--collect", "--unit", u, "--working-directory", s["dir"], "-p", "KillMode=mixed", "-p", "TimeoutStopSec=5", "--setenv=PHP_INI_SCAN_DIR=" + e["PHP_INI_SCAN_DIR"], "--setenv=PATH=" + e["PATH"], "--setenv=FORCE_COLOR=0", *(["-p", "RuntimeMaxSec=12h"] if what == "share" else []), *([f"--setenv=PORT={s['port']}", f"--setenv=SERVER_PORT={s['port']}"] if what == "app" else []), "--", "/usr/bin/env", *cmd)
     if code: raise Stop("It did not start: " + (said.splitlines() or ["no reason given"])[-1])
     time.sleep(.7)
     if not active(u): raise Stop(f"{PROCS[what]} stopped right away: " + ((run("journalctl", "--user", "-u", u, "-n", "3", "-o", "cat", "--no-pager")[1].splitlines() or [""])[-1])[:200])
@@ -525,13 +529,32 @@ def daily(on):
         put(UNITS / (u + ".timer"), "\n".join([MINE, "[Unit]", "Description=Ararya Dev: databases", "", "[Timer]", "OnCalendar=daily", "Persistent=true", "", "[Install]", "WantedBy=timers.target", ""])); user("daemon-reload"); user("enable", "--now", u + ".timer")
     else: user("disable", "--now", u + ".timer")
 def backups():
-    out = []
+    out, bad = [], []
     for k in SQL:
         if not active(f"ararya-dev-{k}.service"): continue
         for d in databases(k):
-            out.append(backup(k, d["name"]))
+            try: out.append(backup(k, d["name"]))
+            except Stop as e: bad.append(f"{d['name']}: {e}"); continue          # the others still get theirs
             for old in sorted((DATA / "backups").glob(f"{d['name']}-????????-??????.{k}.sql"))[:-7]: old.unlink()
+    if bad: raise Stop(f"{len(out)} kept, but not " + "; ".join(bad))
     return out
+def kept():
+    """What was saved, newest first."""
+    out = []
+    for f in (DATA / "backups").glob("*.sql"):
+        m = re.fullmatch(r"(.+)-(\d{8}-\d{6})\.(mariadb|postgresql)\.sql", f.name)
+        if m: out.append(dict(file=f.name, name=m[1], on=m[3], size=f.stat().st_size, time=int(time.mktime(time.strptime(m[2], "%Y%m%d-%H%M%S")))))
+    return sorted(out, key=lambda x: -x["time"])[:200]
+def undo(name):
+    """Puts a backup back. What is there now is saved first, and comes back when it goes wrong."""
+    x = next((x for x in kept() if x["file"] == name), None)
+    if not x: raise Stop("That backup is not there any more")
+    k, n = x["on"], x["name"]; now = drop(k, n) if n in [d["name"] for d in databases(k)] else None
+    try: bring(k, n, DATA / "backups" / name)
+    except Stop:
+        if now: sql(k, f"DROP DATABASE IF EXISTS {quote(k, n)}"); bring(k, n, now)
+        raise
+    return now
 def named(n):
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,62}", n or ""): raise Stop("Use letters, numbers and _ for the name of a database")
     return n
@@ -547,9 +570,14 @@ def databases(k):
     if k == "mariadb": out = sql(k, "SELECT s.schema_name, COALESCE(SUM(t.data_length+t.index_length),0), COUNT(t.table_name) FROM information_schema.schemata s LEFT JOIN information_schema.tables t ON t.table_schema=s.schema_name WHERE s.schema_name NOT IN ('mysql','information_schema','performance_schema','sys') GROUP BY 1 ORDER BY 1").replace("\t", "|")
     else: out = sql(k, "SELECT datname, pg_database_size(datname), -1 FROM pg_database WHERE NOT datistemplate AND datname<>'postgres' ORDER BY 1")
     return [dict(name=a, size=int(b), tables=int(n)) for a, b, n in (l.rsplit("|", 2) for l in out.splitlines() if l.count("|") >= 2)]
-def make_db(k, n): sql(k, f"CREATE DATABASE `{named(n)}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" if k == "mariadb" else f'CREATE DATABASE "{named(n)}"')
+def known(n):
+    """One that exists may have been named by a program, with signs we would not choose"""
+    if not re.fullmatch(r"[\w$][\w$ .@-]{0,62}", n or ""): raise Stop("The name of that database can not be used here")
+    return n
+def quote(k, n): return f"`{known(n)}`" if k == "mariadb" else f'"{known(n)}"'
+def make_db(k, n, old=False): (known if old else named)(n); sql(k, f"CREATE DATABASE {quote(k, n)}" + (" CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" if k == "mariadb" else ""))
 def backup(k, n):
-    named(n); at = DATA / "backups"; at.mkdir(parents=True, exist_ok=True, mode=0o700); f = at / f"{n}-{time.strftime('%Y%m%d-%H%M%S')}.{k}.sql"
+    known(n); at = DATA / "backups"; at.mkdir(parents=True, exist_ok=True, mode=0o700); f = at / f"{n}-{time.strftime('%Y%m%d-%H%M%S')}.{k}.sql"
     if not active(f"ararya-dev-{k}.service"): raise Stop(f"Start {SERVICES[k]['name']} first")
     a = [BIN / "mariadb-dump", *client(k)[1:], "--single-transaction", "--routines", "--triggers", n] if k == "mariadb" else [BIN / "pg_dump", *client(k)[1:-2], "--no-owner", n]
     with open(f, "wb") as o: r = subprocess.run([str(x) for x in a], stdout=o, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
@@ -568,7 +596,7 @@ def cells(k, s, db):
     return (r[0], r[1:201]) if r else ([], [])
 def look(k, db, table="", ask=""):
     if k not in (*SQL, "sqlite"): raise Stop("There is no such database")
-    if k != "sqlite": named(db)
+    if k != "sqlite": known(db)
     elif not Path(db).is_file(): raise Stop("The file of this database is not there")
     names = [r[0] for r in cells(k, {"mariadb": "SHOW TABLES", "postgresql": "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY 1", "sqlite": "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY 1"}[k], db)[1]]
     if not ask:
@@ -578,10 +606,10 @@ def look(k, db, table="", ask=""):
     a, r = cells(k, ask, db); return dict(tables=names, columns=a, rows=[[x[:300] for x in y] for y in r])
 def drop(k, n):
     f = backup(k, n)          # so a wrong click is not the end
-    sql(k, f"DROP DATABASE `{n}`" if k == "mariadb" else f'DROP DATABASE "{n}" WITH (FORCE)'); return f
+    sql(k, f"DROP DATABASE {quote(k, n)}" + ("" if k == "mariadb" else " WITH (FORCE)")); return f
 def bring(k, n, f):
     if not Path(f).is_file(): raise Stop("That file is not there")
-    if n not in [d["name"] for d in databases(k)]: make_db(k, n)
+    if n not in [d["name"] for d in databases(k)]: make_db(k, n, True)
     with open(f, "rb") as i: sql(k, "", n, raw=True, stdin=i)
 
 
@@ -659,7 +687,7 @@ def show(i):
             with contextlib.suppress(Exception): f = d / f"{n}.{re.sub('[^a-z0-9]', '', p.get_content_subtype())}"; f.write_bytes(p.get_payload(decode=True)); h = h.replace("cid:" + cid, f.name)
     for p in m.iter_attachments():
         with contextlib.suppress(Exception): (d / re.sub(r"[^\w.-]", "_", Path(p.get_filename() or "file").name)).write_bytes(p.get_payload(decode=True) or b"")
-    f = d / "mail.html"; f.write_text('<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src \'none\'">' + h); return f
+    f = d / "mail.html"; f.write_text('<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src \'none\'; object-src \'none\'; frame-src \'none\'; base-uri \'none\'; form-action \'none\'">' + h); return f
 
 
 # ---- a new site
@@ -975,11 +1003,13 @@ def main():
         if k not in SQL: raise Stop("--on mariadb or --on postgresql")
         if x[0] in ("", "list"): return [print(f"{d['name']}  {d['size'] // 1024} KB") for d in databases(k)] and None
         if x[0] == "create": make_db(k, x[1])
-        elif x[0] == "drop": return print(json.dumps({"done": True, "kept": short(drop(k, named(x[1])))}))
+        elif x[0] == "drop": return print(json.dumps({"done": True, "kept": short(drop(k, known(x[1])))}))
         elif x[0] == "backup": return print(json.dumps({"done": True, "kept": short(backup(k, x[1])) if x[1] and not x[1].startswith("--") else f"{len(backups())} databases"}))
         elif x[0] == "import": bring(k, named(x[1]), x[2])
+        elif x[0] == "kept": return print(json.dumps(kept()))
+        elif x[0] == "restore": return print(json.dumps({"done": True, "kept": short(f) if (f := undo(x[1])) else ""}))
         elif x[0] == "shell": os.execv(client(k)[0], [str(y) for y in client(k, x[1])])
-        else: raise Stop("list, create, drop, backup, import or shell")
+        else: raise Stop("list, create, drop, backup, kept, restore, import or shell")
     elif w == "env":
         f = Path(site(load(), x[0])["dir"]) / ".env"
         if len(a) < 3: return print(text(f), end="")
@@ -1013,6 +1043,7 @@ def main():
     elif w == "show": subprocess.Popen(["xdg-open", str(show(x[0]))], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     elif w == "empty":
         for f in [*BOX.glob("*.eml"), *BOX.glob("*.json")]: f.unlink(missing_ok=True)
+        shutil.rmtree(RUN / "mail", ignore_errors=True)
     elif w == "postbox": return asyncio.run(postbox(int(x[0])))
     elif w == "log": return print(json.dumps(log(x[0])))
     elif w == "said": return print(json.dumps(run("journalctl", "--user", "-u", unit(site(load(), x[0])["name"], x[1]), "-n", "300", "-o", "cat", "--no-pager")[1].splitlines()))

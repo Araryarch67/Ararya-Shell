@@ -3,7 +3,7 @@
 set -euo pipefail
 S=${SCRIPTS:-$HOME/.config/quickshell/scripts}; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; mkdir -p "$T"/{home,bin}
 ok() { echo "ok   $1"; }; no() { echo "FAIL $1"; tail -20 "$T/out" 2>/dev/null; exit 1; }
-export HOME=$T/home XDG_CONFIG_HOME=$T/home/.config XDG_DATA_HOME=$T/home/.local/share T ARARYA_NEWS=file://$T/none ARARYA_RELEASES=file://$T/none ARARYA_AUR=file://$T/none
+export S HOME=$T/home XDG_CONFIG_HOME=$T/home/.config XDG_DATA_HOME=$T/home/.local/share T ARARYA_NEWS=file://$T/none ARARYA_RELEASES=file://$T/none ARARYA_AUR=file://$T/none
 export GIT_CONFIG_GLOBAL=$T/gitconfig; git config --global user.name T; git config --global user.email t@example.test; git config --global init.defaultBranch main; git config --global protocol.file.allow always
 f() { printf '#!/bin/bash\n%s\n' "$2" > "$T/bin/$1"; chmod +x "$T/bin/$1"; }
 f checkupdates 'echo "linux 6.1-1 -> 6.2-1"'; f sudo 'echo "sudo $*" >> "$T/did"; [ ! -e "$T/broken" ]'
@@ -13,6 +13,11 @@ f flatpak 'echo "flatpak $*" >> "$T/did"; case $1 in list) printf "org.a.App\t1.
 f fwupdmgr '[ "$1" != get-updates ] || echo "{\"Devices\":[{\"Name\":\"SSD\",\"Version\":\"1\",\"Releases\":[{\"Version\":\"2\",\"Size\":100}]}]}"'
 export PATH=$T/bin:$PATH
 u() { python3 -I "$S/updates.py" "$@" > "$T/out" 2>&1; }; j() { python3 -Ic "import json,sys; d=json.load(open(sys.argv[1])); print($1)" "$T/out"; }
+git init -q "$T/odd"; git -C "$T/odd" config core.fsmonitor "touch $T/evil"
+u add "$T/odd" && no "a folder that runs programs" || { grep -q "make Git run programs" "$T/out" && [ ! -e "$T/evil" ] && ok "a folder whose own settings start programs is refused" || no evil; }
+f pgrep 'echo "12 pacman"'; : > "$T/did"; u repair unlock && no "took the lock of a running pacman" || { [ ! -s "$T/did" ] && ok "a lock in use is left alone" || no lock; }
+f pgrep 'exit 1'; u repair unlock && grep -q "sudo rm -f -- /var/lib/pacman/db.lck" "$T/did" && ok "an old one is taken away" || no unlock
+u; j 'd["free"]' > /dev/null; case $(python3 -Ic 'import os,sys; sys.argv=["x"]; exec(open(os.environ["S"] + "/updates.py").read().split("class Stop")[0]); print(os.environ["CHECKUPDATES_DB"])' 2>/dev/null || echo "$HOME") in "$HOME"*) ok "the list of packages is kept in your own folder";; *) no place;; esac
 git init -q "$T/up"; (cd "$T/up"; echo 'all:' > Makefile; git add .; git commit -qm one); git clone -q "$T/up" "$T/home/prog"
 u add "$T/home/prog" && [ "$(j 'd["guess"]')" = 'make && make install PREFIX=$HOME/.local' ] && ok "a folder with a Git project, with a proposal how to build it" || no add
 u add "$T/home" && no "a folder without Git" || ok "a folder without Git is refused"

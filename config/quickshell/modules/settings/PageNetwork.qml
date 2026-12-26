@@ -130,6 +130,7 @@ Column {
             Row { spacing: 8; Chips { width: 330; value: hot.fast; options: [{ name: "2.4 GHz, reaches further", value: false }, { name: "5 GHz, faster", value: true }]; onPicked: v => hot.fast = v } }
             Btn { anchors.right: parent.right; main: true; word: "Start"; onClicked: hot.go() }
         }
+        Loader { width: root.width; active: (root.spot?.on ?? false) && hotPass.text.length > 7; visible: active; sourceComponent: WifiCode { ssid: root.spot?.ssid ?? ""; password: hotPass.text } }
     }
     Group {
         title: "VPN"

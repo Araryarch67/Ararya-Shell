@@ -25,6 +25,13 @@ Singleton {
     function tell(...a) { Quickshell.execDetached(["python3", "-I", script, ...a]); }
     function answer(j, text) { tell("answer", j.id, text); }
     function stop(j) { tell("stop", j.id); }
+    function again(j) { if (!j.job) return; clear(j); run(j.title, j.job.cmd, { tag: j.job.tag, dir: j.job.dir, only: j.job.only, ask: j.job.ask }); }
+    readonly property var fixes: ({ unlock: "Repair", keys: "Repair", arch: "Update first", clean: "Make room" })
+    function fix(j) {
+        if (j.fix === "clean") { Shell.diskClean = true; Shell.disks = true; return; }
+        clear(j);
+        if (j.fix === "arch") Updates.install(["arch"]); else run("Repair", ["python3", "-I", Quickshell.shellPath("scripts/updates.py"), "repair", j.fix], { only: ["pacman", "rm"], tag: "updates" });
+    }
     function clear(j) { tell("clear", j.id); }
 
     property var was: null

@@ -162,3 +162,14 @@ c set Bibata-Modern-Ice 32 | grep -q '"size": 32' && c start | grep -q '"size": 
 echo wrong > "$T/web/Bibata-Modern-Amber.tar.xz"; c set Bibata-Modern-Amber 24 | grep -q "not the one it should be" && [ ! -e "$XDG_DATA_HOME/icons/Bibata-Modern-Amber" ] && ok "refuses a changed file" || no "changed"
 c set ../../x 24 | grep -q "not installed" && ok "refuses a path" || no "path"
 c list | val 'len(d["rows"]) >= 6 and d["now"]' | grep -qx Bibata-Modern-Ice && ok "list" || no "list"
+
+echo "== games of your own"
+printf '#!/bin/sh\nexec sleep 50\n' > "$T/bin/umu-run"; chmod +x "$T/bin/umu-run"; printf '#!/bin/sh\necho "$@" >> %s/notes\n' "$T" > "$T/bin/notify-send"; chmod +x "$T/bin/notify-send"
+mkdir -p "$HOME/Games/Moon"; echo x > "$HOME/Games/Moon/moon.exe"; echo x > "$HOME/Games/Moon/c.png"; id=$(g add "$HOME/Games/Moon/moon.exe" Moon | val 'd["id"]'); W=$HOME/Games/Ararya/${id#own:}; mkdir -p "$W/drive_c"; echo "WINE REGISTRY Version 2" > "$W/user.reg"
+g set "$id" "{\"name\":\"Moon 2\",\"cover\":\"$HOME/Games/Moon/c.png\"}" | grep -q done && g state | val '[(x["name"], x["cover"][-5:]) for x in d["games"] if x["id"][:4] == "own:"]' | grep -qF "('Moon 2', 'c.png')" && g set "$id" '{"cover":"/etc/passwd"}' | grep -q "can not be used" && ok "a name and a picture of your own" || no "set"
+WINEPREFIX=$W sleep 60 & other=$!; WINEPREFIX=$T/else sleep 60 & far=$!
+python3 -I "$S/game.py" run "$id" >/dev/null & r=$!; sleep 1; g stop "$id" | grep -q done && ! kill -0 $other 2>/dev/null && kill -0 $far && wait $r && ok "a game that hangs is closed, and nothing else" || no "stop"; kill $far 2>/dev/null || true
+printf '#!/bin/sh\nexit 3\n' > "$T/bin/umu-run"; g run "$id" >/dev/null; grep -q "closed right away" "$T/notes" && ok "says so when a game does not start" || no "says"
+for i in 1 2 3 4 5 6; do echo x > "$HOME/Games/Moon/g$i.exe"; g add "$HOME/Games/Moon/g$i.exe" "G$i" >/dev/null & done; wait $(jobs -p | grep -v "^${web:-0}$") 2>/dev/null || true; [ "$(python3 -c "import json; print(len(json.load(open('$XDG_CONFIG_HOME/ararya/games.json'))))")" = 7 ] && ok "six added at once are all there" || no "at once"
+g forget "$id" all | grep -q done && [ ! -e "$W" ] && [ -e "$HOME/Games/Moon/moon.exe" ] && ok "removed with its Windows, the game stays" || no "forget"
+echo '{broken' > "$XDG_CONFIG_HOME/ararya/games.json"; g state >/dev/null; grep -q broken "$XDG_CONFIG_HOME/ararya/games.json.damaged" && ok "a damaged list is kept aside" || no "damaged"

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Phones through KDE Connect (JSON).
   phone.py list | refresh | off
-  phone.py pair|accept|refuse|unpair|ring|clipboard|browse ID | send ID FILE..."""
+  phone.py pair|accept|refuse|unpair|ring|clipboard|browse ID | send ID FILE... | text ID WORDS"""
 import json, os, re, signal, subprocess, sys, time
 from pathlib import Path
 
@@ -35,12 +35,13 @@ def listing():
         p = f"/devices/{i}"
         paired, near = get(p, ".device", "isPaired", False), get(p, ".device", "isReachable", False)
         if not paired and not near: continue
-        d = {"id": i, "name": get(p, ".device", "name", "Phone"), "type": get(p, ".device", "type", "phone"), "paired": paired, "near": near, "battery": -1, "charging": False,
+        d = {"id": i, "name": " ".join(str(get(p, ".device", "name", "Phone")).split())[:60] or "Phone", "signal": -1, "type": get(p, ".device", "type", "phone"), "paired": paired, "near": near, "battery": -1, "charging": False,
              "asks": get(p, ".device", "isPairRequestedByPeer", False), "asked": get(p, ".device", "isPairRequested", False), "key": ""}
         if d["asks"] or d["asked"]:
             k = get(p, ".device", "verificationKey", "")
             d["key"] = k if isinstance(k, str) else ""
         if paired and near: d["battery"], d["charging"] = get(p + "/battery", ".device.battery", "charge", -1), get(p + "/battery", ".device.battery", "isCharging", False)
+        if paired and near and (s := get(p + "/connectivity_report", ".device.connectivity_report", "cellularNetworkStrength", -1)) is not None: d["signal"] = s if isinstance(s, int) else -1
         out.append(d)
     return sorted(out, key=lambda d: (not d["paired"], not d["near"], d["name"]))
 
@@ -58,6 +59,11 @@ def run(what, i, files):
             if not Path(f).is_file(): return {"error": f"{os.path.basename(f)} is not a file"}
         for f in files: call(p + "/share", ".device.share", "shareUrl", "s", Path(f).resolve().as_uri())
         return {"done": True, "sent": len(files)}
+    elif what == "text":
+        words = " ".join(files).strip()[:20_000]
+        if not words: return {"error": "There is nothing to send"}
+        if re.fullmatch(r"https?://\S+", words): call(p + "/share", ".device.share", "shareUrl", "s", words)
+        else: call(p + "/share", ".device.share", "shareText", "s", words)
     elif what == "browse":
         if not call(p + "/sftp", ".device.sftp", "mountAndWait")[0]: return {"error": "The phone did not open its files. Allow it in KDE Connect on the phone"}
         subprocess.Popen(["xdg-open", call(p + "/sftp", ".device.sftp", "mountPoint")[0]], start_new_session=True)

@@ -27,6 +27,9 @@ FloatingWindow {
     function url(p) { return p ? "file://" + p.split("/").map(encodeURIComponent).join("/") : ""; }
     function size(b) { const u = ["bytes", "KB", "MB", "GB", "TB"]; let i = 0; while (b >= 1000 && i < 4) { b /= 1000; i++; } return (b >= 100 || i < 2 ? Math.round(b) : b.toFixed(1)) + " " + u[i]; }
     function turn(n) { const to = Math.max(1, Math.min(f.pages ?? 1, page + n)); if (to === page) return; page = to; if (!sheets[to]) sheet.fetch(); }
+    property string told
+    function copy() { if (body.item?.chosen) Quickshell.clipboardText = body.item.chosen; else Quickshell.execDetached(["wl-copy", "--type", "text/uri-list", url(f.path)]); told = body.item?.chosen ? "Copied" : "File copied. Paste it in a folder or a chat"; hush.restart(); }
+    Timer { id: hush; interval: 2500; onTriggered: win.told = "" }
     function close() { Shell.look = ""; }
     function openIt() { Quickshell.execDetached(["xdg-open", f.path]); close(); }
     Process {
@@ -56,6 +59,7 @@ FloatingWindow {
             else if (pdf && (k === Qt.Key_Up || k === Qt.Key_PageUp)) win.turn(-1);
             else if (k === Qt.Key_Down || k === Qt.Key_PageDown) body.item?.move?.(k === Qt.Key_Down ? 60 : 500);
             else if (k === Qt.Key_Up || k === Qt.Key_PageUp) body.item?.move?.(k === Qt.Key_Up ? -60 : -500);
+            else if (k === Qt.Key_C && (ev.modifiers & Qt.ControlModifier)) win.copy();
             else if (k === Qt.Key_P && win.plays) body.item?.item?.toggle();
             else ev.accepted = false;
         }
@@ -74,6 +78,9 @@ FloatingWindow {
             Label { anchors.verticalCenter: parent.verticalCenter; visible: (win.f.of ?? 0) > 1; text: `${win.f.at} / ${win.f.of}`; color: Theme.dim; font.pixelSize: Theme.px(12); rightPadding: 6 }
             IconButton { icon: "chevron_left"; opacity: win.f.before ? 1 : 0.3; onClicked: if (win.f.before) win.load(win.f.before) }
             IconButton { icon: "chevron_right"; opacity: win.f.after ? 1 : 0.3; onClicked: if (win.f.after) win.load(win.f.after) }
+            Label { anchors.verticalCenter: parent.verticalCenter; visible: text !== ""; text: win.told; color: Theme.accent; font.pixelSize: Theme.px(12) }
+            IconButton { icon: "content_copy"; onClicked: win.copy() }
+            IconButton { icon: "folder_open"; onClicked: { Quickshell.execDetached(["busctl", "--user", "call", "org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1", "ShowItems", "ass", "1", win.url(win.f.path), ""]); win.close(); } }
             IconButton { icon: "open_in_new"; tone: Theme.accent; onClicked: win.openIt() }
             IconButton { icon: "close"; onClicked: win.close() }
         }
@@ -118,6 +125,7 @@ FloatingWindow {
         id: words
         Flickable {
             id: flick
+            readonly property string chosen: t.selectedText
             function move(d) { contentY = Math.max(0, Math.min(Math.max(0, contentHeight - height), contentY + d)); }
             contentWidth: win.f.prose ? width : Math.max(width, t.implicitWidth + 40); contentHeight: t.implicitHeight + 36; boundsBehavior: Flickable.StopAtBounds
             TextEdit {

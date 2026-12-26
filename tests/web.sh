@@ -81,6 +81,7 @@ for k in mariadb postgresql; do
     w service start $k > "$T/out"; grep -q done "$T/out" || no "$k"
     w db create shop --on $k | grep -q done; w db create 'x`; drop' --on $k | grep -q "Use letters" || no "$k took a strange name"
     printf 'CREATE TABLE t (a int, b varchar(20));\nINSERT INTO t VALUES (1, NULL);\n' > "$T/in.sql"; w db import copy "$T/in.sql" --on $k > "$T/out"; w look $k copy t > "$T/out"; grep -q '\["1", "NULL"\]' "$T/out" || no "$k import"
+    f=$(w db backup copy --on $k | grep -o "copy-[^\"]*sql"); w db restore "$f" --on $k > "$T/out"; w look $k copy t | grep -q '\["1", "NULL"\]' && ok "$k: a backup is put back" || no "$k restore"
     w db drop copy --on $k > "$T/out"; grep -q kept "$T/out" && [ "$(j "[d['name'] for d in v['$k']['dbs']]")" = "['shop']" ] && grep -q "INSERT\|COPY" "$HOME"/.local/share/ararya/dev/backups/copy-*.$k.sql && ok "$k: create, import, look, drop with a backup" || no "$k drop"
 done
 for k in valkey memcached; do [ "$(j "v['$k']['have']")" = True ] || { echo "skip $k is not installed"; continue; }; w service start $k > "$T/out"; grep -q done "$T/out" && w service stop $k | grep -q done && ok "$k" || no "$k"; done
@@ -94,6 +95,41 @@ has "hi plain" http://shop.localhost:8480/ && ok "PHP answers" || no "no PHP"
 has "hi on" --cacert "$HOME/.local/share/ararya/dev/ca/root.crt" https://blog.localhost:8443/ && ok "HTTPS with a certificate of its own" || no "HTTPS"
 [ "$(c -o /dev/null -w '%{http_code}' http://shop.localhost:8480/.env)" = 404 ] && [ "$(c -o /dev/null -w '%{http_code}' http://nobody.localhost:8480/)" = 404 ] && ok "secrets and unknown names are a 404" || no "404"
 w stop shop > /dev/null; [ "$(c -o /dev/null -w '%{http_code}' http://shop.localhost:8480/)" = 404 ] && w start shop > /dev/null && has "hi plain" http://shop.localhost:8480/ && ok "stop and start one site" || no "stop one"
+mkdir -p "$T/dev"; ln -s /usr/bin/* "$T/dev/" 2>/dev/null || true; rm -f "$T/dev/cloudflared"; printf '#!/bin/sh\nexec sleep 60\n' > "$T/dev/cloudflared"; chmod +x "$T/dev/cloudflared"; export ARARYA_DEV_BIN=$T/dev
+    ln -sf "$T/dev/cloudflared" "$T/bin/cloudflared"; echo secret > "$HOME/Sites/shop/dump.sql"; echo secret > "$HOME/Sites/shop/wp-config.php.bak"
+    w run shop share > "$T/out"; grep -q done "$T/out" || no share; at=$(j 'x["shop"]["share"]')
+    code() { c -o /dev/null -w '%{http_code}' -H "Host: some-words.trycloudflare.com" "http://127.0.0.1:$at$1"; }
+    [ "$(code /)" = 200 ] && [ "$(code /dump.sql)$(code /wp-config.php.bak)$(code /.env)$(code /DUMP.SQL)" = 404404404404 ] && [ "$(c -o /dev/null -w '%{http_code}' http://shop.localhost:8480/dump.sql)" = 200 ] && ok "a shared site keeps copies of databases and settings to itself" || no "shared secrets"
+    w halt shop share > /dev/null; rm "$HOME"/Sites/shop/{dump.sql,wp-config.php.bak}; unset ARARYA_DEV_BIN
+python3 -I - "$S" <<'P' && ok "a backup that does not go in leaves the database as it was, and one odd name does not stop the others" || no "restore"
+import sys, types; sys.path.insert(0, sys.argv[1]); import web
+from pathlib import Path
+at = web.DATA / "backups"; at.mkdir(parents=True, exist_ok=True); now = {"my-app": "new", "a;b": "x"}; web.active = lambda *a: a
+(at / "my-app-20260101-000000.mariadb.sql").write_text("old"); (at / "my-app-20260102-000000.mariadb.sql").write_text("broken")
+web.databases = lambda k: [{"name": n} for n in now] if k == "mariadb" else []
+def dump(k, n): web.known(n); f = at / f"{n}-20260201-000000.{k}.sql"; f.write_text(now[n]); return f
+def sql(k, s, db="", raw=False, stdin=None):
+    if raw:
+        t = stdin.read().decode()
+        if t == "broken": raise web.Stop("bad line")
+        now[db] = t
+    elif s.startswith("DROP"): now.pop(s.split("`")[1], None)
+    elif s.startswith("CREATE"): now[s.split("`")[1]] = ""
+web.backup, web.sql = dump, sql
+web.undo("my-app-20260101-000000.mariadb.sql"); assert now["my-app"] == "old"
+try: web.undo("my-app-20260102-000000.mariadb.sql"); assert 0
+except web.Stop: assert now["my-app"] == "old", now
+try: web.backups(); assert 0
+except web.Stop as e: assert "1 kept" in str(e) and "a;b" in str(e), e
+try: web.undo("../x"); assert 0
+except web.Stop: pass
+for f in at.glob("my-app*"): f.unlink()
+P
+python3 -I - "$S" <<'P' && ok "Apache and nginx: a shared site has its own door, and an unknown name leads nowhere" || no "doors"
+import sys; sys.path.insert(0, sys.argv[1]); import web
+c = web.load(); c["sites"].update({"shop": {"server": "apache", "share": 8500, "with": ["share"]}}); a = web.apache(c); c["sites"]["shop"]["server"] = "nginx"; n = web.nginx(c)
+assert "Listen 127.0.0.1:13500" in a and "127.0.0.1:13500>" in a and a.index("nothing.invalid") < a.index("shop.localhost") and "listen 127.0.0.1:13500 default_server" in n and "reverse_proxy 127.0.0.1:13500" in web.caddyfile(c, False)
+P
 for k in apache nginx; do
     [ "$(j "s['$k']")" = True ] || { echo "skip $k is not installed"; continue; }
     [ $k = nginx ] || printf 'RewriteEngine On\nRewriteRule ^pretty$ index.php\n' > "$HOME/Sites/shop/.htaccess"

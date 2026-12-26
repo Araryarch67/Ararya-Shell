@@ -19,7 +19,7 @@ Item {
     readonly property var d: Web.data
     readonly property var names: ({ app: "App", vite: "Vite", queue: "Queue", schedule: "Schedule", reverb: "Reverb", dumps: "Dumps", share: "Share" })
     readonly property var notes: ({ vite: "The page follows while you change CSS and JavaScript", queue: "Works off the jobs your app puts in the queue", schedule: "Runs the timed tasks of your app", reverb: "Live updates over websockets", dumps: "Collects what dump() shows, away from the page" })
-    function code(dir) { Quickshell.execDetached({ command: DefaultApps.terminal(["sh", "-c", 'command -v nvim >/dev/null && exec nvim . || exec "${EDITOR:-vim}" .']), workingDirectory: dir }); }
+    function code(dir) { Web.code(dir); }
     function log(name) { read.title = "Log of " + name; read.ask = `Read the log of my site ${name} in Ararya Dev. What is the newest error, what causes it, and how do I fix it?`; read.empty = "The log is empty"; read.last = () => log(name); Web.ask(["log", name], r => { read.rows = (r.error ? [] : r).map(e => ({ head: `${e.level.toUpperCase()}   ${e.time}`, tone: /error|critical|alert|emergency/.test(e.level) ? Theme.critical : Theme.accent, text: e.text, more: e.more })); read.open = true; }); }
     function output(name, what) { read.title = `${names[what]} of ${name}`; read.ask = what === "app" ? `Read the output of my site ${name} in Ararya Dev. Is something wrong, and how do I fix it?` : ""; read.empty = "It has not said anything yet"; read.last = () => output(name, what); Web.ask(["said", name, what], r => { read.rows = (r.error ? [] : r).filter(l => l.trim()).reverse().map(l => ({ text: l.replace(/\x1b\[[0-9;]*m/g, "") })); read.open = true; }); }
     FolderDialog { id: folder; title: "The folder of a project"; onAccepted: { const p = decodeURIComponent(String(selectedFolder)).replace("file://", ""); Web.run(["link", p.split("/").pop(), p]); } }
@@ -99,7 +99,7 @@ Item {
                 Behavior on opacity { Anim { type: Anim.Effects } }
                 sourceComponent: Column {
                     width: opts.width
-                    SetRow { visible: !one.s.ready; title: "Its packages are missing"; note: "This project came without its vendor folder"; Btn { main: true; icon: "download"; word: "composer install"; onClicked: Web.job("Packages of " + one.s.name, ["exec", one.s.name, "composer", "install", "--no-interaction"]) } }
+                    SetRow { visible: !one.s.ready; title: "Its packages are missing"; note: "This project came without the PHP packages it needs. Composer gets them"; Btn { main: true; icon: "download"; word: "Get them"; onClicked: Web.plain("Packages of " + one.s.name, ["exec", one.s.name, "composer", "install", "--no-interaction"]) } }
                     Item { width: parent.width; height: 44; Chips { x: 18; y: 2; width: parent.width - 36; value: hall.part; onPicked: v => hall.part = v
                         options: [{ name: "Everyday", value: "daily" }, { name: "Settings", value: "set" }, { name: "Copy or remove", value: "end" }] } }
                     Column {
@@ -112,17 +112,19 @@ Item {
                         SetRow { visible: one.s.kind === "Laravel"; title: "Laravel " + one.s.version; note: "Errors, PHP inside your app, and new tables"
                             Btn { icon: "notes"; word: "Log"; onClicked: hall.log(one.s.name) }
                             Btn { icon: "code"; word: "Tinker"; onClicked: Web.term(["exec", one.s.name, "php", "artisan", "tinker"]) }
-                            Btn { icon: "table_rows"; word: "Migrate"; onClicked: Web.job("Migrating " + one.s.name, ["exec", one.s.name, "php", "artisan", "migrate", "--no-interaction"]) } }
+                            Btn { icon: "table_rows"; word: "Migrate"; onClicked: Web.plain("Migrating " + one.s.name, ["exec", one.s.name, "php", "artisan", "migrate", "--no-interaction"]) } }
                         SetRow { visible: ["sqlite", "mariadb", "postgresql"].includes(one.s.db) && one.s.dbname !== ""; title: "Database"; note: one.s.db === "sqlite" ? "SQLite, a file inside the project" : `${one.s.dbname}, in ${one.s.db === "mariadb" ? "MariaDB" : "PostgreSQL"}`
                             Btn { icon: "table_rows"; word: "See tables"; onClicked: { Web.peek = { engine: one.s.db, db: one.s.dbname }; hall.tables(); } } }
                         SetRow { visible: one.s.dir !== ""; title: "Files"; note: one.s.short
                             Btn { icon: "terminal"; word: "Terminal"; onClicked: Web.term(["shell", one.s.name]) }
                             Btn { icon: "folder_open"; word: "Folder"; onClicked: Quickshell.execDetached(["xdg-open", one.s.dir]) }
                             Btn { visible: one.s.kind === "Laravel"; icon: "key"; word: ".env"; onClicked: Quickshell.execDetached({ command: DefaultApps.terminal(["sh", "-c", 'exec "$(command -v nvim || echo "${EDITOR:-vim}")" .env']), workingDirectory: one.s.dir }) } }
-                        SetRow { id: pub; readonly property bool on: one.s.running.includes("share"); visible: one.s.dir !== ""; title: "Share"; note: on ? (one.s.shared || "Getting a link") : hall.d.tunnel ? "A public link, through Cloudflare. Anyone who has it can open the site until you turn this off" : "A public link for others. Needs cloudflared"
+                        SetRow { id: pub; readonly property bool on: one.s.running.includes("share"); visible: one.s.dir !== ""; title: "Share"; note: on ? (one.s.shared || "Getting a link") : hall.d.tunnel ? "A public link, through Cloudflare. Anyone who has it can open the site until you turn this off. It closes by itself after 12 hours" : "A public link for others. Needs cloudflared"
                             Btn { visible: one.s.shared !== ""; icon: "content_copy"; word: "Copy"; onClicked: Quickshell.clipboardText = one.s.shared }
                             Btn { visible: !hall.d.tunnel; icon: "download"; word: "Install"; onClicked: Web.setup("share") }
                             Toggle { anchors.verticalCenter: parent.verticalCenter; visible: hall.d.tunnel; on: pub.on; onToggled: one.run([pub.on ? "halt" : "run", one.s.name, "share"]) } }
+                        SetRow { visible: pub.visible && one.s.debug === "true"; title: "Debug mode is on"; note: pub.on ? "People with the link can see your passwords and keys on an error page. Turn it off now" : "Turn it off before you share: an error page then shows your passwords and keys"
+                            Btn { main: pub.on; icon: "bug_report"; word: "Turn it off"; onClicked: one.run(["env", one.s.name, "APP_DEBUG", "false"]) } }
                     }
                     Column {
                         width: parent.width; visible: hall.part === "set"
@@ -134,7 +136,7 @@ Item {
                     SetRow { visible: one.s.dir !== "" && !one.s.app; title: "Web server"; note: "Apache reads .htaccess files"
                         Chips { options: ["Caddy", "Apache", "Nginx"].map(n => ({ name: n, value: n.toLowerCase(), brand: n === "Caddy" ? "" : n })); value: one.s.server; onPicked: v => { if (v !== "caddy" && !hall.d[v]) Web.setup(v); else one.run(["server", one.s.name, v]); } } }
                     SetRow { visible: one.s.dir !== ""; title: "Versions for this site"; note: Object.keys(one.s.tools).length ? Object.keys(one.s.tools).map(k => `${k} ${one.s.tools[k]}`).join(", ") : hall.d.mise ? "Node, Python, Go, Ruby, Java, Bun and more. For example node@22, then Enter" : "Another Node, Python, Go, Ruby or Java than the system has"
-                        Field { visible: hall.d.mise; width: 180; hint: "node@22"; onSent: if (text.trim()) { Web.job(text.trim() + " for " + one.s.name, ["tool", one.s.name, text.trim()]); text = ""; } }
+                        Field { visible: hall.d.mise; width: 180; hint: "node@22"; onSent: if (text.trim()) { Web.plain(text.trim() + " for " + one.s.name, ["tool", one.s.name, text.trim()]); text = ""; } }
                         Btn { visible: !hall.d.mise; icon: "download"; word: "Get mise"; onClicked: Web.setup("mise") } }
                     SetRow { visible: !one.s.app && one.s.dir !== ""; title: "Own rules"; note: "Extra lines for the web server of this site"; Btn { icon: "rule"; word: "Edit"; onClicked: Web.ask(["conf", one.s.server === "nginx" ? "nginx" : "caddy", one.s.name], r => { if (r.file) Quickshell.execDetached(DefaultApps.terminal(["sh", "-c", 'exec "$(command -v nvim || echo "${EDITOR:-vim}")" "$1"', "sh", r.file])); }) } }
                     }

@@ -7,7 +7,7 @@ import qs.config
 // Waiting updates from Arch, the AUR, Flatpak, Git and firmware, and Arch news (scripts/updates.py). Looks every three hours.
 Singleton {
     id: root
-    property var data: ({ updates: [], news: [], download: 0, restart: false, last: 0, checked: 0, error: "", version: "", releases: [], shellError: "", trouble: {}, sources: [], helper: "", flatpak: false, firmware: false })
+    property var data: ({ updates: [], news: [], download: 0, restart: false, last: 0, checked: 0, error: "", version: "", releases: [], shellError: "", trouble: {}, sources: [], free: 0, waiting: [], helper: "", flatpak: false, firmware: false })
     readonly property int count: data.updates.length
     readonly property bool busy: ask.running
     // the shell itself
@@ -30,6 +30,9 @@ Singleton {
     }
     readonly property var fresh: data.news.filter(n => n.fresh)
     function size(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB"; }
+    // room for the download, and for what comes out of it
+    readonly property bool tight: data.download > 0 && data.free > 0 && data.free < data.download * 4
+    readonly property int days: data.last ? Math.floor((Date.now() / 1000 - data.last) / 86400) : 0
     property bool twice: false
     function check() { if (ask.running) twice = true; else ask.running = true; }
     // where they come from; firmware is never part of "all", because it restarts the computer

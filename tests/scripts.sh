@@ -58,8 +58,12 @@ echo "second" > "$HOME/work/note [1] \$x.txt"
 got=$(b restore "$id" "$HOME/work/note [1] \$x.txt" | val 'd["to"]'); [ "$(cat "$got")" = first ] && [ "$(cat "$HOME/work/note [1] \$x.txt")" = second ] && ok "old file back, new one untouched" || no "restore"
 got=$(b restore "$id" "$HOME/work" | val 'd["to"]'); [ -s "$got/plain/node_modules/mine" ] && ok "whole folder back" || no "folder"
 b restore "$id" "$HOME/nothing" | grep -q '"error"' && ok "missing file says so" || no "missing"
+b find "$id" "NOTE [1]" | val '[i["name"] for i in d["items"]]' | grep -qxF "['note [1] \$x.txt']" && b find "$id" "nowhere*" | grep -q '"found": 0' && ok "finds a file by a part of its name" || no "find"
+b check | grep -q '"done": true' && [ "$(b state | val 'd["checked"] > 0')" = True ] && ok "says whether they are whole" || no "check"
+[ "$(b key | val 'd["key"]')" = "correct horse" ] && ok "shows the password again" || no "key"
+b skip "$HOME/work/plain" on >/dev/null; b skip /etc on | grep -q error && b run | tail -1 | grep -q '"done": true' && new=$(b state | val 'd["items"][0]["id"]') && ! b files "$new" "$HOME/work" | grep -q '"plain"' && ok "a folder you leave out is left out" || no "skip"; b skip "$HOME/work/plain" off >/dev/null
 b leave >/dev/null; echo "wrong horse" | b setup T-1 | grep -q "does not open" && [ ! -e "$HOME/.config/ararya/backup.key" ] && ok "wrong password refused" || no "wrong"
-echo "correct horse" | b setup T-1 | grep -q '"old": true' && [ "$(b state | val 'len(d["items"])')" = 1 ] && ok "opens old backups again" || no "reopen"
+echo "correct horse" | b setup T-1 | grep -q '"old": true' && [ "$(b state | val 'len(d["items"]) >= 1')" = True ] && ok "opens old backups again" || no "reopen"
 
 echo "== phone"
 # into a file: KDE Connect outlives the question and would keep a pipe open
@@ -68,6 +72,20 @@ cat "$T/phone"; grep -q '"list": \[\]' "$T/phone" && ok "KDE Connect answers" ||
 
 echo "== check-up"
 python3 -I "$S/checkup.py" look > "$T/look"; python3 -c "import json,sys; r=[json.loads(l) for l in open(sys.argv[1])]; assert r[-1].get('done') and len(r) > 15; b=[x for x in r if 'Could not be checked' in x.get('note','')]; assert not b, b" "$T/look" && ok "every check answers" || no "check-up"
+mkdir -p "$T/up/hypr" "$T/state/ararya"; printf 'return { browser = "say \\"hi\\"", files = "x" }\n' > "$T/up/hypr/apps-data.lua"
+mkdir -p "$T/dt/applications"; printf '[Desktop Entry]\nType=Application\nName=T\nExec=term-x %%U\nCategories=TerminalEmulator;\n' > "$T/dt/applications/t.desktop"
+XDG_CONFIG_HOME="$T/up" XDG_DATA_HOME="$T/dt" python3 -I "$S/default-apps.py" set terminal t.desktop; grep -qF 'browser = "say \"hi\""' "$T/up/hypr/apps-data.lua" && grep -qF 'terminal = "term-x"' "$T/up/hypr/apps-data.lua" && ok "a new default leaves the others as they are" || { cat "$T/up/hypr/apps-data.lua"; no "default apps"; }
+echo '[{broken' > "$T/state/ararya/stages.json"; [ "$(XDG_STATE_HOME="$T/state" python3 -I "$S/stages.py" list)" = "[]" ] && grep -q broken "$T/state/ararya/stages.damaged" && ok "a damaged list of stages is kept aside" || no "stages"
+python3 -I "$S/procs.py" about $$ | grep -q '"what"' && ok "says what a program is" || no "about"
+python3 -I - "$S" <<'X' && ok "the firewall leaves your phone, folders and ssh open" || no "firewall"
+import sys; sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True; import checkup as c
+asked = []
+class R: returncode = 0
+c.root = lambda s, *a: asked.append((s, a)) or R; c.pkg = lambda n: True; c.doors = lambda: {22: "ssh", 445: "shared folders", 1716: "KDE Connect"}
+assert c.fix_firewall() and {"22/tcp", "445/tcp", "1714:1764/tcp"} <= set(asked[0][1]) and "deny incoming" in asked[0][0]
+c.doors = lambda: {}; c.pkg = lambda n: False; c.fix_firewall(); assert asked[1][1] == ("5353/udp",)
+X
+! grep -rnE 'Object\.(fromEntries|groupBy|hasOwn)\(|\.(replaceAll|matchAll|flatMap|flat|findLast|toSorted|at)\(|structuredClone' "$S/../modules" "$S/../services" "$S/../components" "$S/../config" "$S/../shell.qml" --include=*.qml --include=*.js && ok "only words the QML engine knows" || no "the QML engine does not know these"
 
 echo "== Assistant"
 python3 -I - "$S" <<'X' && ok "takes private things out and reads only what it may" || no "assistant"

@@ -27,6 +27,7 @@ Singleton {
         if (paused) ends = Date.now() + left * 1000;
         paused = !paused; keep();
     }
+    function more(minutes) { if (!phase) return; total += minutes * 60; left += minutes * 60; ends += minutes * 60000; keep(); }
     function stop() { phase = ""; paused = false; left = 0; keep(); }
     function toggle() { if (phase) pause(); else start(Score.keep.minutes); }
     function miss(app, title) { missed = [{ app: app || "Notification", title: title, time: new Date() }].concat(missed).slice(0, 50); }

@@ -73,7 +73,7 @@ def apply(ident):
 def taste(ident, picture, scheme):
     t = tomllib.loads(MATUGEN.read_text())["templates"]["quickshell"]; source, to = (Path(t[k]).expanduser() for k in ("input_path", "output_path"))
     if ident != "wallpaper": to.write_text(fill(source.read_text(), named(ident))); return
-    RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "ararya-taste.toml"
+    RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "ararya-taste.toml"
     RUN.write_text(f"[config]\n[templates.quickshell]\ninput_path = {json.dumps(str(source))}\noutput_path = {json.dumps(str(to))}\n")
     subprocess.run(["matugen", "image", picture, "-c", str(RUN), "--mode", "dark", "--source-color-index", "0", "--type", scheme], capture_output=True, timeout=20)
 
