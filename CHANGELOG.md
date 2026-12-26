@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+### Fixed
+- A click on "Welcome to version" always opens what is new, also from the notification center and after a restart of the shell.
+
 ## 1.6.2
 
 ### Better

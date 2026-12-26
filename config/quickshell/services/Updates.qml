@@ -25,8 +25,8 @@ Singleton {
     } }
     Process {
         id: greet
-        command: ["setpriv", "--pdeathsig", "TERM", "notify-send", "-a", "Ararya Shell", "-A", "default=What is new", "Welcome to version " + root.version, "Click to see what is new"]
-        stdout: SplitParser { onRead: { Shell.updatesPage = 3; Shell.updates = true; } }
+        // the shell opens the page itself (Notifs), so a click also works after a restart
+        command: ["notify-send", "-a", "Ararya Shell", "-h", "string:x-ararya-open:new", "Welcome to version " + root.version, "Click to see what is new"]
     }
     readonly property var fresh: data.news.filter(n => n.fresh)
     function size(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB"; }

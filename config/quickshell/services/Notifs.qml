@@ -130,6 +130,8 @@ Singleton {
         property var actions: []         // the app's own, and { reply: true } for an answer
         property var main: null
         property string hint
+        property string go               // a page of the shell that a click opens, also for one from before a restart
+        readonly property bool opens: go !== "" || live && !!main
         property int wait: 5000
         property real time: Date.now()
         property string words            // to notice real changes: numbers do not count
@@ -139,7 +141,7 @@ Singleton {
             if (!s) return "";
             return s.startsWith("/") ? "file://" + s : (s.includes("://") ? s : Quickshell.iconPath(s, true));
         }
-        function plain() { return { app, title, body, image: image.startsWith("image://") && !image.startsWith("image://icon/") ? "" : image, icon, critical, time }; }
+        function plain() { return { app, title, body, image: image.startsWith("image://") && !image.startsWith("image://icon/") ? "" : image, icon, critical, time, go }; }
         function sync() {
             if (!n) return;
             app = n.appName === "notify-send" ? "" : n.appName;
@@ -152,6 +154,7 @@ Singleton {
             hint = n.inlineReplyPlaceholder || "Write a reply";
             actions = n.hasInlineReply ? [{ reply: true, text: "Reply" }].concat(own) : own;
             main = n.actions.find(a => a.identifier === "default") ?? null;
+            if (app === "Ararya Shell") go = String(n.hints["x-ararya-open"] ?? "");
             wait = critical ? 0 : (n.expireTimeout > 0 ? Math.max(2000, n.expireTimeout) : (n.urgency === NotificationUrgency.Low ? 3500 : 6000));
             count();
         }
@@ -176,6 +179,7 @@ Singleton {
         }
         function run(action) {
             if (action?.reply) { root.reply(t); return; }
+            if (!action && go === "new") { Shell.updatesPage = 3; Shell.updates = true; }
             const stay = n?.resident ?? false;
             if (n) action?.invoke();
             if (stay) return;

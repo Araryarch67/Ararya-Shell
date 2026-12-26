@@ -26,11 +26,11 @@ Item {
         radius: 16; color: "transparent"
         StateLayer {
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-            cursorShape: root.t?.live && root.t.main || body.truncated || root.full ? Qt.PointingHandCursor : Qt.ArrowCursor
+            cursorShape: root.t?.opens || body.truncated || root.full ? Qt.PointingHandCursor : Qt.ArrowCursor
             remove: () => Notifs.forget(root.t)
             onClicked: mouse => {
                 if (mouse?.button === Qt.MiddleButton) Notifs.forget(root.t);
-                else if (root.t.live && root.t.main) { root.t.run(root.t.main); Shell.close(); }
+                else if (root.t.opens) { root.t.run(root.t.main); Shell.close(); }
                 else root.full = !root.full && body.truncated;
             }
         }
