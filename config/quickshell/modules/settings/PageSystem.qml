@@ -55,6 +55,10 @@ Column {
         }
     }
     Group {
+        title: "USB drives, memory cards and discs"
+        SetChoice { title: "When you plug one in"; note: "The bar shows it as long as it is there, with a button to eject it"; key: "usb"; options: [{ name: "Ask", value: "ask" }, { name: "Open it", value: "open" }, { name: "Stay quiet", value: "quiet" }] }
+    }
+    Group {
         title: "More"
         Repeater {
             model: [

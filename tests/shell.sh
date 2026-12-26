@@ -17,8 +17,9 @@ for t in quick theme settings hub store fonts game disks updates monitor dev ass
     sleep 2.5; grim /tmp/shots/$t.png; kill -0 $p 2>/dev/null || { echo "FAIL died at $t" >> /tmp/shots/qs.log; break; }
     qs ipc call $t toggle; sleep .5
 done
-for t in network bluetooth sound displays drivers checkup shortcuts look; do qs ipc call settings open $t; sleep 1.5; grim /tmp/shots/settings-$t.png; done; qs ipc call settings toggle; sleep .5
+for t in startup printers folders network bluetooth sound displays drivers checkup shortcuts look; do qs ipc call settings open $t; sleep 1.5; grim /tmp/shots/settings-$t.png; done; qs ipc call settings toggle; sleep .5
 qs ipc call panel toggle window; sleep 2; grim /tmp/shots/window.png; qs ipc call panel toggle window; sleep .5
+qs ipc call look file "$HOME/.config/hypr/hyprland.lua"; sleep 2; grim /tmp/shots/look.png; qs ipc call look close; qs ipc call usb toggle; sleep 1.5; grim /tmp/shots/usb.png; qs ipc call usb toggle
 qs ipc call launcher emoji; sleep 2; grim /tmp/shots/emoji.png; qs ipc call launcher emoji
 mkdir -p /tmp/shots/ask; echo '{"windows":[{"id":1,"app":"kitty","title":"one","address":"1"}],"screens":[{"name":"HEADLESS-1","x":0,"y":0,"w":1600,"h":1000}],"spaces":[],"remember":false}' > /tmp/shots/ask/ask.json
 [ "$(qs ipc call share ask /tmp/shots/ask $$)" = ok ] || echo "FAIL share does not ask" >> /tmp/shots/qs.log

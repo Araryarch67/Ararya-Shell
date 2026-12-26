@@ -1,14 +1,25 @@
 # Changes
 
-## Unreleased
+## 1.7.0
 
 ### New
 - **Ararya Store** (`Super+Shift+U`): find, install and remove apps from Arch, Flathub and the AUR without a terminal. Search by name or by what an app is for. An app is one result, wherever it comes from, with pictures, sizes and what it may use. Looking for Photoshop, Word or another Windows program shows what people use instead.
 - Before an app is removed, the store lists what leaves with it. What the computer or the shell needs cannot be removed there.
 - Riflay and Donat, by the maker of the shell, are in the store too, checked against the checksum of their release.
 - Enter in the launcher looks in the store when nothing was found, and the assistant can find apps and install them after your yes.
+- **USB drives, memory cards and discs** announce themselves with Open and Eject. An icon in the bar shows them as long as they are there, and Eject tells which program still uses a drive. Locked ones ask for their password. Settings > Date and system decides whether they ask, open by themselves or stay quiet.
+- **Ararya Disks mounts partitions**: once, or at every start, also those of Windows on the same computer. It is tried before it is written to `/etc/fstab`, and the computer starts even when the partition is missing. A Windows that did not shut down completely is only opened for reading.
+- **Quick Look**: `Space` in the file manager shows pictures, videos, music, PDFs, text, archives, folders and fonts. The arrows go to the next file. Selection mode of the file manager moved to `Shift+Space`.
+- **Startup apps**, **Printers** and **Network folders** in Settings.
+- `Super+Shift+arrows` swaps a window with its neighbour.
+
+### Better
+- The apps of Ararya Hub need less memory: icons come in three finenesses instead of one for every size, and the font list in Settings only loads the fonts when you open it.
+- Ararya Monitor says how much memory is still available, and that the cache is given back when it is needed.
 
 ### Fixed
+- Apps from Flathub show up in the launcher also when Flatpak was installed after the login.
+- Apps that ask to start at login now do. Hyprland does not look for them by itself.
 - A click on "Welcome to version" always opens what is new, also from the notification center and after a restart of the shell.
 
 ## 1.6.2

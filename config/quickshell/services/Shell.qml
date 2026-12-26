@@ -31,6 +31,7 @@ Singleton {
     property bool store: false         // Ararya Store
     property string storeFind          // what it looks for when it opens
     function shop(q) { storeFind = q; store = true; }
+    property string look               // the file that is being looked into (space in the file manager)
     property bool fonts: false         // Ararya Fonts
     property bool arcade: false        // Ararya Arcade
     property int arcadePage: 0
@@ -72,7 +73,7 @@ Singleton {
         show("launcher");
     }
     // panel di sebelah bar: audio, network, bluetooth, battery
-    readonly property var popouts: ["audio", "network", "bluetooth", "battery", "window", "tray"]
+    readonly property var popouts: ["audio", "network", "bluetooth", "battery", "window", "tray", "usb"]
     property string about: ""        // the window the "window" panel is about
     property real popAt: 0
     function popout(name, y = 0) {

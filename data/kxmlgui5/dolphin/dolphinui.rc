@@ -118,6 +118,8 @@
         <Action name="hamburger_menu" />
     </ToolBar>
     <ActionProperties scheme="Default">
+        <Action name="servicemenu_ararya-look.desktop::araryaLook" shortcut="Space"/>
+        <Action name="toggle_selection_mode" shortcut="Shift+Space"/>
         <Action priority="0" name="go_back"/>
         <Action priority="0" name="go_forward"/>
         <Action priority="0" name="go_up"/>

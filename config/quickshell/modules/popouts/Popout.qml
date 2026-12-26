@@ -75,7 +75,7 @@ Item {
                 layer.effect: MultiEffect { blurEnabled: true; blurMax: 40; blur: Math.max(0, Math.min(1, 1.2 * (1 - root.spread))) }
                 focus: true
                 active: root.shown || root.open
-                source: root.name === "" ? "" : ({ audio: "Audio.qml", network: "Network.qml", bluetooth: "Blue.qml", battery: "Power.qml", window: "Window.qml", tray: "Tray.qml" })[root.name] ?? ""
+                source: root.name === "" ? "" : ({ audio: "Audio.qml", network: "Network.qml", bluetooth: "Blue.qml", battery: "Power.qml", window: "Window.qml", tray: "Tray.qml", usb: "Usb.qml" })[root.name] ?? ""
                 onLoaded: { item.forceActiveFocus(); settle.restart(); Qt.callLater(() => cascade.run(loader.item)); }
                 Keys.onEscapePressed: Shell.close()
                 Keys.onPressed: ev => nav.press(ev)

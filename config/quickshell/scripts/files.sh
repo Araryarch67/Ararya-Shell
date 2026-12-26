@@ -4,6 +4,7 @@ set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); what=${1:-}; shift
 tell() { notify-send -a "Files" "$@"; }
 case $what in
+    look) qs ipc call look file "$1" ;;
     wallpaper) qs ipc call wallpaper choose "$1" ;;
     text)
         words=$(tesseract "$1" - 2>/dev/null | sed '/^[[:space:]]*$/d')

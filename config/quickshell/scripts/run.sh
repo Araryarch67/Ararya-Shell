@@ -17,6 +17,12 @@ for f in settings.json colors.json; do (
     mv $f $f.broken; [ ! -e $f.good ] || cp $f.good $f
     [ $f != settings.json ] || (sleep 6; notify-send -a "Ararya Shell" "Your settings could not be read" "The last good ones are back. The broken file is settings.json.broken") &
 ) 9>&-; done
+# Apps from Flathub show up in the launcher also when Flatpak arrived after the login
+data=${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
+for d in /var/lib/flatpak/exports/share "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share"; do
+    case ":$data:" in *":$d:"*|*":$d/:"*) ;; *) data=$d:$data;; esac
+done
+export XDG_DATA_DIRS=$data
 deaths=0
 while :; do
     born=$(date +%s)

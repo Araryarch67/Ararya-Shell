@@ -2,27 +2,37 @@
 """Partitions for Ararya Disks.
   disks.py list          disks, partitions and free space (JSON, needs no rights)
   disks.py apply PLAN    carry out a plan (JSON); run as root through pkexec
+  disks.py mount DEV [ro] | unmount DEV | unlock DEV      until the computer is switched off, done by udisks; a password comes on stdin
+  disks.py always DEV on|ro|off      at every start, in /etc/fstab; run as root through pkexec
 Nothing is written before the whole plan was checked against the disk as it is now: the disk and every
 partition must still be the ones the user saw, partitions in use can not be erased, and nothing may overlap.
 The old partition table is saved in /var/backups/ararya-disks first."""
-import json, os, re, shutil, signal, subprocess, sys, tempfile, time
+import json, os, pwd, re, shutil, signal, subprocess, sys, tempfile, time
 from pathlib import Path
 
 SECTOR, MIB = 512, 2048                 # sizes and places are in sectors of 512 bytes
 LINUX, BASIC = "0FC63DAF-8483-4772-8E79-3D69D8477DE4", "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
 ESP = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
 GROWS = {"btrfs", "ext2", "ext3", "ext4", "xfs"}
-OURS = ("/run/media/", "/media/", "/mnt/")          # places people mount things themselves
+ROOM = os.environ.get("ARARYA_ROOM") or "/mnt"
+OURS = ("/run/media/", "/media/", "/mnt/", ROOM + "/")          # places people mount things themselves
 MAKE = {   # name: program, arguments, type for GPT
     "btrfs": ("mkfs.btrfs", ["-f", "-L"], LINUX), "ext4": ("mkfs.ext4", ["-F", "-q", "-L"], LINUX), "xfs": ("mkfs.xfs", ["-f", "-L"], LINUX),
     "fat32": ("mkfs.fat", ["-F", "32", "-n"], BASIC), "exfat": ("mkfs.exfat", ["-L"], BASIC), "ntfs": ("mkfs.ntfs", ["-Q", "-L"], BASIC)}
 
 
+FSTAB, MARK = os.environ.get("ARARYA_FSTAB") or "/etc/fstab", "# Ararya Disks: "
+KEEPS = {"ntfs", "exfat", "vfat", "btrfs", "ext2", "ext3", "ext4", "xfs"}          # can be there at every start
+
+
 class Stop(Exception): pass
 
 
+class Dirty(Stop): pass
+
+
 def run(*cmd, stdin=None):
-    r = subprocess.run(cmd, input=stdin, capture_output=True, text=True, env={"PATH": "/usr/bin:/usr/sbin:/bin:/sbin", "LC_ALL": "C"})
+    r = subprocess.run(cmd, input=stdin, capture_output=True, text=True, env={"PATH": os.environ.get("ARARYA_PATH") or "/usr/bin:/usr/sbin:/bin:/sbin", "LC_ALL": "C", **({"W": os.environ["W"]} if "ARARYA_PATH" in os.environ else {})})
     if r.returncode:
         said = [l.strip() for l in (r.stderr or r.stdout).splitlines() if l.strip() and "dmesg(1)" not in l]
         raise Stop(f"{cmd[0]}: {said[-1] if said else 'failed'}")
@@ -51,7 +61,8 @@ def booted():
 def snapshot():
     cols = "NAME,PATH,TYPE,SIZE,START,FSTYPE,LABEL,PARTLABEL,PARTTYPE,PARTUUID,PTUUID,PTTYPE,MOUNTPOINTS,FSUSED,MODEL,SERIAL,TRAN,RM,RO,UUID,PARTN,LOG-SEC"
     data = json.loads(run("lsblk", "-J", "-b", "-o", cols))["blockdevices"]
-    table = [l.split()[0] for l in read("/etc/fstab").splitlines() if l.strip() and not l.lstrip().startswith("#")]
+    kept = ours()
+    table = [l.split()[0] for l in read(FSTAB).splitlines() if l.strip() and not l.lstrip().startswith("#")]
     start = booted()
     multi = {p.name for d in Path("/sys/fs/btrfs").glob("*/devices") for p in d.iterdir()} if Path("/sys/fs/btrfs").exists() else set()
     disks = []
@@ -73,7 +84,7 @@ def snapshot():
                     "Listed in /etc/fstab" if any(t.replace('"', "") in names for t in table) else "")
             parts.append({"n": p["partn"], "path": p["path"], "start": p["start"], "size": p["size"] // SECTOR, "fs": p["fstype"] or "", "label": p["label"] or p["partlabel"] or "",
                 "uuid": p["uuid"] or "", "partuuid": p["partuuid"] or "", "esp": (p["parttype"] or "").lower() == ESP, "used": int(p["fsused"]) if p["fsused"] else None,
-                "mounts": mounts, "lock": lock, "grows": p["fstype"] in GROWS})
+                "mounts": mounts, "always": kept.get(p["uuid"], ""), "keeps": p["fstype"] in KEEPS and bool(p["uuid"]), "lock": lock, "grows": p["fstype"] in GROWS})
         parts.sort(key=lambda p: p["start"])
         fixed = ("Read only" if d["ro"] else "Uses the whole disk without partitions" if not parts and (d["fstype"] or any(m for m in d["mountpoints"])) else
                  "Has no partition table" if not d["pttype"] else "Uses an old MBR table, so partitions can only be formatted" if d["pttype"] != "gpt" else
@@ -238,6 +249,122 @@ def carry_out(plan, disk):
         say(step=i, state="ok")
 
 
+def ours():
+    """what was put in fstab here: uuid -> on or ro"""
+    lines, out = read(FSTAB).splitlines(), {}
+    for a, b in zip(lines, lines[1:]):
+        f = b.split()
+        if a.startswith(MARK) and len(f) > 3 and f[0].startswith("UUID="): out[f[0][5:]] = "ro" if "ro" in f[3].split(",") else "on"
+    return out
+
+
+def udisks(*a, stdin=None):
+    r = subprocess.run(["udisksctl", *a], capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"}, **({"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}))
+    return r.returncode, (r.stdout + r.stderr).strip()
+
+
+def reason(text, fs=""):
+    """what went wrong, in words that help"""
+    if re.search(r"NotAuthorized|not authorized|dismissed", text, re.I): return Stop("Not authorised. Nothing was changed")
+    if fs == "ntfs" and re.search(r"dirty|hibernat|unclean|read-only|bad superblock|wrong fs type|can't read superblock", text, re.I) and "unknown filesystem" not in text: return Dirty("Windows did not shut down completely, so writing to it could damage files. In Windows, switch off Fast Startup and shut down once. Until then it can be opened for reading")
+    if re.search(r"unknown filesystem type|NotSupported", text): return Stop("The running system can not read this kind of partition yet. If you updated since the last start, restart the computer first")
+    if "busy" in text: return Stop("Something still uses it. Close its files first")
+    if re.search(r"No key available|Operation not permitted|passphrase", text): return Stop("That is not the password")
+    last = next((l for l in reversed(text.splitlines()) if l.strip() and "dmesg(1)" not in l), "That did not work")
+    return Stop(re.sub(r"^Error [\w ]+ /dev/\S+: |GDBus\.Error:[\w.]+: ", "", last).strip())
+
+
+def part_of(dev):
+    p = next(((d, p) for d in snapshot()["disks"] for p in d["parts"] if p["path"] == dev), None)
+    if not p: raise Stop("This partition is not there any more")
+    return p
+
+
+def mount_now(dev, ro=False):
+    _, p = part_of(dev)
+    if p["mounts"]: return p["mounts"][0]
+    code, out = udisks("mount", "-b", dev, *(["-o", "ro"] if ro else []))
+    m = re.search(r" at (/.+?)\.?$", out, re.M)
+    if code or not m: raise reason(out, p["fs"])
+    return m[1]
+
+
+def unmount_now(dev):
+    _, p = part_of(dev)
+    if any(not m.startswith(OURS) for m in p["mounts"]): raise Stop("The system uses it")
+    for _ in p["mounts"]:
+        code, out = udisks("unmount", "-b", dev)
+        if code: raise reason(out)
+
+
+def always(dev, how):
+    """At every start. Tried first, and only written down when it worked. Without the partition the computer starts all the same (nofail)"""
+    disk, p = part_of(dev); uid = int(os.environ.get("PKEXEC_UID") or os.getuid()); gid = pwd.getpwuid(uid).pw_gid; before = read(FSTAB); lines = before.splitlines()
+    if how != "off" and (not p["keeps"] or p["esp"] or disk["removable"]): raise Stop("This one can not be kept")
+    if how != "off" and p["lock"] and not p["always"]: raise Stop(p["lock"])
+    at, out, i = "", [], 0
+    while i < len(lines):                     # our own two lines for it leave, whatever comes next; nothing else is touched
+        f = lines[i + 1].split() if i + 1 < len(lines) else []
+        if lines[i].startswith(MARK) and f and f[0] == f"UUID={p['uuid']}": at = f[1]; i += 2; continue
+        out.append(lines[i]); i += 1
+    if how == "off":
+        if not at: return ""
+        write_fstab(before, out)
+        if at in p["mounts"]:
+            try: run("umount", at)
+            except Stop as e: raise reason(str(e)) if "busy" not in str(e) else Stop("It stays until the next start, because something still uses it")
+        try: os.rmdir(at)                     # only when it is empty
+        except OSError: pass
+        return ""
+    if not at:
+        name = re.sub(r"[^A-Za-z0-9_-]+", "-", p["label"]).strip("-")
+        if not name or name.lower() == "basic-data-partition": name = "Windows" if p["fs"] == "ntfs" else Path(dev).name
+        at, n = f"{ROOM}/{name}", 2
+        while any(len(l.split()) > 1 and l.split()[1] == at for l in lines) or os.path.isdir(at) and os.listdir(at): at = f"{ROOM}/{name}-{n}"; n += 1
+    kind = "ntfs3" if p["fs"] == "ntfs" and any(Path("/usr/lib/modules").glob("*/kernel/fs/ntfs3")) else p["fs"]
+    mine = [f"uid={uid}", f"gid={gid}", "umask=022"] if p["fs"] in ("ntfs", "exfat", "vfat") else []
+    options = ",".join((["ro"] if how == "ro" else ["rw"]) + mine + (["windows_names"] if kind == "ntfs3" and how != "ro" else []))
+    for m in p["mounts"]:
+        try: run("umount", m)
+        except Stop as e: raise reason(str(e))
+    Path(at).mkdir(parents=True, exist_ok=True)
+    try: run("mount", "-t", kind, "-o", options, dev, at)
+    except Stop as e:
+        try: os.rmdir(at)
+        except OSError: pass
+        raise reason(str(e), p["fs"])
+    out += [f"{MARK}{p['label'] or at.split('/')[-1]}", f"UUID={p['uuid']} {at} {kind} {options},nofail,x-systemd.device-timeout=10s 0 0"]
+    try: write_fstab(before, out)
+    except (Stop, OSError):
+        subprocess.run(["umount", at], capture_output=True); raise
+    return at
+
+
+def write_fstab(before, lines):
+    keep = Path(os.environ.get("ARARYA_KEEP") or "/var/backups/ararya-disks"); keep.mkdir(parents=True, exist_ok=True, mode=0o700)
+    (keep / f"fstab-{time.strftime('%Y%m%d-%H%M%S')}").write_text(before)
+    new = FSTAB + ".ararya"; Path(new).write_text("\n".join(lines) + "\n"); os.chmod(new, 0o644)
+    fine = lambda f: subprocess.run(["findmnt", "--verify", "--tab-file", f], capture_output=True).returncode == 0
+    if fine(FSTAB) and not fine(new): os.unlink(new); raise Stop("The new /etc/fstab would not be right, so the old one stays")
+    os.replace(new, FSTAB); subprocess.run(["systemctl", "daemon-reload"], capture_output=True)
+
+
+def one(a):
+    what, dev = a[0], a[1]
+    if what == "mount": return {"at": mount_now(dev, "ro" in a[2:])}
+    if what == "unmount": unmount_now(dev); return {}
+    if what == "unlock":
+        part_of(dev); code, out = udisks("unlock", "-b", dev, "--key-file", "/dev/stdin", stdin=sys.stdin.readline().rstrip("\n")); m = re.search(r" as (/dev/\S+?)\.?$", out, re.M)
+        if code or not m: raise reason(out)
+        code, out = udisks("mount", "-b", m[1]); m = re.search(r" at (/.+?)\.?$", out, re.M)
+        if code or not m: raise reason(out)
+        return {"at": m[1]}
+    if what == "always" and len(a) > 2 and a[2] in ("on", "ro", "off"):
+        if os.geteuid(): raise Stop("Needs administrator rights")
+        return {"at": always(dev, a[2])}
+    raise Stop("Unknown step")
+
+
 def say(**what):
     try: print(json.dumps(what), flush=True)
     except OSError: pass                # the window may be gone; finish anyway
@@ -245,6 +372,9 @@ def say(**what):
 
 def main():
     if sys.argv[1:] == ["list"]: print(json.dumps(snapshot())); return 0
+    if len(sys.argv) > 2 and sys.argv[1] in ("mount", "unmount", "unlock", "always"):
+        try: say(done=True, **one(sys.argv[1:])); return 0
+        except (Stop, OSError, KeyError) as e: say(error=str(e), dirty=isinstance(e, Dirty)); return 1
     if len(sys.argv) != 3 or sys.argv[1] != "apply": print(__doc__, file=sys.stderr); return 2
     if os.geteuid() != 0: say(error="Needs administrator rights"); return 1
     for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT, signal.SIGPIPE): signal.signal(s, signal.SIG_IGN)

@@ -33,7 +33,13 @@ FloatingWindow {
     readonly property real room: part && part.kind === "part" && part.grows && !part.fresh && !disk.fixed ? Disks.reach(part) - part.size : 0
     readonly property var labels: ({ btrfs: "Btrfs", ext4: "Ext4", xfs: "XFS", fat32: "FAT32", exfat: "exFAT", ntfs: "NTFS" })
     readonly property var uses: ({ btrfs: "Linux, with snapshots and compression", ext4: "Linux, simple and dependable", xfs: "Linux, for large files", fat32: "Works everywhere, files up to 4 GB", exfat: "USB sticks shared with Windows and Mac", ntfs: "Windows" })
-    onChosenChanged: form = ""
+    // what can be opened as it is, where that is, and what needs a password first
+    readonly property bool usable: part?.kind === "part" && !part.fresh && !part.changed && !!part.fs && !part.esp && !/swap|LUKS|BitLocker|LVM|raid|zfs/i.test(part.fs)
+    readonly property bool sealed: part?.kind === "part" && !part.fresh && !part.changed && !part.lock && /LUKS|BitLocker/i.test(part.fs)
+    readonly property string at: part?.mounts?.includes("/") ? "/" : part?.mounts?.[0] ?? ""
+    property bool typing: false
+    Connections { target: Disks; function onOpened(at) { win.typing = false; Quickshell.execDetached(["xdg-open", at]); } }
+    onChosenChanged: { form = ""; typing = false; }
     onPartChanged: if (!part && chosen) Qt.callLater(() => { if (!win.part) win.chosen = ""; })
     function start(what) { fs = Disks.make.indexOf("ext4") >= 0 ? "ext4" : Disks.make[0]; label = ""; amount = part.size; form = what; }
     function plan() {
@@ -141,7 +147,8 @@ FloatingWindow {
                                         bits.push(p.fs ? win.labels[p.fs] ?? p.fs.toUpperCase().replace("VFAT", "FAT32") : "Not formatted");
                                         if (p.used) bits.push(Disks.human(p.used / 512) + " used");
                                         if (p.fresh) bits.push("planned"); else bits.push(p.path);
-                                        if (p.lock) bits.push(p.lock);
+                                        if (p.mounts?.length) bits.push("at " + win.at);
+                                        if (p.lock && !p.always) bits.push(p.lock);
                                     }
                                     return bits.join("  ·  ");
                                 }
@@ -152,8 +159,12 @@ FloatingWindow {
                         visible: win.form === ""
                         width: parent.width; spacing: 8
                         Btn { visible: win.part?.kind === "free" && !win.disk.fixed; main: true; icon: "add"; word: "New partition"; onClicked: win.start("create") }
-                        Btn { visible: win.part?.kind === "part" && !win.part.fresh && !win.part.changed && !!win.part.fs && !/swap|LUKS|LVM|raid/i.test(win.part.fs) && !win.part.esp; icon: "folder_open"; word: "Look inside"
-                            onClicked: Quickshell.execDetached(["sh", "-c", 'at=$(findmnt -rno TARGET --source "$1" | head -1); [ -n "$at" ] || at=$(udisksctl mount -b "$1" | sed "s/^Mounted .* at //"); [ -n "$at" ] && xdg-open "$at"', "sh", win.part.path]) }
+                        Btn { visible: win.usable && (win.part.mounts.length > 0 || !win.part.lock || !!win.part.always); icon: win.at ? "folder_open" : "drive_file_move"; word: Disks.hand === win.part?.path ? "One moment..." : win.at ? "Open" : "Mount and open"; onClicked: win.at ? Quickshell.execDetached(["xdg-open", win.at]) : Disks.use("mount", win.part) }
+                        Btn { visible: win.usable && win.at !== "" && win.part.mounts.every(m => /^\/(run\/media|media|mnt)\//.test(m)); icon: "eject"; word: "Unmount"; onClicked: Disks.use("unmount", win.part) }
+                        Btn { visible: win.usable && !!win.part.keeps && !win.disk.removable && (!win.part.lock || !!win.part.always); main: !!win.part?.always; icon: win.part?.always ? "check" : "bolt"; word: win.part?.always ? win.part.always === "ro" ? "At every start, for reading" : "At every start" : "Mount at every start"; onClicked: Disks.use("always", win.part, win.part.always ? "off" : "on") }
+                        Btn { visible: win.sealed; icon: "lock_open"; word: "Unlock"; onClicked: { win.typing = !win.typing; if (win.typing) word.take(); } }
+                        Btn { visible: win.usable && Disks.dirty && Disks.handOf === win.part?.path; main: true; icon: "visibility"; word: "Open for reading"; onClicked: Disks.use("mount", win.part, "ro") }
+                        Btn { visible: win.usable && Disks.dirty && Disks.handOf === win.part?.path && win.part.keeps && !win.disk.removable; icon: "bolt"; word: "At every start, for reading"; onClicked: Disks.use("always", win.part, "ro") }
                         Btn { visible: !!win.host; icon: "merge"; word: win.host ? `Merge into ${Disks.name(win.host)}` : ""
                             onClicked: { const p = win.part, h = win.host; const size = p.start + p.size + (Disks.reach(p) - p.size) - h.start;
                                 Disks.add([{ do: "delete", n: p.n, was: Disks.name(p), had: p.size, group: 1 }, { do: "grow", n: h.n, size, was: Disks.name(h), had: h.size, group: 2 }]); win.chosen = h.key; } }
@@ -162,6 +173,8 @@ FloatingWindow {
                         Btn { visible: win.part?.kind === "part" && !win.part.lock && !win.part.fresh && !win.disk?.fixed; danger: true; icon: "delete"; word: "Delete"; onClicked: { const p = win.part; Disks.add([{ do: "delete", n: p.n, was: Disks.name(p), had: p.size }]); win.chosen = ""; } }
                         Label { visible: !!win.part?.lock; height: 34; verticalAlignment: Text.AlignVCenter; text: "Locked, so it can not be erased by accident"; color: Theme.dim }
                     }
+                    Field { id: word; visible: win.sealed && win.typing; width: 300; echoMode: TextInput.Password; hint: "Its password, then Enter"; onSent: if (text) { Disks.use("unlock", win.part, "", text); text = ""; } }
+                    Label { visible: text !== ""; width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: Disks.handOf === win.part?.path ? Disks.handError : ""; color: Theme.critical; font.pixelSize: Theme.px(12) }
                     // format or new partition
                     Column {
                         id: sheetForm

@@ -45,6 +45,10 @@ Strip {
         StateLayer { radius: Math.min(width, height) / 2; onClicked: Shell.backup = !Shell.backup }
     }
     Spot {
+        on: Usb.list.length > 0
+        StatusButton { anchors.centerIn: parent; icon: Usb.list.length ? Usb.icon(Usb.list[0]) : "usb"; tone: Shell.open === "usb" || Usb.busy ? Theme.accent : Theme.variant; panel: "usb"; onClicked: open("usb") }
+    }
+    Spot {
         on: Awake.on
         IconButton { anchors.centerIn: parent; icon: "coffee"; size: 19; tone: Theme.accent; onClicked: Awake.on = false }
     }

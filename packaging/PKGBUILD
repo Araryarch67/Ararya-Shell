@@ -1,6 +1,6 @@
 # Maintainer: Araryarch67 <323543383+Araryarch67@users.noreply.github.com>
 pkgname=ararya-shell-git
-pkgver=1.6.2
+pkgver=1.7.0
 pkgrel=1
 pkgdesc="An arcade after closing time: animated desktop shell for Hyprland, built with Quickshell"
 arch=(any)
@@ -12,7 +12,7 @@ depends=(
     qt6-wayland qt5-wayland qt5ct qt6ct breeze kitty
     neovim ripgrep lazygit nodejs npm tree-sitter-cli jq unzip 7zip python-gobject alsa-utils
     xdg-user-dirs qt6-imageformats rtkit wireless-regdb adwaita-cursors xorg-xrandr mesa-utils
-    dolphin ark ffmpegthumbs kio-extras fastfetch btop htop
+    dolphin ark ffmpegthumbs poppler kio-extras fastfetch btop htop
     pipewire wireplumber pipewire-pulse pavucontrol networkmanager
     network-manager-applet bluez blueman upower power-profiles-daemon brightnessctl
     fd grim slurp wl-clipboard wf-recorder hyprsunset tesseract

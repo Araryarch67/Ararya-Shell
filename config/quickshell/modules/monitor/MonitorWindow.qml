@@ -140,10 +140,10 @@ AppWindow {
     component Split: Column {
         id: split
         readonly property var m: win.hard?.mem ?? null
-        readonly property var parts: m ? [{ n: "Programs", v: m.total - m.free - m.cache - m.shared - m.kernel, a: 1 }, { n: "Shared", v: m.shared, a: 0.7 }, { n: "Kernel", v: m.kernel, a: 0.5 }, { n: "Cache", v: m.cache, a: 0.28 }, { n: "Free", v: m.free, a: 0.08 }] : []
+        readonly property var parts: m ? [{ n: "Programs", v: m.total - m.free - m.cache - m.shared - m.kernel, a: 1 }, { n: "Shared", v: m.shared, a: 0.7 }, { n: "Kernel", v: m.kernel, a: 0.5 }, { n: "Cache, given back when needed", v: m.cache, a: 0.28 }, { n: "Unused", v: m.free, a: 0.08 }] : []
         width: parent?.width ?? 0; spacing: 8
         Row { width: parent.width; height: 22; spacing: 3; Repeater { model: split.parts.length; Rectangle { required property int index; readonly property var p: split.parts[index] ?? { v: 0, a: 0 }; height: 22; radius: 7; width: Math.max(4, (split.width - 12) * p.v / (split.m?.total ?? 1)); color: Qt.alpha(Theme.accent, p.a) } } }
-        Facts { all: split.parts.map(p => [p.n, win.human(p.v)]).concat(split.m ? [["Swap", split.m.swapOf ? `${win.human(split.m.swap)} of ${win.human(split.m.swapOf)}` : "none"], ...(split.m.zram ? [["Compressed to", win.human(split.m.zram)]] : []), ["Waiting to be written", win.human(split.m.dirty)]] : []) }
+        Facts { all: [["Still available", win.human(win.total * (1 - win.mem))]].concat(split.parts.map(p => [p.n, win.human(p.v)])).concat(split.m ? [["Swap", split.m.swapOf ? `${win.human(split.m.swap)} of ${win.human(split.m.swapOf)}` : "none"], ...(split.m.zram ? [["Compressed to", win.human(split.m.zram)]] : []), ["Waiting to be written", win.human(split.m.dirty)]] : []) }
     }
     Component {
         id: wires

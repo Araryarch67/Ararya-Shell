@@ -63,6 +63,31 @@ Singleton {
         const parts = view.filter(x => x.kind === "part"), i = parts.findIndex(x => x.key === p.key), h = parts[i - 1];
         return h && h.grows && !h.fresh && p.start - (h.start + h.size) < 8 * mib ? h : null;
     }
+    // ---- open and close partitions: until the computer is switched off, or at every start
+    property string hand: ""            // the partition that is being worked on
+    property string handOf: ""          // the one the message is about
+    property string handError: ""
+    property bool dirty: false          // Windows did not shut down completely: only for reading
+    signal opened(string at)
+    function use(what, p, more, word) {
+        if (use_.running || running) return;
+        hand = p.path; handOf = p.path; handError = ""; dirty = false; use_.word = word ?? ""; use_.show = what === "mount" || what === "unlock";
+        use_.command = [...(what === "always" ? ["pkexec"] : []), "python3", "-I", script, what, p.path, ...(more ? [more] : [])]; use_.running = true;
+    }
+    Process {
+        id: use_
+        property string word
+        property bool show
+        stdinEnabled: true
+        onStarted: { if (word) write(word + "\n"); word = ""; stdinEnabled = false; }
+        stdout: StdioCollector { id: heard }
+        onExited: code => {
+            let r = {}; try { r = JSON.parse(heard.text.trim().split("\n").pop()); } catch (e) { r = { error: code === 126 || code === 127 ? "Not authorised. Nothing was changed" : "That did not work" }; }
+            stdinEnabled = true; root.hand = ""; root.handError = r.error ?? ""; root.dirty = r.dirty ?? false;
+            if (r.at && show) root.opened(r.at);
+            root.refresh(); Usb.refresh();
+        }
+    }
     function human(sectors) {
         const b = sectors * 512, u = ["B", "KB", "MB", "GB", "TB"];
         let i = 0, v = b;

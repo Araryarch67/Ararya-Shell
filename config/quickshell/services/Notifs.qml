@@ -130,6 +130,7 @@ Singleton {
         property var actions: []         // the app's own, and { reply: true } for an answer
         property var main: null
         property string hint
+        property string about            // what it tells about, so it can leave with that
         property string go               // a page of the shell that a click opens, also for one from before a restart
         readonly property bool opens: go !== "" || live && !!main
         property int wait: 5000
@@ -155,6 +156,7 @@ Singleton {
             actions = n.hasInlineReply ? [{ reply: true, text: "Reply" }].concat(own) : own;
             main = n.actions.find(a => a.identifier === "default") ?? null;
             if (app === "Ararya Shell") go = String(n.hints["x-ararya-open"] ?? "");
+            about = app === "Ararya Shell" ? String(n.hints["x-ararya-about"] ?? "") : "";
             wait = critical ? 0 : (n.expireTimeout > 0 ? Math.max(2000, n.expireTimeout) : (n.urgency === NotificationUrgency.Low ? 3500 : 6000));
             count();
         }

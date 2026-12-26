@@ -16,7 +16,7 @@ Singleton {
         bar: "left", workspaces: 5, pacman: true, showTitle: true, showTray: true, trayPins: [], clockIcon: true, clock12: false,
         peek: true, peekQuick: true, peekSide: true, sideKeys: true, peekBar: true, lyrics: false, osd: true, toasts: true, dnd: 0, eqOn: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], scheme: "scheme-tonal-spot", wallEffect: "reveal", wallMotion: true, wallBattery: true, palette: "wallpaper",
         termFont: "Iosevka Nerd Font", termSize: 12, termOpacity: 1,
-        boost: false, idleLock: 10, idleScreen: 0, idleSleep: 0, idleSleepAc: 0, clip: true, recSound: "system", updCheck: true, saver: "battery", backupAuto: true, nightAuto: false, nightFrom: 18.5, nightTo: 6, nightTemp: 4000,
+        boost: false, idleLock: 10, idleScreen: 0, idleSleep: 0, idleSleepAc: 0, clip: true, recSound: "system", updCheck: true, saver: "battery", usb: "ask", backupAuto: true, nightAuto: false, nightFrom: 18.5, nightTo: 6, nightTemp: 4000,
         viz: true, vizStyle: "bars", vizBars: 48, vizMirror: true, vizGlow: 0.6, vizPeaks: true, vizReflect: false, vizW: 0.46, vizH: 0.16, vizX: 0.52, vizY: 0.94
     })
     function reset() { for (const k in defaults) adapter[k] = defaults[k]; }
@@ -84,6 +84,7 @@ Singleton {
             property bool updCheck: true
             property string version: ""           // the last version you have seen
             property string saver: "battery"      // use less power: battery, low, always, never
+            property string usb: "ask"             // a drive is plugged in: ask, open, quiet
             property bool backupAuto: true        // every day, when the disk is there
             property bool phone: false            // KDE Connect listens on the network
             property bool nightAuto: false        // warm colors between two hours

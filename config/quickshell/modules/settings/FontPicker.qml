@@ -10,6 +10,7 @@ Column {
     id: root
     property string key
     property bool mono: false
+    property bool open: false        // every name is drawn in its own font, so the list only loads them when asked for
     width: parent?.width ?? 0
     padding: 12
     spacing: 8
@@ -36,6 +37,14 @@ Column {
         .sort((a, b) => (b === Config.s[key]) - (a === Config.s[key]) || a.localeCompare(b))
 
     Rectangle {
+        width: root.width - 24; height: 44; radius: 14
+        color: Theme.surface
+        Label { x: 14; width: parent.width - 60; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: root.nice(Config.s[root.key] ?? ""); font { family: Config.s[root.key] ?? Theme.textFont; pixelSize: 14 } }
+        Icon { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } text: "expand_more"; size: 20; color: Theme.dim; rotation: root.open ? 180 : 0; Behavior on rotation { Anim { type: Anim.Effects } } }
+        StateLayer { onClicked: { root.open = !root.open; if (root.open) find.forceActiveFocus(); } }
+    }
+    Rectangle {
+        visible: root.open
         width: root.width - 24; height: 38; radius: 19
         color: Theme.surface
         Icon { id: glass; x: 14; anchors.verticalCenter: parent.verticalCenter; text: "search"; size: 17; color: Theme.dim }
@@ -76,9 +85,10 @@ Column {
     ListView {
         width: root.width - 24
         height: 190
+        visible: root.open; cacheBuffer: 0
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        model: root.found
+        model: root.open ? root.found : []
         delegate: Rectangle {
             id: item
             required property string modelData

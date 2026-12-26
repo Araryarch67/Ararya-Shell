@@ -1,6 +1,7 @@
 //@ pragma UseQApplication
 //@ pragma Env QSG_NO_DEPTH_BUFFER=1
 //@ pragma Env QSG_NO_STENCIL_BUFFER=1
+//@ pragma Env QT_AUDIO_BACKEND=pulseaudio
 //@ pragma IconTheme Tela-circle-dark
 // Ararya Shell: titik masuk
 import QtQuick
@@ -25,6 +26,7 @@ import qs.modules.fonts
 import qs.modules.store
 import qs.modules.game
 import qs.modules.hub
+import qs.modules.look
 import qs.modules.monitor
 import qs.modules.overview
 import qs.modules.phone
@@ -54,13 +56,15 @@ ShellRoot {
     Process { running: true; command: ["python3", "-I", Quickshell.shellPath("scripts/cursor.py"), "start"] }
     readonly property var motion: Motion
     // what a closed window or panel leaves behind is swept once nothing has been open for a moment
-    readonly property bool busy: Shell.open !== "" || Shell.settings || Shell.disks || Shell.updates || Shell.monitoring || Shell.hub || Shell.walls || Shell.dev || Shell.assist || Shell.fonts || Shell.store || Shell.game || Shell.emulator || Shell.pads !== "" || Shell.runner || Shell.arcade || Shell.backup || Shell.phone || Shell.welcome
+    readonly property bool busy: Shell.open !== "" || Shell.look !== "" || Shell.settings || Shell.disks || Shell.updates || Shell.monitoring || Shell.hub || Shell.walls || Shell.dev || Shell.assist || Shell.fonts || Shell.store || Shell.game || Shell.emulator || Shell.pads !== "" || Shell.runner || Shell.arcade || Shell.backup || Shell.phone || Shell.welcome
     onBusyChanged: if (busy) sweep.stop(); else sweep.restart()
     Timer { id: sweep; interval: 5000; onTriggered: gc() }
     readonly property var score: Score
     readonly property var rounds: Focus
     readonly property var backup: Backup
     readonly property var phone: Phone
+    readonly property var usb: Usb
+    readonly property var startup: Startup
     Timer { running: Quickshell.env("ARARYA_BACK") === "1"; interval: 1500; onTriggered: Quickshell.execDetached(["notify-send", "-a", "Ararya Shell", "Still here", "The shell stopped unexpectedly and started again."]) }
     Variants {
         model: Quickshell.screens
@@ -91,6 +95,7 @@ ShellRoot {
     LazyLoader { active: Shell.walls; WallWindow {} }
     LazyLoader { active: Shell.dev; DevWindow {} }
     LazyLoader { active: Shell.assist; AssistWindow {} }
+    LazyLoader { active: Shell.look !== ""; LookWindow {} }
     LazyLoader { active: Shell.fonts; FontWindow {} }
     LazyLoader { active: Shell.store; StoreWindow {} }
     LazyLoader { active: Shell.game; GameWindow {} }
@@ -109,6 +114,16 @@ ShellRoot {
         function openMenu(): void { Shell.launcher(""); }
         function emoji(): void { Shell.launcher(":"); }
         function closeMenu(): void { if (Shell.open === "launcher") Shell.close(); }
+    }
+    IpcHandler {
+        target: "usb"
+        function toggle(): void { Shell.toggle("usb"); }
+        function look(): void { Usb.refresh(); }
+    }
+    IpcHandler {
+        target: "look"
+        function file(path: string): void { Shell.look = Shell.look === path ? "" : path; }
+        function close(): void { Shell.look = ""; }
     }
     IpcHandler {
         target: "theme"

@@ -36,6 +36,8 @@ The theme behind it is an arcade after closing time: Pac-Man shows your workspac
 - **Workspace overview** with live windows and search.
 - **Notification center** grouped by app, with replies and a do not disturb that ends by itself.
 - **Screen tools**: screenshots with drawing, text recognition, color picker, screen recorder and clipboard history.
+- **USB drives and memory cards** announce themselves with Open and Eject, and stay in the bar until it is safe to pull them out.
+- **Quick Look**: `Space` in the file manager shows pictures, videos, music, PDFs, text, archives and fonts without opening them.
 - **System dialogs**: password prompts, file choosers, screen sharing and the lock screen in the same style.
 - **Touchpad gestures and screen edges** for volume, brightness, power, workspaces and the launcher.
 
@@ -61,6 +63,9 @@ The theme behind it is an arcade after closing time: Pac-Man shows your workspac
 - **Check-up** finds common problems with screen sharing, sleep, NVIDIA, sound, Bluetooth and more. Most come with a button that repairs them.
 - **Displays**: arrange screens by dragging, with resolution, refresh rate, scale and HDR. Changes undo themselves unless you confirm.
 - **Network**: Wi-Fi, campus and office networks (WPA Enterprise, eduroam), hotspot, VPN and DNS.
+- **Printers**: found on the network or a cable and added without a driver, with a test page and what is waiting.
+- **Network folders**: open those of Windows, a NAS or a server, and share your own with a password.
+- **Startup apps**: what starts when you log in, with a switch for each.
 - **Drivers**: missing graphics drivers, the right card for games and video, CUDA and Intel NPUs.
 - **Hyprland**: its options, shortcuts, window rules and animations, without editing files.
 
@@ -80,7 +85,7 @@ The theme behind it is an arcade after closing time: Pac-Man shows your workspac
 | **Store** (`Super+Shift+U`) | Find, install and remove apps from Arch, Flathub and the AUR in one place, by name or by what they are for. One app is one result, and you choose where it comes from. Shows pictures, sizes and what a Flatpak app may use, names what to use instead of Photoshop or Office, and tells you what leaves with an app before you remove it. |
 | **Updates** (`Super+U`) | Updates from Arch, the AUR, Flatpak, programs you build from Git, and firmware, without a terminal, new versions of the shell, and Arch news to read first. |
 | **Monitor** (`Ctrl+Shift+Esc`) | Every processor core, memory, graphics card, disk, network and sensor. Shows which app uses them and can stop it. |
-| **Disks** | Create, format, merge and grow partitions, and see how healthy a disk is. Changes wait in a plan and only run after you confirm. Clean up empties caches and removes old packages and crash reports with one button. |
+| **Disks** | Create, format, merge and grow partitions, and see how healthy a disk is. Mount partitions, also those of Windows on the same computer: once, or at every start. Changes wait in a plan and only run after you confirm. Clean up empties caches and removes old packages and crash reports with one button. |
 | **Fonts** (`Super+Shift+F`) | See, install and remove fonts, and choose the ones for the desktop and the terminal. |
 | **Game** (`Super+Shift+G`) | Your games in one place: Steam, Lutris, Epic, GOG and Amazon through Heroic, Windows programs you add, and your own PlayStation discs through emulators. Installs Proton (GE, DW, CachyOS), turns on GameMode and MangoHud per game, and sets up Vulkan with one button. |
 | **Emulator** (`Super+G`) | Windows or Linux in a window with QEMU, from an ISO file you bring, and Android with the Play Store and adb, which it downloads from Google. Android games play with keyboard, mouse or gamepad: six layouts are ready, and you move the buttons on the screen. Keeps states to go back to, shares a folder, sets up virt-manager, and can hand a second graphics card to the machine. |
@@ -193,6 +198,8 @@ Changes to the shell's own files in `~/.config/quickshell` are moved to the back
 | `Alt + Tab` | Next window on this workspace |
 | `Super + W` / `T` | Wallpapers, themes |
 | `Super + P` | Displays |
+| `Super + arrows` / `Super + Shift + arrows` | Go to the window next to it, change places with it |
+| `Space` in the file manager | A look inside the file; arrows go to the next one |
 | `Super + F` | Float a window, or put it back |
 | `Super + A` | Full screen, and back |
 | `Super + Shift + A` | Notification center |
