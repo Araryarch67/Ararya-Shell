@@ -174,3 +174,62 @@ f() { PATH=$T/bin:/usr/bin ARARYA_RIFLAY=file://$R bash <(sed 's/command -v rifl
 echo n | f | grep -q "Nothing was changed" && [ ! -e "$R/did" ] && ok "a no changes nothing" || no "no"
 printf 'y\n\n' | f > "$T/out" 2>&1 && grep -q "^pacman -U .*/$file$" "$R/did" && ok "installs what it checked" || { cat "$T/out"; no "install"; }
 rm "$R/did"; echo changed > "$R/$file"; printf 'y\n\n' | f > "$T/out" 2>&1 && no "took a changed file" || { grep -q "does not match" "$T/out" && [ ! -e "$R/did" ] && ok "refuses a changed file" || no "changed"; }
+
+echo "== login screen"
+export XDG_DATA_HOME=$T/data ARARYA_SDDM=$T/sys ARARYA_ROOT=env; Q=$XDG_DATA_HOME/ararya/qylock; mkdir -p "$Q/themes/one" "$Q/themes/pack/two" "$Q/quickshell-lockscreen/imports" "$T/sys/etc/sddm.conf.d" "$T/sys/usr/share/sddm/themes/maya" "$T/sys/usr/lib/sddm/sddm.conf.d"
+python3 - "$Q" "$S/qylock.py" <<'P'
+import hashlib, json, re, sys
+from pathlib import Path
+q = Path(sys.argv[1]); files = {}
+for n in ("one", "pack/two"):
+    for f, t in (("Main.qml", "import QtQuick\nItem {}\n"), ("metadata.desktop", "[SddmGreeterTheme]\n")):
+        b = t.encode(); (q / "themes" / n / f).write_bytes(b); files[f"themes/{n}/{f}"] = [hashlib.sha1(b"blob %d\0" % len(b) + b).hexdigest(), len(b)]
+(q / f"tree-{re.search(r'COMMIT = .(.{10})', Path(sys.argv[2]).read_text())[1]}.json").write_text(json.dumps(files))
+P
+q() { python3 -I "$S/qylock.py" "$@"; }; D=$T/sys/usr/share/sddm/themes; C=$T/sys/etc/sddm.conf.d/theme.conf; is() { q list | val 'd["login"]' | grep -qx "$1"; }
+printf '[Users]\nRememberLastUser=true\n\n[Theme]\nCursorTheme=Mine\nCurrent=maya\n\n[General]\nNumlock=on' > "$C"
+q greet one && is one && [ -f "$D/one/Main.qml" ] && grep -q CursorTheme=Mine "$C" && grep -q RememberLastUser "$C" && grep -q Numlock=on "$C" && [ ! -e "$HOME/.config/ararya-lock/theme" ] && ok "its own theme, the rest of the file and the lock screen stay" || { cat "$C"; no "greet"; }
+printf '[Theme]\nCurrent=maya\n' > "$T/sys/etc/sddm.conf"
+q greet pack/two && is two && [ -f "$D/two/Main.qml" ] && [ ! -e "$D/one" ] && [ -d "$D/maya" ] && grep -q maya "$T/sys/etc/sddm.conf.before-ararya" && ok "also when another file has the last word, and only our old one goes" || no "second"
+q greet "" && is "" && [ ! -e "$D/two" ] && [ -d "$D/maya" ] && ok "back to the plain one" || no "plain"
+printf '[Theme]' > "$C"; rm "$T/sys/etc/sddm.conf"; q greet one && is one && ok "a file without a line end" || no "line end"
+ln -s /etc/hostname "$Q/themes/one/link"; q greet one && [ ! -e "$D/one/link" ] && ok "links are not followed" || no "link"
+q greet ../one 2>/dev/null || q login ../../x 2>/dev/null && no "took a strange name" || ok "only names of themes"
+unset ARARYA_SDDM; q login one 2>/dev/null && no "ran without rights" || ok "needs an administrator"
+
+echo "== boot looks"
+F=$T/boot; mkdir -p "$F/boot/EFI/refind" "$F/etc/mkinitcpio.d" "$F/etc/mkinitcpio.conf.d" "$F/usr/bin"; echo 'HOOKS=(base systemd keyboard)' > "$F/etc/mkinitcpio.conf.d/laptop.conf"; touch "$F/usr/bin/plymouth-set-default-theme" "$F/etc/mkinitcpio.d/linux.preset"; echo 'HOOKS=(base systemd block)' > "$F/etc/mkinitcpio.conf"; printf 'timeout 5\nmenuentry "Arch" {\n    icon /EFI/refind/icons/os_arch.png\n    options "root=UUID=1 rw quiet"\n}\nmenuentry "LTS" {\n    icon /EFI/refind/icons/mine.png\n    options "root=UUID=1 rw quiet"\n}\n' > "$F/boot/EFI/refind/refind.conf"
+printf '"Standard"  "root=UUID=1 rw quiet"\n"Single"  "root=UUID=1 single"\n' > "$F/boot/refind_linux.conf"; cp -r "$F" "$F.old"; b() { ARARYA_ROOT_DIR=$F python3 -I "$S/boot.py" "$@"; }
+if command -v rsvg-convert >/dev/null; then
+    b make "$T/looks" && [ -s "$T/looks/refind/background.png" ] && [ -s "$T/looks/plymouth/rara-0.png" ] && ok "both are drawn" || no "make"
+    b put "$T/looks" >/dev/null && b put "$T/looks" >/dev/null && grep -q 'systemd plymouth keyboard' "$F/etc/mkinitcpio.conf.d/laptop.conf" && ! grep -q plymouth "$F/etc/mkinitcpio.conf" && [ "$(grep -c splash "$F/boot/EFI/refind/refind.conf")" = 1 ] && grep -q 'refind/themes/ararya/icons/os_arch.png' "$F/boot/EFI/refind/refind.conf" && grep -q 'refind/icons/mine.png' "$F/boot/EFI/refind/refind.conf" && [ "$(grep -c splash "$F/boot/refind_linux.conf")" = 1 ] && [ "$(grep -c ^include "$F/boot/EFI/refind/refind.conf")" = 1 ] && ok "twice is the same as once, the other entry stays plain" || no "put"
+    b undo >/dev/null && diff -r "$F.old/etc" "$F/etc" && diff "$F.old/boot/refind_linux.conf" "$F/boot/refind_linux.conf" && diff "$F.old/boot/EFI/refind/refind.conf" "$F/boot/EFI/refind/refind.conf" && ok "undo brings every file back" || no "undo"
+    echo 'HOOKS=(odd)' > "$F/etc/mkinitcpio.conf.d/laptop.conf"; b put "$T/looks" 2>/dev/null && no "strange hooks" || { ! grep -q ararya "$F/boot/EFI/refind/refind.conf" && ok "changes nothing it does not understand" || no "touched"; }
+fi
+
+echo "== secure boot"
+F=$T/sb; V=$F/sys/firmware/efi/efivars; G=8be4df61-93ca-11d2-aa0d-00e098032b8c; mkdir -p "$V" "$F/boot/EFI/refind" "$F/boot/EFI/Microsoft/Boot" "$F/sb"
+set_() { printf '\6\0\0\0'"$2" > "$V/$1-$G"; }; set_ SecureBoot '\0'; set_ SetupMode '\0'; set_ PK old; set_ dbDefault x; set_ KEKDefault x
+for f in vmlinuz-linux vmlinuz-linux-lts EFI/refind/refind_x64.efi EFI/Microsoft/Boot/bootmgfw.efi; do printf 'MZ' > "$F/boot/$f"; done; echo x > "$F/boot/initramfs-linux.img"
+# stands in for sbctl: remembers what was signed, and takes keys only in setup mode
+cat > "$T/bin/sbctl" <<P
+#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+a = sys.argv[1:]; w = Path("$F/sb"); s = w / "signed"; done = s.read_text().split("\n") if s.exists() else []
+open(w / "did", "a").write(" ".join(a) + "\n")
+if a[0] == "sign": sys.exit("could not sign") if (w / "broken").exists() and "lts" in a[-1] else s.write_text("\n".join({*done, a[-1]}))
+elif a[0] == "verify": print("Verifying..."); print(json.dumps([{"file_name": f, "is_signed": int(f in done)} for f in a[2:]]))
+elif a[0] == "status": print(json.dumps({"firmware_quirks": []}))
+elif a[0] == "enroll-keys":
+    v = Path("$V")
+    if (v / "SetupMode-$G").read_bytes()[4:5] != b"\1": sys.exit("setup mode is disabled")
+    (v / "PK-$G").write_bytes(b"\6\0\0\0mine"); (v / "SetupMode-$G").write_bytes(b"\6\0\0\0\0")
+P
+chmod +x "$T/bin/sbctl"; z() { PATH=$T/bin:$PATH ARARYA_ROOT_DIR=$F python3 -I "$S/secureboot.py" "$@"; }; at() { z look | val 'd["step"]' | grep -qx "$1"; }
+at sign && ! z enroll 2>/dev/null && ! grep -q enroll "$F/sb/did" 2>/dev/null && ok "no keys for the firmware outside setup mode" || no "early"
+touch "$F/sb/broken"; set_ SetupMode '\1'; ! z enroll 2>/dev/null && ! grep -q enroll "$F/sb/did" && at sign && ok "and never while something is not signed" || no "unsigned"
+rm "$F/sb/broken"; set_ SetupMode '\0'; z sign && at clear && [ "$(z look | val 'len(d["files"])')" = 3 ] && ! grep -q 'sign.*Microsoft' "$F/sb/did" && ok "signs the menu and both kernels, leaves Windows alone" || no "sign"
+set_ SetupMode '\1'; at enroll && z enroll && grep -q 'enroll-keys --microsoft --firmware-builtin' "$F/sb/did" && at switch && ok "the keys of Microsoft and of the maker stay" || no "enroll"
+set_ SecureBoot '\1'; at on && z look | val 'd["ours"]' | grep -qx True && ok "on, with your keys" || no "on"
+printf 'MZ' > "$F/boot/EFI/refind/new.efi"; ! z check 2>/dev/null && z look | val '[f["name"] for f in d["files"] if not f["ok"]]' | grep -q new.efi && ok "tells what is not signed" || no "check"

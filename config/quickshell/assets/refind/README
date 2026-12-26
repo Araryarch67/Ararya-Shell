@@ -1,0 +1,4 @@
+Icons from Material3-Boot by ScriptingCoral, Apache License 2.0 (see LICENSE)
+https://github.com/ScriptingCoral/Material3-Boot, commit 050227ef6449
+The icons are unchanged. scripts/boot.py draws everything else, with soft shapes like those of that theme, and the logos
+of Arch and Windows again, sharp for large screens.

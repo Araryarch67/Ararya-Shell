@@ -1,5 +1,12 @@
 # Changes
 
+## 1.9.0
+
+### New
+- **The login screen (SDDM) has its own theme** in Settings > Lock and login: all themes of qylock, separate from the lock screen or the same. The eye shows one in a window before you pick it. The rest of your SDDM settings stays as it is.
+- **Secure Boot** in Settings: five steps with a button each. It makes keys of your own, signs the boot menu and the kernels, also after updates, and says what to do in the firmware.
+- **Looks for the boot menu (rEFInd) and the start animation (Plymouth)**, with the logo, Rara and the colors of the shell. For now with a command: `python3 ~/.config/quickshell/scripts/boot.py` says how. What it changes is kept first, and `undo` brings it back. Icons by Material3-Boot.
+
 ## 1.8.0
 
 Every app was gone through for mistakes, safety and things that were hard to understand.

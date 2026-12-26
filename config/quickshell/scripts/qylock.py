@@ -2,7 +2,9 @@
 """Lock screen themes from qylock by Darkkal44 (GPL-3.0, github.com/Darkkal44/qylock).
   qylock.py list          every theme, with its size, preview and state (JSON)
   qylock.py use NAME      download a theme if needed and lock with it; "" for the built-in look
-  qylock.py login NAME    copy a downloaded theme to SDDM; run as root through pkexec
+  qylock.py greet NAME    download a theme if needed and use it for the login screen (SDDM); "" for the plain one
+  qylock.py login NAME    the part of greet that needs an administrator (pkexec)
+  qylock.py fetch NAME    only download it
   qylock.py remove NAME   delete a downloaded theme
 Files come from one fixed commit and are checked against the hashes GitHub lists for it."""
 import hashlib, json, os, pwd, re, shutil, subprocess, sys, urllib.parse, urllib.request
@@ -66,39 +68,104 @@ def listing():
                     except OSError: return ""
             return ""
         pictures = list(pool.map(picture, names))
-    try: login = re.search(r"^Current=(.*)$", Path("/etc/sddm.conf.d/theme.conf").read_text(), re.M)[1]
-    except (OSError, TypeError): login = ""
-    print(json.dumps({"now": now, "login": login, "themes": [{"id": n, "name": n.split("/")[-1].replace("_", " ").replace("-", " ").title(), "preview": p,
+    print(json.dumps({"now": now, "login": (said() or [(None, "")])[-1][1], "sddm": os.path.basename(os.path.realpath("/etc/systemd/system/display-manager.service")) == "sddm.service", "greeter": shutil.which("sddm-greeter-qt6") or "", "themes": [{"id": n, "name": n.split("/")[-1].replace("_", " ").replace("-", " ").title(), "preview": p,
         "size": sum(s for f, (_, s) in files.items() if f.startswith(f"themes/{n}/")), "have": (ROOT / "themes" / n / "Main.qml").exists()} for n, p in zip(names, pictures)]}))
 
 
 def use(name):
     if name:
-        files = tree()
-        if name not in themes(files): sys.exit(f"No theme called {name}")
-        want = [(p, h) for p, (h, _) in files.items() if p.startswith((f"themes/{name}/", "quickshell-lockscreen/imports/"))]
-        # Main.qml last, so a theme that is only half there never counts as downloaded
-        last = f"themes/{name}/Main.qml"
-        with ThreadPoolExecutor(6) as pool: list(pool.map(lambda x: get(*x), [w for w in want if w[0] != last]))
-        get(last, files[last][0])
+        fetched(name)
     CHOICE.parent.mkdir(parents=True, exist_ok=True)
     CHOICE.write_text(name + "\n")
 
 
+def fetched(name):
+    """downloads a theme that is not there yet"""
+    files = tree()
+    if name not in themes(files): sys.exit(f"No theme called {name}")
+    want = [(p, h) for p, (h, _) in files.items() if p.startswith((f"themes/{name}/", "quickshell-lockscreen/imports/"))]
+    # Main.qml last, so a theme that is only half there never counts as downloaded
+    last = f"themes/{name}/Main.qml"
+    with ThreadPoolExecutor(6) as pool: list(pool.map(lambda x: get(*x), [w for w in want if w[0] != last]))
+    get(last, files[last][0])
+
+
+# ---- the login screen, SDDM
+SYS = Path(os.environ.get("ARARYA_SDDM") or "/")
+OURS, LOOKS = SYS / "etc/sddm.conf.d/theme.conf", SYS / "usr/share/sddm/themes"
+CURRENT = re.compile(r"^([ \t]*Current[ \t]*=)[ \t]*(.*?)[ \t]*$", re.M)
+
+
+def part(text):
+    """where [Theme] begins and ends in a file, or None"""
+    m = re.search(r"^[ \t]*\[Theme\][ \t]*$\n?", text, re.M)
+    if not m: return None
+    end = re.search(r"^[ \t]*\[", text[m.end():], re.M)
+    return m.end(), m.end() + end.start() if end else len(text)
+
+
+def said():
+    """the files that name a theme, in the order SDDM reads them: the last one counts"""
+    out = []
+    for f in [*sorted((SYS / "usr/lib/sddm/sddm.conf.d").glob("*")), *sorted((SYS / "etc/sddm.conf.d").glob("*")), SYS / "etc/sddm.conf"]:
+        try: text = f.read_text(errors="replace")
+        except OSError: continue
+        at = part(text); m = CURRENT.search(text, *at) if at else None
+        if m: out.append((f, m[2]))
+    return out
+
+
+def name_it(f, name):
+    """changes only the name of the theme and keeps what else is in the file"""
+    text = f.read_text(errors="replace") if f.exists() else ""
+    if text and not text.endswith("\n"): text += "\n"
+    at = part(text)
+    if not at: text = (text.rstrip() + "\n\n" if text.strip() else "") + f"[Theme]\nCurrent={name}\n"
+    elif CURRENT.search(text, *at): text = text[:at[0]] + CURRENT.sub(lambda m: m[1] + name, text[at[0]:at[1]]) + text[at[1]:]
+    else: text = text[:at[0]] + f"Current={name}\n" + text[at[0]:]
+    f.parent.mkdir(parents=True, exist_ok=True); new = f.with_name(f".{f.name}.new"); new.write_text(text); new.chmod(0o644); new.replace(f)
+
+
+LACKS = {"QtMultimedia": ("QtMultimedia", "qt6-multimedia"), "Qt5Compat.GraphicalEffects": ("Qt5Compat/GraphicalEffects", "qt6-5compat"), "QtQuick.VirtualKeyboard": ("QtQuick/VirtualKeyboard", "qt6-virtualkeyboard")}
+def lacks(name):
+    """packages the login screen needs to draw a theme"""
+    text = "".join(f.read_text(errors="replace") for f in (ROOT / "themes" / name).rglob("*.qml"))
+    return [p for k, (d, p) in LACKS.items() if re.search(rf"^\s*import\s+{re.escape(k)}\b", text, re.M) and not (Path("/usr/lib/qt6/qml") / d).is_dir()]
+
+
+def greet(name):
+    """a theme for the login screen: downloaded as you, put in place with your password"""
+    if name:
+        fetched(name)
+        if miss := lacks(name): sys.exit("This theme needs " + " and ".join(miss) + ". Install it from Ararya Store first")
+    sys.exit(subprocess.run([*(os.environ.get("ARARYA_ROOT") or "pkexec").split(), "python3", "-I", str(Path(__file__).resolve()), "login", name]).returncode)
+
+
 def login(name):
     source = ROOT / "themes" / name
-    if os.geteuid() != 0 or not NAME.fullmatch(name) or not (source / "Main.qml").is_file(): sys.exit("Cannot install this theme")
-    target = Path("/usr/share/sddm/themes") / name.split("/")[-1]
-    new = target.with_name(target.name + ".new")
-    shutil.rmtree(new, ignore_errors=True)
-    # links are left out: this runs as root on files the user can change
-    shutil.copytree(source, new, ignore=lambda d, names: [n for n in names if (Path(d) / n).is_symlink()], copy_function=shutil.copyfile)
-    for p in [new, *new.rglob("*")]: p.chmod(0o755 if p.is_dir() else 0o644)
-    if target.exists(): shutil.rmtree(target)
-    new.rename(target)
-    conf = Path("/etc/sddm.conf.d/theme.conf")
-    conf.parent.mkdir(exist_ok=True)
-    conf.write_text(f"[Theme]\nCurrent={target.name}\n")
+    if os.geteuid() != 0 and "ARARYA_SDDM" not in os.environ or name and (not NAME.fullmatch(name) or not (source / "Main.qml").is_file()): sys.exit("Cannot install this theme")
+    short = name.split("/")[-1]
+    if name:
+        target = LOOKS / short
+        new = target.with_name(target.name + ".new")
+        shutil.rmtree(new, ignore_errors=True)
+        # links are left out: this runs as root on files the user can change
+        shutil.copytree(source, new, ignore=lambda d, names: [n for n in names if (Path(d) / n).is_symlink()], copy_function=shutil.copyfile)
+        (new / ".ararya").write_text("Put here by Ararya Shell\n")
+        for p in [new, *new.rglob("*")]: p.chmod(0o755 if p.is_dir() else 0o644)
+        if target.exists(): shutil.rmtree(target)
+        new.rename(target)
+    name_it(OURS, short)
+    # another file may have the last word
+    for f, now in reversed(said()):
+        if f == OURS: break
+        if now != short:
+            keep = f.with_name(f.name + ".before-ararya") if f.parent == SYS / "etc" else SYS / "etc" / f"{f.name}.before-ararya"
+            if not keep.exists(): shutil.copy2(f, keep)
+            name_it(f, short)
+    # the ones chosen before are of no use any more
+    for d in LOOKS.iterdir() if LOOKS.is_dir() else []:
+        if d.name != short and not d.is_symlink() and (d / ".ararya").is_file(): shutil.rmtree(d)
 
 
 def remove(name):
@@ -110,6 +177,6 @@ def remove(name):
 
 try:
     if sys.argv[1:] == ["list"]: listing()
-    elif len(sys.argv) == 3 and sys.argv[1] in ("use", "login", "remove"): {"use": use, "login": login, "remove": remove}[sys.argv[1]](sys.argv[2])
+    elif len(sys.argv) == 3 and sys.argv[1] in ("use", "greet", "login", "fetch", "remove"): {"use": use, "greet": greet, "login": login, "fetch": fetched, "remove": remove}[sys.argv[1]](sys.argv[2])
     else: sys.exit(__doc__)
 except (OSError, ValueError) as e: sys.exit(f"{type(e).__name__}: {e}")

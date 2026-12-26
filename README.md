@@ -272,6 +272,7 @@ If a lock screen theme misbehaves, press `F12` for the built-in one. To take the
 
 - [caelestia-shell](https://github.com/caelestia-dots/shell) (GPL-3.0): layout, animation curves, timings and the panels at the edges
 - [qylock](https://github.com/Darkkal44/qylock) by Darkkal44 (GPL-3.0): base of the lock screen
+- [Material3-Boot](https://github.com/ScriptingCoral/Material3-Boot) by ScriptingCoral (Apache-2.0): icons of the boot menu
 - [Ryoku](https://github.com/Ryoku-dev/ryoku) (GPL-3.0): ideas for the visualizer
 - [Bibata](https://github.com/ful1e5/Bibata_Cursor) by Abdulkaiz Khatri (GPL-3.0): mouse cursor
 - [Dolphin](https://apps.kde.org/dolphin/): `dolphinui.rc`
