@@ -83,6 +83,30 @@ X
 echo "== Monitor"
 (timeout 5 python3 -I "$S/procs.py" || true) 2>/dev/null | head -1 > "$T/procs"; python3 -c 'import json,sys,os; d=json.load(open(sys.argv[1])); assert len(d["hard"]["cores"]) == os.cpu_count() or d["hard"]["cores"]; assert d["apps"][0]["procs"][0]["core"] >= 0' "$T/procs" && ok "cores and processes" || no "monitor"
 
+# free edges, against a small compositor of our own
+cat > "$T/comp.py" <<'P'
+import os, socket, struct, subprocess, sys, time
+d = sys.argv[2]; s = socket.socket(socket.AF_UNIX); s.bind(d + "/wl"); s.listen(1)
+p = subprocess.Popen(["python3", "-I", "-S", sys.argv[1]], stdin=subprocess.PIPE, env=os.environ | {"XDG_RUNTIME_DIR": d, "WAYLAND_DISPLAY": "wl"}); c, _ = s.accept(); c.settimeout(.6)
+def ev(o, op, b): c.sendall(struct.pack("=II", o, (8 + len(b)) << 16 | op) + b)
+def word(t): t = t.encode() + b"\0"; return struct.pack("=I", len(t)) + t + bytes(-len(t) % 4)
+def got():
+    b = b""; out = []
+    try:
+        while x := c.recv(65536): b += x
+    except TimeoutError: pass
+    while b: o, w = struct.unpack_from("=II", b); out.append((o, w & 0xffff, b[8:w >> 16])); b = b[w >> 16:]
+    return out
+p.stdin.write(b"60 10 11 12\n"); p.stdin.flush(); got()
+for i, n in enumerate(("wl_compositor", "wl_shm", "zwlr_layer_shell_v1", "wl_output"), 1): ev(2, 0, struct.pack("=I", i) + word(n) + struct.pack("=I", 4))
+m = got(); zones = [struct.unpack("=i", b)[0] for o, op, b in m if op == 2 and len(b) == 4]; edges = [struct.unpack("=I", b)[0] for o, op, b in m if op == 1 and len(b) == 4 and o > 6]
+assert zones == [60, 10, 11, 12] and edges == [4, 8, 1, 2], (zones, edges)
+layer = next(o for o, op, b in m if op == 2 and len(b) == 4); ev(layer, 0, struct.pack("=III", 77, 1, 1)); m = got(); assert (layer, 6, struct.pack("=I", 77)) in m and any(op == 1 and len(b) == 12 for o, op, b in m), m
+p.stdin.write(b"10 60 10 10\n"); p.stdin.flush(); assert [struct.unpack("=i", b)[0] for o, op, b in got() if op == 2 and len(b) == 4] == [10, 60, 10, 10]
+p.stdin.close(); assert p.wait(2) == 0
+P
+python3 -I "$T/comp.py" "$S/zones.py" "$T" && ! WAYLAND_DISPLAY=none XDG_RUNTIME_DIR=$T python3 -I -S "$S/zones.py" </dev/null 2>/dev/null && ok "keeps the edges of the screen free" || no "zones"
+
 echo "== moving wallpapers"
 if command -v ffmpeg > /dev/null; then
     ffmpeg -loglevel error -y -f lavfi -i testsrc=s=320x180:d=1 "$T/a b #1.mp4" && ffmpeg -loglevel error -y -f lavfi -i testsrc=s=160x90:r=5:d=1 "$T/b.gif"; echo no > "$T/c.mp4"

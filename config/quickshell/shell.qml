@@ -1,4 +1,6 @@
 //@ pragma UseQApplication
+//@ pragma Env QSG_NO_DEPTH_BUFFER=1
+//@ pragma Env QSG_NO_STENCIL_BUFFER=1
 //@ pragma IconTheme Tela-circle-dark
 // Ararya Shell: titik masuk
 import QtQuick
@@ -66,10 +68,10 @@ ShellRoot {
             required property var modelData
             Background { screen: perScreen.modelData }
             Visualizer { screen: perScreen.modelData }
-            Exclusions { screen: perScreen.modelData }
             Drawers { screen: perScreen.modelData }
         }
     }
+    Exclusions {}
     Auth {}
     Cheatsheet {}
     Overview {}

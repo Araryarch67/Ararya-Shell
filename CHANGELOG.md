@@ -1,5 +1,10 @@
 # Changes
 
+## 1.6.2
+
+### Better
+- **The shell needs much less memory, and less of the graphics card's**: the free space along the edges of the screen no longer takes four windows with a renderer each, buffers nothing used are gone, and the visualizer has a window only while there is sound. Log in again after the update.
+
 ## 1.6.1
 
 ### Better

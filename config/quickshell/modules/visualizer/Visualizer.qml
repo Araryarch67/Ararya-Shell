@@ -27,7 +27,12 @@ PanelWindow {
     }
     readonly property bool seen: Config.s.viz && !Config.saving && !full && !covered && !Shell.placing
 
-    visible: Config.s.viz && !Config.saving && !Shell.placing
+    // without sound there is no window either: an empty one still holds pictures of its own size
+    readonly property bool wanted: seen && (!Spectrum.silent || Spectrum.demo)
+    property bool awake: false
+    onWantedChanged: if (wanted) { rest.stop(); awake = true; } else rest.restart()
+    Timer { id: rest; interval: 3000; onTriggered: win.awake = false }
+    visible: awake && Config.s.viz && !Config.saving && !Shell.placing
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "ararya-visualizer"
