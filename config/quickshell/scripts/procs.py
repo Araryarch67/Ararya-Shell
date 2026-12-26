@@ -76,11 +76,11 @@ def traffic():
 def pressure(what):
     m = re.search(r"some avg10=([\d.]+)", text(f"/proc/pressure/{what}")); return float(m[1]) if m else 0
 def igpu():
-    """Intel tells its clock, AMD also how busy it is and its memory"""
+    """Intel tells its clock, AMD also how busy it is (0 to 1) and its memory"""
     for c in sorted(Path("/sys/class/drm").glob("card[0-9]")):
         v = text(c / "device/vendor").strip()
         if v == "0x8086": return {"name": "Intel graphics", "mhz": num(c / "gt_act_freq_mhz") or num(c / "device/tile0/gt0/freq0/act_freq"), "top": num(c / "gt_RP0_freq_mhz") or num(c / "device/tile0/gt0/freq0/max_freq")}
-        if v == "0x1002": return {"name": "AMD graphics", "mhz": 0, "top": 0, "use": num(c / "device/gpu_busy_percent"), "mem": num(c / "device/mem_info_vram_used"), "of": num(c / "device/mem_info_vram_total")}
+        if v == "0x1002": return {"name": "AMD graphics", "mhz": 0, "top": 0, "use": num(c / "device/gpu_busy_percent") / 100, "mem": num(c / "device/mem_info_vram_used"), "of": num(c / "device/mem_info_vram_total")}
     return None
 old_times, old_net, old_disk = {}, {}, {}
 MODEL = re.sub(r"\s+", " ", re.sub(r"\(R\)|\(TM\)|CPU|@.*", "", (re.findall(r"model name\s*: (.+)", text("/proc/cpuinfo")) or [""])[0])).strip()
@@ -132,9 +132,12 @@ def name(pid, comm):
     return names[pid]
 
 
-gpu_every = 0
+def clock():
+    """how fast the built-in graphics run now, as a part of their best. Half the time at a third of the speed is a sixth of what they can"""
+    g = igpu() or {}; return min(1, g["mhz"] / g["top"]) if g.get("mhz") and g.get("top") else 1
+gpu_every, pace = 0, clock()
 while True:
-    now, rows, seen = time.monotonic(), defaultdict(lambda: {"cpu": 0, "mem": 0, "gpu": 0, "read": 0, "write": 0, "threads": 0, "pids": [], "mine": True, "procs": []}), {}
+    now, rows, seen = time.monotonic(), defaultdict(lambda: {"cpu": 0, "mem": 0, "gpu": 0, "soft": 0, "nv": 0, "read": 0, "write": 0, "threads": 0, "pids": [], "mine": True, "procs": []}), {}
     if gpu_every % 2 == 0: card, per = nvidia()
     gpu_every += 1
     for d in os.listdir("/proc"):
@@ -157,15 +160,19 @@ while True:
         if old and at:
             cpu = (used - old[0]) / TICK / (now - at) / CORES; r["cpu"] += cpu
             r["read"] += max(0, rw[0] - old[3][0]) / (now - at); r["write"] += max(0, rw[1] - old[3][1]) / (now - at)
-            r["gpu"] += max(0, g - old[1]) / 1e9 / (now - at)
-        r["gpu"] += per.get(pid, 0) / 100
+            r["soft"] += max(0, g - old[1]) / 1e9 / (now - at) * pace
+        r["nv"] += per.get(pid, 0) / 100
         r["pids"].append(pid); r["mine"] &= uid == ME
         r["procs"].append({"pid": pid, "core": int(f[36]), "threads": int(f[17]), "nice": int(f[16]), "state": f[0], "cpu": cpu, "mem": mem, "age": 0 if not f[19].isdigit() else int(f[19]) / TICK})
     for p in [p for p in names if p not in seen]: del names[p]
     hard = hardware(max(0.1, now - at) if at else 1)
     for r in rows.values(): r["procs"] = sorted(r["procs"], key=lambda p: (-p["cpu"], -p["mem"]))[:6]
     if at:
-        out = [dict(v, name=k, gpu=min(1, v["gpu"])) for k, v in rows.items()]
+        # two cards are two meters: an app shows the one it leans on most
+        out = [dict(v, name=k, gpu=min(1, max(v["soft"], v["nv"])), on="" if max(v["soft"], v["nv"]) < 0.0005 else "NVIDIA" if v["nv"] > v["soft"] else "built-in") for k, v in rows.items()]
+        if hard["igpu"] and "use" not in hard["igpu"]: hard["igpu"]["use"] = min(1, sum(r["soft"] for r in rows.values()))
         print(json.dumps({"apps": out, "card": card, "hard": hard}), flush=True)
     before, first, at = seen, not at, now
-    time.sleep(0.5 if first else 2)
+    beats = []
+    for _ in range(2 if first else 8): time.sleep(0.25); beats.append(clock())
+    pace = sum(beats) / len(beats)

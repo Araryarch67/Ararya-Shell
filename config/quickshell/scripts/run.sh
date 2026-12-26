@@ -5,8 +5,9 @@ unset __NV_PRIME_RENDER_OFFLOAD __VK_LAYER_NV_optimus __GLX_VENDOR_LIBRARY_NAME 
 # Asking the shell to stop (qs kill, or a normal kill) also ends this script.
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/ararya-shell-${HYPRLAND_INSTANCE_SIGNATURE:-0}.lock"
 flock -n 9 || { echo "Ararya Shell is already running here"; exit 0; }
-# Give memory back quickly: about a third less while nothing happens. Apps started by the shell do not get this
-export MALLOC_CONF=narenas:1,dirty_decay_ms:200,muzzy_decay_ms:0,tcache_max:1024
+# Give memory back quickly: about a third less while nothing happens. Apps started by the shell do not get this.
+# thp: in blocks of 2 MB the kernel fills the gaps between small things over the hours, and the shell grew by 100 MB in a day
+export MALLOC_CONF=narenas:1,dirty_decay_ms:200,muzzy_decay_ms:0,tcache_max:1024,thp:never,background_thread:true
 export QS_DISABLE_CRASH_HANDLER=1       # it only restarts after a crash, and then we would be two
 # A settings file that got cut off (full disk, power cut) is put aside and the last good one takes its place
 for f in settings.json colors.json; do (

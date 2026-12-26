@@ -24,7 +24,10 @@ AppWindow {
     function since(s) { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : m ? `${m} min` : `${Math.floor(s)} s`; }
     property real cpu: 0
     property real mem: 0
-    property real gpu: 0
+    property real gpu: 0                    // of the busier card, which is the one the page names
+    readonly property bool built: !!hard?.igpu && (!card || (hard.igpu.use ?? 0) >= card.use)
+    readonly property string nv: card ? `${card.mem.toFixed(1)} of ${card.of.toFixed(1)} GB, ${card.temp}\u00b0C` : ""
+    readonly property string soft: !hard?.igpu ? "" : hard.igpu.of ? `${human(hard.igpu.mem)} of ${human(hard.igpu.of)}` : hard.igpu.mhz ? `${hard.igpu.mhz} of ${hard.igpu.top} MHz` : "resting"
     property real total: 1
     readonly property var keys: ["cpu", "mem", "gpu", "disk", "net", "all"]
     readonly property string key: keys[page]
@@ -47,7 +50,7 @@ AppWindow {
                 win.card = d.card; win.hard = d.hard;
                 for (const a of d.apps) a.disk = a.read + a.write;
                 win.cpu = Math.min(1, d.apps.reduce((n, a) => n + a.cpu, 0));
-                win.gpu = d.card ? Math.max(d.card.use, Math.min(1, d.apps.reduce((n, a) => n + a.gpu, 0))) : Math.min(1, d.apps.reduce((n, a) => n + a.gpu, 0));
+                win.gpu = Math.max(d.card?.use ?? 0, d.hard.igpu?.use ?? 0);
                 win.apps = d.apps;
                 memory.reload();
             }
@@ -221,12 +224,12 @@ AppWindow {
                 width: parent.width; spacing: 10
                 Graph {
                     big: win.page === 3 ? win.rate(win.flow) : Math.round(win.load * 100) + "%"; full: win.page === 3 ? win.peak : 1
-                    words: win.page === 0 ? win.hard?.model ?? "" : win.page === 1 ? `${win.human(win.mem * win.total)} of ${win.human(win.total)}` : win.page === 3 ? "Read and written, all disks together" : win.card ? `${win.card.name}, ${win.card.mem.toFixed(1)} of ${win.card.of.toFixed(1)} GB, ${win.card.temp}\u00b0C` : "NVIDIA is asleep, or not there"
+                    words: win.page === 0 ? win.hard?.model ?? "" : win.page === 1 ? `${win.human(win.mem * win.total)} of ${win.human(win.total)}` : win.page === 3 ? "Read and written, all disks together" : win.built ? `${win.hard.igpu.name}, ${win.soft}` : win.card ? `${win.card.name}, ${win.nv}` : "No graphics card tells how busy it is"
                 }
                 Cores { visible: win.page === 0 }
                 Facts { visible: win.page === 0; all: win.hard ? [["Load", win.hard.load.map(l => l.toFixed(2)).join("  ")], ["Fastest now", (Math.max(...win.hard.cores.map(c => c.mhz)) / 1000).toFixed(1) + " of " + (win.hard.top / 1000).toFixed(1) + " GHz"], ["Threads", String(win.hard.tasks)], ["Energy", win.hard.governor.replace(/_/g, " ")]] : [] }
                 Split { visible: win.page === 1 }
-                Facts { visible: win.page === 2; all: win.hard?.igpu ? [[win.hard.igpu.name, win.hard.igpu.use !== undefined ? win.hard.igpu.use + "%" : win.hard.igpu.mhz ? `${win.hard.igpu.mhz} of ${win.hard.igpu.top} MHz` : "resting"], ...(win.hard.igpu.of ? [["Its memory", `${win.human(win.hard.igpu.mem)} of ${win.human(win.hard.igpu.of)}`]] : [])] : [] }
+                Facts { visible: win.page === 2; all: !win.hard?.igpu ? [] : win.built ? [["NVIDIA", win.card ? `${Math.round(win.card.use * 100)}%, ${win.nv}` : "asleep, or not there"]] : [[win.hard.igpu.name, `${Math.round((win.hard.igpu.use ?? 0) * 100)}%, ${win.soft}`]] }
                 Facts { visible: win.page === 3; all: (win.hard?.disks ?? []).map(d => [d.model || d.name, `${Math.round(d.busy * 100)}% busy, reads ${win.rate(d.read)}, writes ${win.rate(d.write)}`, d.busy > 0.85]) }
             }
             Field { id: search; anchors { top: head.bottom; topMargin: 10 } width: parent.width; implicitHeight: 40; radius: 20; hint: "Search apps"; onTextChanged: pane.find = text.trim().toLowerCase() }
@@ -251,6 +254,7 @@ AppWindow {
                     id: app
                     required property var modelData
                     readonly property bool on: pane.open === modelData.name
+                    readonly property bool desk: modelData.name === "Hyprland"
                     readonly property real part: win.page === 1 ? modelData.mem / win.total : win.page === 3 ? modelData.disk / win.peak : modelData[win.key] ?? 0
                     width: rows.width; height: on ? 104 + inner.implicitHeight : 50; radius: 18; clip: true
                     readonly property var first: modelData.procs[0] ?? { core: 0 }
@@ -258,7 +262,7 @@ AppWindow {
                     Behavior on height { Anim {} }
                     Rectangle { height: 50; radius: 18; width: Math.max(36, parent.width * Math.min(1, app.part)); color: Qt.alpha(app.part > 0.5 ? Theme.critical : Theme.accent, 0.16); Behavior on width { Anim { type: Anim.Decel; duration: 700 } } }
                     Label { x: 20; width: parent.width - 400; elide: Text.ElideRight; height: 50; verticalAlignment: Text.AlignVCenter; text: app.modelData.name; font.pixelSize: Theme.px(14) }
-                    Label { anchors { right: value.left; rightMargin: 20 } height: 50; verticalAlignment: Text.AlignVCenter; text: [win.page === 0 ? "core " + [...new Set(app.modelData.procs.filter(p => p.cpu > 0).slice(0, 3).map(p => p.core))].join(", ").replace(/^$/, String(app.first.core)) : "", app.modelData.pids.length > 1 ? app.modelData.pids.length + " processes" : "", app.modelData.threads + (app.modelData.threads === 1 ? " thread" : " threads")].filter(t => t).join("  \u00b7  "); color: Theme.dim; font.pixelSize: Theme.px(12) }
+                    Label { anchors { right: value.left; rightMargin: 20 } height: 50; verticalAlignment: Text.AlignVCenter; text: [win.page === 2 && win.card && win.hard?.igpu ? app.modelData.on : "", win.page === 0 ? "core " + [...new Set(app.modelData.procs.filter(p => p.cpu > 0).slice(0, 3).map(p => p.core))].join(", ").replace(/^$/, String(app.first.core)) : "", app.modelData.pids.length > 1 ? app.modelData.pids.length + " processes" : "", app.modelData.threads + (app.modelData.threads === 1 ? " thread" : " threads")].filter(t => t).join("  \u00b7  "); color: Theme.dim; font.pixelSize: Theme.px(12) }
                     Label { id: value; anchors { right: parent.right; rightMargin: 20 } width: 78; horizontalAlignment: Text.AlignRight; height: 50; verticalAlignment: Text.AlignVCenter; bold: true; text: win.page === 1 ? win.human(app.modelData.mem) : win.page === 3 ? win.rate(app.modelData.disk) : (app.part * 100).toFixed(app.part < 0.1 ? 1 : 0) + "%" }
                     StateLayer { anchors.fill: undefined; width: parent.width; height: 50; onClicked: pane.open = app.on ? "" : app.modelData.name }
                     Column {
@@ -275,10 +279,11 @@ AppWindow {
                     }
                     Row {
                         x: 20; y: 58 + inner.implicitHeight; spacing: 8
-                        Btn { visible: app.modelData.mine; icon: "close"; word: "Ask it to close"; onClicked: win.stop(app.modelData, false) }
-                        Btn { visible: app.modelData.mine; danger: true; icon: "dangerous"; word: "Force it to stop"; onClicked: win.stop(app.modelData, true) }
+                        Label { visible: app.desk; height: 34; verticalAlignment: Text.AlignVCenter; text: "This is your desktop: stopping it would close everything"; color: Theme.dim }
+                        Btn { visible: app.modelData.mine && !app.desk; icon: "close"; word: "Ask it to close"; onClicked: win.stop(app.modelData, false) }
+                        Btn { visible: app.modelData.mine && !app.desk; danger: true; icon: "dangerous"; word: "Force it to stop"; onClicked: win.stop(app.modelData, true) }
                         Label { visible: !app.modelData.mine; height: 34; verticalAlignment: Text.AlignVCenter; text: "Part of the system, so it can not be stopped here"; color: Theme.dim }
-                        Label { visible: app.modelData.mine; height: 34; verticalAlignment: Text.AlignVCenter; leftPadding: 6; text: "Unsaved work is lost when it is forced"; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                        Label { visible: app.modelData.mine && !app.desk; height: 34; verticalAlignment: Text.AlignVCenter; leftPadding: 6; text: "Unsaved work is lost when it is forced"; color: Theme.dim; font.pixelSize: Theme.px(12) }
                     }
                 }
             }

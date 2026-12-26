@@ -1,6 +1,6 @@
 # Maintainer: Araryarch67 <323543383+Araryarch67@users.noreply.github.com>
 pkgname=ararya-shell-git
-pkgver=1.6.0
+pkgver=1.6.1
 pkgrel=1
 pkgdesc="An arcade after closing time: animated desktop shell for Hyprland, built with Quickshell"
 arch=(any)

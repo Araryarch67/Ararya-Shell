@@ -1,5 +1,13 @@
 # Changes
 
+## 1.6.1
+
+### Better
+- **The shell no longer grows over the hours**: the kernel rounded its memory up to blocks of 2 MB, which added over 100 MB in a day. Memory of closed windows is given back as well. Log in again after the update.
+- **The visualizer rests while windows cover it**, instead of keeping the graphics card awake behind them.
+- **Graphics in Ararya Monitor** names the card it measures. With two cards it showed the work of the built-in one under the name of the other. The slow clock of a resting card counts too, so light work no longer looks heavy.
+- Ararya Monitor does not offer to stop Hyprland, since that closes everything.
+
 ## 1.6.0
 
 ### New

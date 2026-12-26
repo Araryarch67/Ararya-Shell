@@ -50,6 +50,10 @@ ShellRoot {
     Process { running: true; command: ["setpriv", "--pdeathsig", "TERM", "systemd-inhibit", "--what=handle-power-key", "--who=Ararya Shell", "--why=The power button opens a menu", "--mode=block", "sleep", "infinity"] }
     Process { running: true; command: ["python3", "-I", Quickshell.shellPath("scripts/cursor.py"), "start"] }
     readonly property var motion: Motion
+    // what a closed window or panel leaves behind is swept once nothing has been open for a moment
+    readonly property bool busy: Shell.open !== "" || Shell.settings || Shell.disks || Shell.updates || Shell.monitoring || Shell.hub || Shell.walls || Shell.dev || Shell.assist || Shell.fonts || Shell.game || Shell.emulator || Shell.pads !== "" || Shell.runner || Shell.arcade || Shell.backup || Shell.phone || Shell.welcome
+    onBusyChanged: if (busy) sweep.stop(); else sweep.restart()
+    Timer { id: sweep; interval: 5000; onTriggered: gc() }
     readonly property var score: Score
     readonly property var rounds: Focus
     readonly property var backup: Backup
