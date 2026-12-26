@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 1.6.0
 
 ### New
 - **Ararya Runner opens programs from other systems with a double click**: Windows programs and installers (`.exe`, `.msi`), Android apps (`.apk`) and macOS apps (`.dmg`).
