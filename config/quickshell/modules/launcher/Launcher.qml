@@ -66,6 +66,7 @@ FocusScope {
         { name: "Copy text", comment: "Read text from the screen", glyph: "document_scanner", run: () => { Shell.close(); Shell.later(() => Shell.shot("text")); } },
         { name: "Pick color", comment: "Copy a color from the screen", glyph: "colorize", run: () => { Shell.close(); Shell.later(() => Shell.shot("color")); } },
         { name: "Night light", comment: "Warm colors for the evening", glyph: "bedtime", run: () => { Shell.close(); Night.toggle(); } },
+        { name: "Store", comment: "Find, install and remove apps", glyph: "storefront", run: () => { Shell.close(); Shell.store = true; } },
         { name: "Updates", comment: "New versions and Arch news", glyph: "deployed_code_update", run: () => { Shell.close(); Shell.updatesPage = 0; Shell.updates = true; } },
         { name: "Restore", comment: "Go back to an earlier snapshot", glyph: "history", run: () => { Shell.close(); Shell.updatesPage = 1; Shell.updates = true; } },
         { name: "Monitor", comment: "What keeps the computer busy", glyph: "monitoring", run: () => { Shell.close(); Shell.monitoring = true; } },
@@ -287,7 +288,7 @@ FocusScope {
         Column {
             anchors.verticalCenter: parent.verticalCenter
             Label { text: root.themes ? "No such theme" : root.walls ? "No wallpapers" : root.deep && input.text.length < 2 ? "Search your files" : "No results"; color: Theme.variant; font { pixelSize: Theme.px(16) } }
-            Label { text: root.themes ? "Try another word" : root.walls ? "Add images to ~/Pictures/Wallpapers" : root.deep && input.text.length < 2 ? "Type a part of the name" : root.commands || root.deep ? "Try another word" : "Put / in front to look in your files"; color: Theme.dim }
+            Label { text: root.themes ? "Try another word" : root.walls ? "Add images to ~/Pictures/Wallpapers" : root.deep && input.text.length < 2 ? "Type a part of the name" : root.commands || root.deep ? "Try another word" : "Enter looks in Ararya Store, / in front in your files"; color: Theme.dim }
         }
     }
     }
@@ -350,7 +351,7 @@ FocusScope {
                 if (ctrl && row?.path && (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter)) { root.reveal(row.path); ev.accepted = true; return; }
                 if (ev.key === Qt.Key_Down || ev.key === Qt.Key_Tab || (ctrl && ev.key === Qt.Key_N)) { list.moved = true; list.incrementCurrentIndex(); }
                 else if (ev.key === Qt.Key_Up || ev.key === Qt.Key_Backtab || (ctrl && ev.key === Qt.Key_P)) { list.moved = true; list.decrementCurrentIndex(); }
-                else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) root.launch(list.currentItem?.modelData);
+                else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) { if (list.count === 0 && !root.commands && !root.deep && input.text.trim().length > 1) { const q = input.text.trim(); Shell.close(); Shell.shop(q); } else root.launch(list.currentItem?.modelData); }
                 else return;
                 ev.accepted = true;
             }

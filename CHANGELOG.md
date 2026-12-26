@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### New
+- **Ararya Store** (`Super+Shift+U`): find, install and remove apps from Arch, Flathub and the AUR without a terminal. Search by name or by what an app is for. An app is one result, wherever it comes from, with pictures, sizes and what it may use. Looking for Photoshop, Word or another Windows program shows what people use instead.
+- Before an app is removed, the store lists what leaves with it. What the computer or the shell needs cannot be removed there.
+- Riflay and Donat, by the maker of the shell, are in the store too, checked against the checksum of their release.
+- Enter in the launcher looks in the store when nothing was found, and the assistant can find apps and install them after your yes.
+
 ### Fixed
 - A click on "Welcome to version" always opens what is new, also from the notification center and after a restart of the shell.
 

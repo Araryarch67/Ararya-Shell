@@ -71,7 +71,7 @@ def hide(s):
     for n, w in names(): s = re.sub(rf"(?<!\w){re.escape(n)}(?!\w)", w, s)
     for a, b in RULES: s = a.sub(b, s)
     s = re.sub(r"(?<![\w:.])(?=[0-9a-fA-F:]*:[0-9a-fA-F]*:)[0-9a-fA-F:]{5,39}(?![\w:])", six, s)
-    if len(me) > 2: s = re.sub(rf"(?i)(?<![A-Za-z0-9]){re.escape(me)}(?![A-Za-z0-9])(?![ -]?(?:shell|settings|hub|dev|disks|fonts|monitor|updates|assistant|lock|restore|backup|phone|arcade|emulator|gemini)\b)", "user", s)
+    if len(me) > 2: s = re.sub(rf"(?i)(?<![A-Za-z0-9]){re.escape(me)}(?![A-Za-z0-9])(?![ -]?(?:shell|settings|hub|store|dev|disks|fonts|monitor|updates|assistant|lock|restore|backup|phone|arcade|emulator|gemini)\b)", "user", s)
     return s
 
 
@@ -187,7 +187,8 @@ def dev(what="sites", site=""):
     return json.dumps(d, ensure_ascii=False)[:12000]
 tool("dev", "Ararya Dev, the local web server for Laravel, PHP and other projects: sites with their addresses, services and databases, the Laravel log of a site, caught mail. To change something use act; what act does not have, propose as a command (ararya dev help lists them).", lambda a: "Looked at Ararya Dev", dev,
     what=S_("sites, log (newest errors of a Laravel site), output (of an app that is not PHP) or mail", enum=["sites", "log", "output", "mail"]), site=S_("Optional. Name of the site, for log and output"))
-tool("app", "What the other Ararya apps show: games, virtual machines, disks, phone, fonts, backups, snapshots, build folders that can be cleaned up, programs that listen on a port, updates, and the look of the desktop.", lambda a: "Looked at Ararya " + a.get("name", "").replace("_", " ").capitalize(), apps.read, name=S_("Which app", enum=list(apps.READS)))
+tool("app", "What the other Ararya apps show: installed apps (store), games, virtual machines, disks, phone, fonts, backups, snapshots, build folders that can be cleaned up, programs that listen on a port, updates, and the look of the desktop.", lambda a: "Looked at Ararya " + a.get("name", "").replace("_", " ").capitalize(), apps.read, name=S_("Which app", enum=list(apps.READS)))
+tool("find_app", "Looks for apps that can be installed, in Arch, Flathub and the AUR: by name, or by what they are for. To install one use act with app_install.", lambda a: f"Looked for {a.get('words', 'an app')} in Ararya Store", apps.find, words=S_("A name, or what it is for, in English"))
 tool("open", "Opens the window of an Ararya app for the person.", lambda a: "Opened Ararya " + a.get("name", "").capitalize(), lambda name: "Opened." if name in apps.WINDOWS and not sh("qs", "ipc", "call", "hub", "open", name, t=5) else "That window could not be opened.", name=S_("Which one", enum=apps.WINDOWS))
 allow = None         # in an MCP server without a window: asks the person
 def act(action, name="", value=""):

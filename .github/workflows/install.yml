@@ -51,6 +51,7 @@ jobs:
         timeout-minutes: 3
         run: |
           sudo -iu rara bash /tmp/tests/updates.sh
+          sudo -iu rara bash /tmp/tests/store.sh
           sudo -iu rara bash /tmp/tests/mcp.sh
           sudo -iu rara bash /tmp/tests/job.sh
           sudo -iu rara bash /tmp/tests/runner.sh

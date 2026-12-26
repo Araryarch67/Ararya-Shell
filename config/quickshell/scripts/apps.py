@@ -42,7 +42,13 @@ def updates():
 def backup():
     d = script("backup.py", "state"); return some(d, "restic", "set", "last", "size") | {"backups": len(d["items"])}
 def looks(): return {"theme": shell("theme", "get"), "night_light": shell("night", "get"), "wallpaper": Path(shell("wallpaper", "get") or "-").name, "displays": shell("displays", "get"), "unread_notifications": shell("notifs", "unread")}
-READS = {"game": games, "emulator": machines, "runner": ran, "disks": disks, "phone": lambda: [some(p, "id", "name", "type", "paired", "near", "battery", "charging") for p in script("phone.py", "list")["list"]],
+def shop(): return [some(a, "key", "name", "version", "needed") | {"size": big(a["size"])} for a in script("store.py", "mine")["apps"] if a["window"]]
+def find(words):
+    """For the assistant: apps that could be installed."""
+    try: r = subprocess.run([sys.executable, "-I", str(HERE / "store.py"), "search", "--", str(words)[:80]], capture_output=True, text=True, timeout=45, stdin=subprocess.DEVNULL); d = json.loads(r.stdout.splitlines()[-1])
+    except (ValueError, IndexError, subprocess.TimeoutExpired): return "No answer."
+    return json.dumps({"hint": d["hint"], "not_reached": d["trouble"], "apps": [some(a, "name", "note", "key") | {"installed": a["here"]} for a in d["apps"][:15]]}, ensure_ascii=False)
+READS = {"store": shop, "game": games, "emulator": machines, "runner": ran, "disks": disks, "phone": lambda: [some(p, "id", "name", "type", "paired", "near", "battery", "charging") for p in script("phone.py", "list")["list"]],
     "fonts": lambda: script("fonts.py", "defaults"), "backup": backup, "restore": lambda: script("restore.py", "list"), "clean_up": junk, "disk_space": space, "open_ports": lambda: [some(s, "port", "app", "cmd", "project", "open") for s in script("dev.py", "servers")["servers"]],
     "updates": updates, "look": looks}
 def read(name):
@@ -52,7 +58,7 @@ def read(name):
 
 
 # ---- doing
-WINDOWS = ["settings", "updates", "monitor", "disks", "fonts", "game", "emulator", "runner", "assist", "dev", "backup", "phone", "arcade", "hub"]
+WINDOWS = ["settings", "store", "updates", "monitor", "disks", "fonts", "game", "emulator", "runner", "assist", "dev", "backup", "phone", "arcade", "hub"]
 KITS = ["", "react", "vue", "svelte", "livewire", "wordpress", "symfony", "statamic", "drupal", "codeigniter", "cakephp", "yii", "slim", "php", "vite", "next", "nuxt", "astro"]
 HELPERS = {"vite": "Vite", "queue": "the queue", "schedule": "the schedule", "reverb": "Reverb", "dumps": "the dump viewer", "app": "the app"}
 SERVICES = ["mariadb", "postgresql", "valkey", "meilisearch", "memcached", "rabbitmq", "mongodb", "typesense", "minio", "mail"]
@@ -79,6 +85,10 @@ def share(n, v):
 def minutes(v):
     if not re.fullmatch(r"\d{1,3}", v): raise No("Give the minutes as a number")
     return v
+def source(n):
+    m = re.fullmatch(r"(arch|flatpak):([A-Za-z0-9_@+][\w@.+-]{0,120})", n)
+    if not m: raise No("Name it as arch:PACKAGE or flatpak:ID")
+    return m[1], m[2]
 ACTS = {   # id: what it is, for the AI; then (name, value) -> what the person reads, and the command
     "site_new": ("Ararya Dev: a new site. name: its name; value: 'KIT,DATABASE', kit empty for plain Laravel or one of " + " ".join(KITS[1:]) + "; database sqlite, mariadb or postgresql", new_site),
     "site_start": ("starts a site. name", lambda n, v: (f"Start the site {site(n)}", web("start", n))),
@@ -100,6 +110,7 @@ ACTS = {   # id: what it is, for the AI; then (name, value) -> what the person r
     "machine_resume": ("name", lambda n, v: (f"Go on with the machine {word(n)}", py("emu.py", "resume", n))),
     "program_open": ("Ararya Runner: a Windows program or Android app that was opened before. name: the id from app runner", lambda n, v: (f"Open the program {word(n)}", py("runner.py", "start", n))),
     "phone_ring": ("makes a phone ring to find it. name: the id from app phone", lambda n, v: ("Make your phone ring", py("phone.py", "ring", word(n)))),
+    "app_install": ("Ararya Store. name: arch:PACKAGE or flatpak:ID, as in the key of find_app. Prefer arch. The AUR is not possible here: open the store for it", lambda n, v: (f"Install {source(n)[1]} from {'Arch' if source(n)[0] == 'arch' else 'Flathub'}", py("store.py", "bring", *source(n)))),
     "font_get": ("installs a family from Google Fonts. name", lambda n, v: (f"Install the font {word(n)} from Google Fonts", py("fonts.py", "get", n))),
     "font_use": ("name: an installed family; value: sans, serif or mono", lambda n, v: (f"Use {word(n)} as the {one(v, ['sans', 'serif', 'mono'], 'The value')} font", py("fonts.py", "default", v, n))),
     "backup_now": ("starts a backup", lambda n, v: ("Start a backup now", ipc("backup", "run"))),

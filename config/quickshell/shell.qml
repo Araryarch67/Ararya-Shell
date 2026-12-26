@@ -22,6 +22,7 @@ import qs.modules.drawers
 import qs.modules.emulator
 import qs.modules.runner
 import qs.modules.fonts
+import qs.modules.store
 import qs.modules.game
 import qs.modules.hub
 import qs.modules.monitor
@@ -53,7 +54,7 @@ ShellRoot {
     Process { running: true; command: ["python3", "-I", Quickshell.shellPath("scripts/cursor.py"), "start"] }
     readonly property var motion: Motion
     // what a closed window or panel leaves behind is swept once nothing has been open for a moment
-    readonly property bool busy: Shell.open !== "" || Shell.settings || Shell.disks || Shell.updates || Shell.monitoring || Shell.hub || Shell.walls || Shell.dev || Shell.assist || Shell.fonts || Shell.game || Shell.emulator || Shell.pads !== "" || Shell.runner || Shell.arcade || Shell.backup || Shell.phone || Shell.welcome
+    readonly property bool busy: Shell.open !== "" || Shell.settings || Shell.disks || Shell.updates || Shell.monitoring || Shell.hub || Shell.walls || Shell.dev || Shell.assist || Shell.fonts || Shell.store || Shell.game || Shell.emulator || Shell.pads !== "" || Shell.runner || Shell.arcade || Shell.backup || Shell.phone || Shell.welcome
     onBusyChanged: if (busy) sweep.stop(); else sweep.restart()
     Timer { id: sweep; interval: 5000; onTriggered: gc() }
     readonly property var score: Score
@@ -91,6 +92,7 @@ ShellRoot {
     LazyLoader { active: Shell.dev; DevWindow {} }
     LazyLoader { active: Shell.assist; AssistWindow {} }
     LazyLoader { active: Shell.fonts; FontWindow {} }
+    LazyLoader { active: Shell.store; StoreWindow {} }
     LazyLoader { active: Shell.game; GameWindow {} }
     LazyLoader { active: Shell.emulator; EmuWindow {} }
     LazyLoader { active: Shell.pads !== ""; Pads {} }
@@ -191,7 +193,12 @@ ShellRoot {
     IpcHandler {
         target: "hub"
         function toggle(): void { Shell.hub = !Shell.hub; }
-        function open(name: string): void { const p = name === "monitor" ? "monitoring" : name; if (["settings", "updates", "monitoring", "disks", "fonts", "game", "emulator", "runner", "assist", "dev", "backup", "phone", "arcade", "hub"].includes(p)) Shell[p] = true; }
+        function open(name: string): void { const p = name === "monitor" ? "monitoring" : name; if (["settings", "updates", "monitoring", "disks", "fonts", "store", "game", "emulator", "runner", "assist", "dev", "backup", "phone", "arcade", "hub"].includes(p)) Shell[p] = true; }
+    }
+    IpcHandler {
+        target: "store"
+        function toggle(): void { Shell.store = !Shell.store; }
+        function find(words: string): void { Shell.shop(words); }
     }
     IpcHandler {
         target: "fonts"

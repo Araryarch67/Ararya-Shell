@@ -77,6 +77,7 @@ The theme behind it is an arcade after closing time: Pac-Man shows your workspac
 | App | What it does |
 | --- | --- |
 | **Settings** | Everything about the computer and the shell without editing files: Wi-Fi, Bluetooth, sound, screens, drivers, colors, mouse cursor, shortcuts, and a Check-up that repairs common problems. |
+| **Store** (`Super+Shift+U`) | Find, install and remove apps from Arch, Flathub and the AUR in one place, by name or by what they are for. One app is one result, and you choose where it comes from. Shows pictures, sizes and what a Flatpak app may use, names what to use instead of Photoshop or Office, and tells you what leaves with an app before you remove it. |
 | **Updates** (`Super+U`) | Updates from Arch, the AUR, Flatpak, programs you build from Git, and firmware, without a terminal, new versions of the shell, and Arch news to read first. |
 | **Monitor** (`Ctrl+Shift+Esc`) | Every processor core, memory, graphics card, disk, network and sensor. Shows which app uses them and can stop it. |
 | **Disks** | Create, format, merge and grow partitions, and see how healthy a disk is. Changes wait in a plan and only run after you confirm. Clean up empties caches and removes old packages and crash reports with one button. |
@@ -90,6 +91,8 @@ The theme behind it is an arcade after closing time: Pac-Man shows your workspac
 | **Restore** | On btrfs, a snapshot of the system before every update that you can go back to. |
 | **Phone** | Files, clipboard and notifications between phone and computer, also those of calls and messages. Uses KDE Connect and is off until you turn it on. |
 | **Arcade** (`Super+O`) | Focus rounds, stages that put a set of apps back on their workspaces, and a high score with badges. |
+
+![Ararya Store with popular apps](docs/store.jpg)
 
 | Hub | Assistant |
 | :---: | :---: |

@@ -582,6 +582,7 @@ hl.bind(mainMod .. " + SHIFT + F", hl.dsp.exec_cmd("qs ipc call fonts toggle"), 
 hl.bind(mainMod .. " + slash", hl.dsp.exec_cmd("qs ipc call assist toggle"), { description = "Apps: Ararya Assistant, finds what is wrong" })
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("qs ipc call dev toggle"), { description = "Apps: Ararya Dev" })
 hl.bind(mainMod .. " + G", hl.dsp.exec_cmd("qs ipc call emulator toggle"), { description = "Apps: Ararya Emulator" })
+hl.bind(mainMod .. " + SHIFT + U", hl.dsp.exec_cmd("qs ipc call store toggle"), { description = "Apps: Ararya Store, find and install apps" })
 hl.bind(mainMod .. " + SHIFT + G", hl.dsp.exec_cmd("qs ipc call game toggle"), { description = "Apps: Ararya Game" })
 hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot-area.sh salin"), { description = "System: Screenshot area to clipboard" })
 

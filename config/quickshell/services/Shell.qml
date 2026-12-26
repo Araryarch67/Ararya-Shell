@@ -28,6 +28,9 @@ Singleton {
     property bool assist: false        // Ararya Assistant
     property string assistAsk          // what it is asked when it opens
     function help(q) { assistAsk = q; assist = true; }
+    property bool store: false         // Ararya Store
+    property string storeFind          // what it looks for when it opens
+    function shop(q) { storeFind = q; store = true; }
     property bool fonts: false         // Ararya Fonts
     property bool arcade: false        // Ararya Arcade
     property int arcadePage: 0
