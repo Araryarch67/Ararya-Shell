@@ -14,7 +14,8 @@ def ok(what, good, more=""):
 def start(sh, title="A job", **k): return subprocess.Popen([sys.executable, "-I", S + "/job.py", "start", json.dumps({"title": title, "cmd": ["bash", "-c", sh]} | k)])
 def look(title="A job"):
     for f in J.glob("*.json"):
-        d = json.loads(f.read_text())
+        try: d = json.loads(f.read_text())
+        except FileNotFoundError: continue          # a new job puts the old one of its name away
         if d["title"] == title: return d
     return {}
 def until(f, title="A job", t=15):
