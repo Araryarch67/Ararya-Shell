@@ -18,6 +18,7 @@ FocusScope {
     Keys.onPressed: ev => {
         if (ev.key === Qt.Key_Left || ev.key === Qt.Key_Backtab) step(-1);
         else if (ev.key === Qt.Key_Right || ev.key === Qt.Key_Tab) step(1);
+        else if (Displays.drawn.length > 5 && (ev.key === Qt.Key_Up || ev.key === Qt.Key_Down)) step(2);
         else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) choose(Displays.modes[index].id);
         else if (ev.key >= Qt.Key_1 && ev.key <= Qt.Key_4 && (Displays.second || ev.key === Qt.Key_1)) choose(Displays.modes[ev.key - Qt.Key_1].id);
         else return;
@@ -33,8 +34,9 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 Label { text: "Displays"; bold: true; font.pixelSize: Theme.px(17) }
                 Label {
+                    width: root.width - 60; elide: Text.ElideRight
                     color: Theme.dim; font.pixelSize: Theme.px(12)
-                    text: Displays.second ? Displays.others.map(m => Displays.label(m)).join(", ") + " connected" : "No second screen. Plug one in and it shows up here."
+                    text: Displays.second ? (Displays.others.length > 1 ? Displays.list.length + " screens: " : "") + Displays.others.map(m => Displays.label(m)).join(", ") + (Displays.others.length > 1 ? "" : " connected") : "No second screen. Plug one in and it shows up here."
                 }
             }
             IconButton {
@@ -43,8 +45,8 @@ FocusScope {
                 onClicked: { Shell.setUp("displays"); }
             }
         }
-        Row {
-            spacing: 12
+        Grid {
+            columns: Displays.drawn.length > 5 ? 2 : 4; spacing: 12
             Repeater {
                 model: Displays.modes
                 ModeCard { focused: root.index === index; onChosen: root.choose(modelData.id) }

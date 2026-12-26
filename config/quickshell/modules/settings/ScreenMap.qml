@@ -51,6 +51,8 @@ Rectangle {
             readonly property var r: root.rects.find(x => x.id === modelData) ?? { x: 0, y: 0, w: 100, h: 100 }
             readonly property bool on: root.chosen === modelData
             readonly property bool moving: root.held === modelData
+            readonly property real round: Math.min(11, height / 5)
+            readonly property real badge: Math.max(16, Math.min(28, height - 12, width - 12))
             property real dx: 0
             property real dy: 0
             x: root.ox + r.x * root.k + dx; y: root.oy + r.y * root.k + dy
@@ -64,21 +66,21 @@ Rectangle {
             Behavior on height { Anim {} }
             ClippingRectangle {
                 anchors { fill: parent; margins: 2 }
-                radius: 11; color: Theme.surface
+                radius: scr.round; color: Theme.surface
                 Image { anchors.fill: parent; source: Wallpapers.url(Wallpapers.picture(Wallpapers.current)); sourceSize.width: 420; fillMode: Image.PreserveAspectCrop; asynchronous: true }
                 Rectangle { anchors.fill: parent; color: Theme.base; opacity: scr.on ? 0.35 : 0.6; Behavior on opacity { Anim { type: Anim.Effects } } }
             }
-            Rectangle { anchors { fill: parent; margins: 1 } radius: 12; color: "transparent"; border { width: scr.on ? 2.5 : 1; color: scr.on ? Theme.accent : Theme.dim } }
+            Rectangle { anchors { fill: parent; margins: 1 } radius: scr.round + 1; color: "transparent"; border { width: scr.on ? 2.5 : 1; color: scr.on ? Theme.accent : Theme.dim } }
             Column {
                 anchors.centerIn: parent; width: parent.width - 12; spacing: 3
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: 28; height: 28; radius: scr.on ? 10 : 14; color: scr.on ? Theme.accent : Theme.surface
+                    width: scr.badge; height: width; radius: scr.on ? width * 0.36 : width / 2; color: scr.on ? Theme.accent : Theme.surface
                     Behavior on radius { Anim { type: Anim.FastSpatial } }
-                    Label { anchors.centerIn: parent; text: scr.m ? Displays.number(scr.m) : ""; bold: true; color: scr.on ? Theme.accentText : Theme.text }
+                    Label { anchors.centerIn: parent; text: scr.m ? Displays.number(scr.m) : ""; bold: true; font.pixelSize: Theme.px(Math.min(13, scr.badge * 0.56)); color: scr.on ? Theme.accentText : Theme.text }
                 }
-                Label { width: parent.width; visible: scr.height > 74; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: scr.m ? Displays.label(scr.m) : ""; bold: true; font.pixelSize: Theme.px(12); color: Theme.text }
-                Label { width: parent.width; visible: scr.height > 90; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: scr.m ? `${scr.m.width} \u00d7 ${scr.m.height}` : ""; font.pixelSize: Theme.px(11); color: Theme.variant }
+                Label { width: parent.width; visible: scr.height > 58 && scr.width > 70; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: scr.m ? Displays.label(scr.m) : ""; bold: true; font.pixelSize: Theme.px(12); color: Theme.text }
+                Label { width: parent.width; visible: scr.height > 90 && scr.width > 70; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: scr.m ? `${scr.m.width} \u00d7 ${scr.m.height}` : ""; font.pixelSize: Theme.px(11); color: Theme.variant }
             }
             MouseArea {
                 anchors.fill: parent
@@ -111,6 +113,6 @@ Rectangle {
             }
         }
     }
-    Label { anchors { left: parent.left; leftMargin: 18; bottom: parent.bottom; bottomMargin: 12 } color: Theme.dim; font.pixelSize: Theme.px(12); text: Displays.live.length > 1 ? "Drag the screens to match your desk" : Displays.mode === "mirror" ? "Both screens show the same" : "One screen in use" }
+    Label { anchors { left: parent.left; leftMargin: 18; bottom: parent.bottom; bottomMargin: 12 } color: Theme.dim; font.pixelSize: Theme.px(12); text: Displays.live.length > 1 ? "Drag the screens to match your desk" : Displays.mode === "mirror" ? (Displays.list.length > 2 ? "All" : "Both") + " screens show the same" : Displays.second ? "Only one screen is on in this mode" : "Connect another screen to arrange them here" }
     Btn { anchors { right: parent.right; bottom: parent.bottom; margins: 10 } icon: "pin"; word: "Show numbers"; onClicked: Displays.name() }
 }

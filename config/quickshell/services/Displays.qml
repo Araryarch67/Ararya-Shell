@@ -14,12 +14,13 @@ Singleton {
     readonly property var panel: list.find(m => inside(m.name)) ?? null
     readonly property var others: list.filter(m => !inside(m.name)).sort((a, b) => a.name.localeCompare(b.name))
     readonly property bool second: others.length > 0
-    readonly property string mode: second ? (Config.s.displayModes[key(others[0])] ?? "extend") : "internal"
+    // remembered for this set of monitors; a new set starts like its first monitor did (the same in hypr/displays.lua)
+    readonly property string mode: second ? (Config.s.displayModes[set] ?? Config.s.displayModes[key(others[0])] ?? "extend") : "internal"
     readonly property var modes: [
         { id: "internal", name: laptop ? "Laptop only" : "First screen only" },
         { id: "mirror", name: "Duplicate" },
         { id: "extend", name: "Extend" },
-        { id: "external", name: "Second screen only" }
+        { id: "external", name: others.length > 1 ? "Other screens only" : "Second screen only" }
     ]
     function modeName(id) { return modes.find(m => m.id === id)?.name ?? ""; }
     // a desktop computer has no screen of its own: the first monitor takes that place (the same in hypr/displays.lua)
@@ -32,6 +33,11 @@ Singleton {
     readonly property string set: others.map(key).sort().join("|")
     readonly property var live: list.filter(m => !m.disabled && (m.mirrorOf ?? "none") === "none" && m.width > 0)
     readonly property bool pending: before !== null
+    // for the small drawings: every screen in the order of its number, and how wide it is for its height
+    readonly property var drawn: {
+        const all = [...(panel ? [panel] : []), ...others].map(m => { const w = m.width || 16, h = m.height || 9; return { num: String(number(m)), own: inside(m.name), laptop: builtin(m.name), off: others.length > 1 && !!saved(m).off, ratio: Math.max(0.45, Math.min(2.6, m.transform % 2 === 1 ? h / w : w / h)) }; });
+        return all.length > 1 ? all : [...all, { num: "2", own: false, laptop: false, off: false, ratio: 16 / 9 }];
+    }
     property bool naming: false                 // big numbers on every screen
     function name() { naming = true; unname.restart(); }
     Timer { id: unname; interval: 3500; onTriggered: root.naming = false }
@@ -55,7 +61,7 @@ Singleton {
         if (!second) return;
         if (Shell.open === "displays") Shell.close();
         const all = Object.assign({}, Config.s.displayModes);
-        others.forEach(m => all[key(m)] = id);
+        all[set] = id;
         Config.s.displayModes = all;
         write();
     }
@@ -135,15 +141,15 @@ Singleton {
                 root.list = now;
                 const fresh = now.filter(m => !root.inside(m.name) && now.length > 1 && !old.includes(m.name));
                 if (old.length > now.length && Shell.open === "displays") Shell.close();
-                if (root.loaded && fresh.length > 0) root.arrived(fresh[0]);
+                if (root.loaded && fresh.length > 0) root.arrived(fresh);
                 root.loaded = true;
                 if (root.reflow) root.tidy();
             }
         }
     }
-    function arrived(m) {
-        const known = Config.s.displayModes[key(m)];
-        if (known) Quickshell.execDetached(["notify-send", "-a", "Displays", label(m) + " connected", modeName(known) + ". Press SUPER + P to change."]);
+    function arrived(fresh) {
+        const known = Config.s.displayModes[set];
+        if (known) Quickshell.execDetached(["notify-send", "-a", "Displays", (fresh.length > 1 ? fresh.length + " screens" : label(fresh[0])) + " connected", modeName(known) + ". Press SUPER + P to change."]);
         else Shell.show("displays");
     }
 }

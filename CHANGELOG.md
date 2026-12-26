@@ -1,5 +1,14 @@
 # Changes
 
+## 1.7.1
+
+### Better
+- **Displays for up to ten screens**: the drawings show every screen that is really there, laptop, upright or wide, with its number. Modes are remembered for each set of monitors, and texts say how many there are.
+
+### Fixed
+- A screen that was switched off by itself comes back when it is the only one left besides the laptop.
+- With three screens or more, dragging one no longer moves others that already stand right.
+
 ## 1.7.0
 
 ### New

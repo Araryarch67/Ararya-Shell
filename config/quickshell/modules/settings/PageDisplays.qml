@@ -11,17 +11,18 @@ Column {
 
     Group {
         title: "Mode"
-        Row {
+        Grid {
+            columns: Displays.drawn.length > 5 ? 2 : 4
             x: 14; topPadding: 8; bottomPadding: 8; spacing: 10
             Repeater {
                 model: Displays.modes
-                ModeCard { width: (root.width - 28 - 30) / 4; onChosen: Displays.setMode(modelData.id) }
+                ModeCard { width: many ? (root.width - 28 - 10) / 2 : (root.width - 28 - 30) / 4; onChosen: Displays.setMode(modelData.id) }
             }
         }
         Label {
             leftPadding: 18; bottomPadding: 10
             color: Theme.dim; font.pixelSize: Theme.px(12)
-            text: Displays.second ? "Remembered for this monitor. SUPER + P opens this anywhere." : "Plug in a second screen to use the other modes."
+            text: Displays.second ? "Remembered for " + (Displays.others.length > 1 ? "these monitors together" : "this monitor") + ". SUPER + P opens this anywhere." : "Plug in a second screen to use the other modes."
         }
     }
     ScreenMap { width: root.width; chosen: root.m?.name ?? ""; onPicked: name => root.at = name }
@@ -29,7 +30,7 @@ Column {
         visible: Displays.list.length > 1
         width: root.width; spacing: 8
         Repeater {
-            model: Displays.list.map(m => m.name)
+            model: [...Displays.list].sort((a, b) => Displays.number(a) - Displays.number(b)).map(m => m.name)
             Rectangle {
                 id: tab
                 required property string modelData
@@ -41,7 +42,7 @@ Column {
                 Row {
                     id: tabLine; anchors.centerIn: parent; spacing: 8
                     Label { text: tab.m ? Displays.number(tab.m) : ""; bold: true; color: tab.on ? Theme.selectedText : Theme.accent }
-                    Label { text: (tab.m ? Displays.label(tab.m) : "") + (tab.m?.disabled ? " (off)" : ""); color: tab.on ? Theme.selectedText : Theme.variant }
+                    Label { text: (tab.m ? (Displays.list.length > 5 && tab.m.model && !Displays.builtin(tab.m.name) ? tab.m.model : Displays.label(tab.m)) : "") + (tab.m?.disabled ? " (off)" : ""); color: tab.on ? Theme.selectedText : Theme.variant }
                 }
                 StateLayer { onClicked: root.at = tab.modelData }
             }

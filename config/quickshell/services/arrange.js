@@ -35,12 +35,14 @@ function dock(r, others, snap) {
 function settle(rects, last, snap) {
     const wait = rects.map(r => Object.assign({}, r)), done = [];
     const away = r => done.length ? Math.min(...done.map(d => Math.abs(d.x + d.w / 2 - r.x - r.w / 2) + Math.abs(d.y + d.h / 2 - r.y - r.h / 2))) : 0;
+    const stands = r => done.length === 0 || (!done.some(d => over(d, r)) && done.some(d => touch(d, r)));
     while (wait.length) {
         let pick = null;
-        for (const r of wait) if ((r.id !== last || wait.length === 1) && (!pick || away(r) < away(pick))) pick = r;
+        // the ones that already stand right go first, so they stay where they are
+        const may = wait.filter(r => r.id !== last || wait.length === 1), right = may.filter(stands);
+        for (const r of right.length ? right : may) if (!pick || away(r) < away(pick)) pick = r;
         wait.splice(wait.indexOf(pick), 1);
-        const fine = done.length === 0 || (!done.some(d => over(d, pick)) && done.some(d => touch(d, pick)));
-        if (!fine) { const p = dock(pick, done, snap); pick.x = p.x; pick.y = p.y; }
+        if (!stands(pick)) { const p = dock(pick, done, snap); pick.x = p.x; pick.y = p.y; }
         done.push(pick);
     }
     const x = Math.min(...done.map(r => r.x)), y = Math.min(...done.map(r => r.y));

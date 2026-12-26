@@ -6,6 +6,7 @@ local ok, data = pcall(require, "displays-data")
 if not ok or type(data) ~= "table" then data = {} end
 local saved, modes, places = data.monitors or {}, data.modes or {}, data.places or {}
 local spot = {} -- where the screens of this set belong
+local several = false -- a screen is only switched off by itself while there are others
 
 local function internal(name)
     if data.internal then return name == data.internal end
@@ -15,7 +16,7 @@ local function placeholder(name) return name == "" or name:match("^FALLBACK") en
 
 local function rule(name, desc, extra)
     local s = saved[desc] or {}
-    if s.off and not (extra and extra.disabled == false) then return hl.monitor({ output = name, disabled = true }) end
+    if s.off and several and not (extra and extra.disabled == false) then return hl.monitor({ output = name, disabled = true }) end
     local r = {
         output = name, mode = s.mode or "preferred", position = spot[desc] or s.position or (extra and extra.at) or "auto",
         scale = s.scale or (extra and extra.zoom) or 1, transform = s.transform or 0,
@@ -35,6 +36,7 @@ end
 local last
 local function apply(first)
     local panel, others, dark, found, zoom = data.internal or "eDP-1", {}, false, false, "auto"
+    local many = {}
     for _, m in ipairs(hl.get_monitors({ all = true }) or hl.get_monitors() or {}) do
         if internal(m.name) then panel = m.name; found = true; dark = m.enabled == false
         elseif not placeholder(m.name) then others[#others + 1] = { name = m.name, desc = (m.description or "") ~= "" and m.description or m.name, tall = m.height or 0 } end
@@ -43,22 +45,28 @@ local function apply(first)
     if not found and others[1] then
         table.sort(others, function(a, b) return a.name < b.name end)
         local main = table.remove(others, 1)
+        many[main.desc] = 1
         panel, zoom = main.name, main.tall >= 2160 and 1.5 or 1     -- TVs report made-up sizes, so "auto" would zoom in
     end
     -- two of the same kind without a serial number: only their plug tells them apart
-    local many = {}
     for _, o in ipairs(others) do many[o.desc] = (many[o.desc] or 0) + 1 end
     for _, o in ipairs(others) do if many[o.desc] > 1 then o.desc = o.name end end
     local set = {}
     for i, o in ipairs(others) do set[i] = o.desc end
     table.sort(set)
-    spot = places[table.concat(set, "|")] or {}
+    local together = table.concat(set, "|")
+    spot = places[together] or {}
+    several = #others > 1
     table.sort(others, function(a, b) return a.name < b.name end)
-    -- every monitor remembers its own mode
-    local mode = others[1] and modes[others[1].desc] or "extend"
+    -- every set of monitors remembers its own mode, a new set starts like its first monitor did
+    local mode = others[1] and (modes[together] or modes[others[1].desc]) or "extend"
     if shut and found and #others > 0 then mode = "external" end
     local key = mode
     for _, o in ipairs(others) do key = key .. "|" .. o.name end
+    -- all of the others switched off one by one: never leave you in the dark
+    local lit = 0
+    for _, o in ipairs(others) do if not (several and saved[o.desc] and saved[o.desc].off) then lit = lit + 1 end end
+    if mode == "external" and lit == 0 then mode = "extend" end
     if not first and key == last then return end
     last = key
 
