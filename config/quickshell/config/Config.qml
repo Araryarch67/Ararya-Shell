@@ -14,7 +14,7 @@ Singleton {
     readonly property var defaults: ({
         font: "Space Grotesk", fontScale: 1, radius: 25, frame: 10, speed: 1, calm: false,
         bar: "left", workspaces: 5, pacman: true, showTitle: true, showTray: true, trayPins: [], clockIcon: true, clock12: false,
-        peek: true, peekQuick: true, peekSide: true, sideKeys: true, peekBar: true, lyrics: false, osd: true, toasts: true, dnd: 0, eqOn: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], scheme: "scheme-tonal-spot", wallEffect: "reveal", wallMotion: true, wallBattery: true, palette: "wallpaper",
+        peek: true, peekQuick: true, peekSide: true, sideKeys: true, peekBar: true, lyrics: false, osd: true, toasts: true, dnd: 0, eqOn: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], scheme: "scheme-tonal-spot", wallEffect: "reveal", wallMotion: true, wallStyle: "", wallCell: 14, wallInk: "picture", wallBattery: true, palette: "wallpaper",
         termFont: "Iosevka Nerd Font", termSize: 12, termOpacity: 1,
         boost: false, idleLock: 10, idleScreen: 0, idleSleep: 0, idleSleepAc: 0, clip: true, recSound: "system", updCheck: true, devEditor: "", saver: "battery", usb: "ask", backupAuto: true, nightAuto: false, nightFrom: 18.5, nightTo: 6, nightTemp: 4000,
         viz: true, vizStyle: "bars", vizBars: 48, vizMirror: true, vizGlow: 0.6, vizPeaks: true, vizReflect: false, vizW: 0.46, vizH: 0.16, vizX: 0.52, vizY: 0.94
@@ -73,6 +73,9 @@ Singleton {
             property bool wallMotion: true        // moving wallpapers move
             property list<string> wallPins: []    // these come first
             property list<string> wallStill: []   // moving ones that you want to stand still
+            property string wallStyle: ""         // characters, arcade, dots, ... or nothing: modules/background/WallStyles.qml
+            property int wallCell: 14             // how high one of them is
+            property string wallInk: "picture"    // colors of the picture, of the theme, or one
             property bool wallBattery: true       // but stand still on battery
             property bool wallColors: true        // choosing a wallpaper also takes its colors, instead of the fixed theme
             property string wallEffect: "reveal"  // reveal, wave, dissolve, fade

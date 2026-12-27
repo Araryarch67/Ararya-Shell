@@ -149,6 +149,43 @@ export DBUS_SESSION_BUS_ADDRESS=unix:path=/nowhere       # its message comes aft
 echo '{"a": 1}' > "$q/settings.json"; XDG_RUNTIME_DIR=$T/run sh "$S/run.sh"; echo '{"a":' > "$q/settings.json"; XDG_RUNTIME_DIR=$T/run sh "$S/run.sh"
 grep -q '"a": 1' "$q/settings.json" && [ -e "$q/settings.json.broken" ] && ok "the last good ones come back" || no "settings"
 
+echo "== wallpaper styles"
+B=$S/../modules/background
+python3 -I - "$B" <<'X' && ok "every style is in the shader, and the shader is built" || no "wallpaper styles"
+import pathlib, re, sys
+d = pathlib.Path(sys.argv[1]); src = (d / "style.frag").read_text()
+ids = re.findall(r'id: "(\w+)"', (d / "WallStyles.qml").read_text())
+named = re.findall(r"\d (\w+)", re.search(r"float look;\s*// (.*)", src)[1])
+assert ids == named and len(ids) > 7, (ids, named)
+assert (d / "style.frag.qsb").stat().st_size > 5000
+X
+
+echo "== Neovim"
+N=${NVIM_CONFIG:-$S/../../nvim}
+if command -v nvim >/dev/null && [ -d "$N" ]; then
+    cat > "$T/nvim.lua" <<'X'
+local dir = arg[1]; package.path = dir .. "/lua/?.lua;" .. dir .. "/lua/?/init.lua;" .. package.path
+for _, f in ipairs(vim.fn.globpath(dir, "**/*.lua", true, true)) do assert(loadfile(f)) end
+-- every subject that is listed is there
+for _, p in ipairs { { "mappings.lua", "keys" }, { "configs/dap/init.lua", "configs/dap" } } do
+  local listed = 0
+  for name in table.concat(vim.fn.readfile(dir .. "/lua/" .. p[1])):match("ipairs (%b{})"):gmatch '"(%w+)"' do
+    listed = listed + 1; assert(vim.uv.fs_stat(("%s/lua/%s/%s.lua"):format(dir, p[2], name)), p[2] .. " " .. name)
+  end
+  assert(listed > 4, p[1])
+end
+-- Rara keeps her shape wherever she looks
+local rara = require "dash.rara"
+for x = -1, 1 do for y = -1, 1 do for step = 1, 2 do for _, shut in ipairs { false, true } do
+  local rows = rara.draw({ x, y }, step, shut); assert(#rows == rara.height)
+  for _, r in ipairs(rows) do assert(#r == rara.width) end
+end end end end
+local keys = {}
+for _, it in ipairs(require "dash.items") do assert(it.run and not keys[it.keys], it.text); keys[it.keys] = true end
+X
+    nvim -l "$T/nvim.lua" "$(cd "$N" && pwd)" 2>"$T/nvim.err" && ok "its files are whole, nothing is missing from the lists" || { cat "$T/nvim.err"; no "nvim"; }
+else echo "skipped, Neovim is not installed"; fi
+
 echo "== icons"
 XDG_DATA_HOME=$T/icondata python3 -I "$S/icons.py" >/dev/null && python3 -I - "$T/icondata/icons/Ararya" <<'X' && ok "small icons are lines on scaled screens too" || no "icons"
 import configparser, sys; from pathlib import Path

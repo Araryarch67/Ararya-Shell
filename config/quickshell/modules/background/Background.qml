@@ -58,10 +58,18 @@ PanelWindow {
         visible: win.shown === this && !run.running
         onStatusChanged: if (status === Image.Ready && win.other === this) win.begin()
     }
-    Wall { id: a }
-    Wall { id: b }
+    // all of it in one item, so a style can be laid over the picture, the film and the transition
+    Item {
+        id: scene
+        readonly property string style: WallStyles.ids.includes(Config.s.wallStyle) ? Config.s.wallStyle : ""
+        anchors.fill: parent
+        layer { enabled: style !== ""; smooth: true; textureSize: WallStyles.layerSize(style, Config.s.wallCell, width, height); effect: StyledLayer {} }
+    }
+    Wall { id: a; parent: scene }
+    Wall { id: b; parent: scene }
     ShaderEffect {
         id: blend
+        parent: scene
         property real t: 0
         property real style: Config.calm ? 3 : ["reveal", "wave", "dissolve", "fade"].indexOf(Config.s.wallEffect)
         property real aspect: width / Math.max(1, height)
@@ -90,6 +98,7 @@ PanelWindow {
     readonly property string film: Wallpapers.lively(current) && !Config.calm && Wallpapers.moves(current) && still !== "" && shown.path === still && !run.running ? current : ""
     Loader {
         id: reel
+        parent: scene
         property string file: ""
         anchors.fill: parent
         active: file !== "" && (win.film === file || opacity > 0)
@@ -138,11 +147,12 @@ PanelWindow {
         visible: win.small && win.top === copy && !dash.running
         onStatusChanged: if (status === Image.Ready && win.top !== copy && win.glancing) win.arrive(copy)
     }
-    Glance { id: g1 }
-    Glance { id: g2 }
+    Glance { id: g1; parent: scene }
+    Glance { id: g2; parent: scene }
     NumberAnimation { id: fade; target: win.top; property: "opacity"; to: 0; duration: 220; onFinished: { win.small = false; g1.path = ""; g2.path = ""; } }
     ShaderEffect {
         id: quick
+        parent: scene
         property real t: 0
         property real style: blend.style
         property real aspect: blend.aspect

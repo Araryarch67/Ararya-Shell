@@ -79,6 +79,9 @@ Column {
     }
     Group {
         title: "Wallpaper"
+        SetRow { title: "Style"; note: "Makes the wallpaper out of ASCII characters, Pac-Man, dots, bricks and more"
+            Btn { icon: "grid_view"; word: "Choose"; onClicked: { Shell.wallsPage = 1; Shell.walls = true; } }
+        }
         SetToggle { title: "Colors follow the wallpaper"; note: "Choosing a wallpaper also takes its colors. Off keeps your theme"; key: "wallColors" }
         SetToggle { title: "Moving wallpapers"; note: "Plays videos and GIFs without sound. Stands still behind a full screen and while locked"; key: "wallMotion" }
         SetToggle { visible: Config.s.wallMotion; title: "Stand still on battery"; note: "Playing a video costs power"; key: "wallBattery" }
@@ -110,7 +113,7 @@ Column {
             }
         }
         SetRow { title: "Add wallpapers"; note: "Download some, or put pictures, videos or GIFs in Pictures/Wallpapers"
-            Btn { icon: "travel_explore"; word: "Get more"; onClicked: { Shell.wallsPage = 1; Shell.walls = true; } }
+            Btn { icon: "travel_explore"; word: "Get more"; onClicked: { Shell.wallsPage = 2; Shell.walls = true; } }
             IconButton { icon: "refresh"; onClicked: Wallpapers.refresh() }
         }
     }

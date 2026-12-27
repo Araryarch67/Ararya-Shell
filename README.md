@@ -51,6 +51,7 @@ The theme behind it is an arcade after closing time: Pac-Man shows your workspac
 
 - **Colors from your wallpaper** in ten styles, or one of 15 fixed themes: Catppuccin, Everblush, Everforest, Gruvbox, Tokyo Night, Nord, Rosé Pine, Dracula, Kanagawa and One Dark.
 - **Four bar layouts**: left, bottom, right and top. Panels and notifications follow.
+- **Wallpaper styles**: any wallpaper as ASCII art, Pac-Man, dots, pixels, bricks, dither, lines or diamonds, in its own colors or those of the theme.
 - **Moving wallpapers** from videos and GIFs, which pause behind a full screen, while locked and on battery.
 - **Audio visualizer**, mouse cursors, fonts, and a switch that reduces motion.
 
@@ -126,7 +127,7 @@ The theme behind it is an arcade after closing time: Pac-Man shows your workspac
 <details>
 <summary><b>Your other apps in the same style</b></summary>
 
-Dolphin has its own folders and line icons, Firefox comes without ads and widgets, VLC has a wavy progress bar, Neovim is set up for web development, and btop and htop follow the colors.
+Dolphin has its own folders and line icons, Firefox comes without ads and widgets, VLC has a wavy progress bar, Neovim is set up for web development with completion, tests and a debugger, and btop and htop follow the colors.
 
 | Firefox | Neovim |
 | :---: | :---: |

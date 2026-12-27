@@ -1,5 +1,19 @@
 # Changes
 
+## Unreleased
+
+### New
+- **Wallpaper styles**: your wallpaper made of characters (ASCII art), Pac-Man and ghosts, dots, pixels, bricks, dither, lines or diamonds. Choose the size, and the colors of the picture, of the theme or a single one. It works for moving wallpapers and transitions as well. Under Wallpapers > Style.
+- **A debugger in Neovim** for JavaScript, TypeScript, Dart, Rust and C, and for Python, PHP and Go after one install that it names. `F9` sets a stop, `F5` starts, the arrow keys step, and the values stand beside the code.
+- **A new start page in Neovim** with Rara, your last files on the keys 1 to 5, and Pac-Man.
+
+### Better
+- **Completion in Neovim** also comes up while you type a command or a search, and the arrow keys choose in every list.
+- **Neovim shows its keys**: press Space and wait. New are keys for tests, Git, switches, scripts of the project and running the open file.
+- **Neovim's colors follow** a theme you chose while it was closed. Its status line is square.
+- **Neovim's config is in small files**, one for each subject. Your own things go in `lua/custom/`, which updates leave alone.
+- **Dolphin floats in the middle** of the screen.
+
 ## 1.9.1
 
 ### Better

@@ -138,7 +138,9 @@ ShellRoot {
         function choose(path: string): void { Wallpapers.choose(path); }
         function hold(on: bool): void { Wallpapers.held = on; }
         function get(): string { return Wallpapers.picture(Wallpapers.current); }
-        function more(): void { Shell.wallsPage = 1; Shell.walls = true; }
+        function style(name: string): void { Config.s.wallStyle = name === "none" ? "" : name; }
+        function styles(): void { Shell.wallsPage = 1; Shell.walls = true; }
+        function more(): void { Shell.wallsPage = 2; Shell.walls = true; }
     }
     IpcHandler {
         target: "dashboard"

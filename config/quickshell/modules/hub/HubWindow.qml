@@ -35,7 +35,8 @@ FloatingWindow {
     ]
     readonly property var tools: [
         { name: "Wallpaper", icon: "wallpaper", find: "background picture", go: () => Shell.launcher(">wallpaper ") },
-        { name: "More wallpapers", icon: "travel_explore", find: "download bank jakoolit", go: () => { Shell.wallsPage = 1; Shell.walls = true; } },
+        { name: "Wallpaper style", icon: "grid_view", find: "ascii art characters dots pixels bricks dither pacman", go: () => { Shell.wallsPage = 1; Shell.walls = true; } },
+        { name: "More wallpapers", icon: "travel_explore", find: "download bank jakoolit", go: () => { Shell.wallsPage = 2; Shell.walls = true; } },
         { name: "Screenshot", icon: "screenshot_region", find: "capture area", go: () => Shell.shot("area") },
         { name: "Record", icon: "videocam", find: "video screen", go: () => Shell.shot("record") },
         { name: "Text from screen", icon: "document_scanner", find: "ocr copy", go: () => Shell.shot("text") },

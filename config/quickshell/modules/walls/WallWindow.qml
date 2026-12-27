@@ -7,6 +7,7 @@ import qs.components
 import qs.services
 import qs.modules.apps
 import qs.modules.settings
+import qs.modules.background
 
 // Wallpapers: your own, and more to download from JaKooLit's Wallpaper-Bank (scripts/walls.py)
 AppWindow {
@@ -23,17 +24,17 @@ AppWindow {
     readonly property var picked: bank.filter(w => chosen[w.path] && !w.have)
     readonly property string script: Quickshell.shellPath("scripts/walls.py")
     page: Shell.wallsPage
-    pages: [{ name: "Yours", icon: "photo_library", body: mine }, { name: "Get more", icon: "travel_explore", body: more }]
+    pages: [{ name: "Yours", icon: "photo_library", body: mine }, { name: "Style", icon: "grid_view", body: style }, { name: "Get more", icon: "travel_explore", body: more }]
     mood: part >= 0 ? "work" : trouble ? "worry" : news ? "happy" : "idle"
-    says: trouble || (part >= 0 ? "Carrying the posters in" : news || (page === 0 ? "Pick one and I hang it up right away." : "These come from JaKooLit's Wallpaper-Bank. The pictures belong to the people who made them."))
-    onPageChanged: { trouble = ""; if (page === 1 && !bank.length) book.running = true; if (page === 0) Wallpapers.refresh(); }
-    Component.onCompleted: { Wallpapers.refresh(); if (page === 1) book.running = true; }
+    says: trouble || (part >= 0 ? "Carrying the posters in" : news || (page === 0 ? "Pick one and I hang it up right away." : page === 1 ? "The same poster, but made of something else." : "These come from JaKooLit's Wallpaper-Bank. The pictures belong to the people who made them."))
+    onPageChanged: { trouble = ""; if (page === 2 && !bank.length) book.running = true; if (page === 0) Wallpapers.refresh(); }
+    Component.onCompleted: { Wallpapers.refresh(); if (page === 2) book.running = true; }
     Process { id: book; command: ["python3", "-I", win.script, "catalog"]; stdout: StdioCollector { onStreamFinished: { try { const d = JSON.parse(text); if (Array.isArray(d)) win.bank = d; else win.trouble = d.error; } catch (e) {} } } }
     property var asked: ({})
     property var found: ({})
     Process {
         id: peek
-        running: win.page === 1
+        running: win.page === 2
         stdinEnabled: true
         command: ["setpriv", "--pdeathsig", "TERM", "python3", "-I", win.script, "thumbs"]
         stdout: SplitParser { onRead: line => { try { const r = JSON.parse(line); win.found[r.path] = r.small || "none"; gather.restart(); } catch (e) {} } }
@@ -56,8 +57,8 @@ AppWindow {
     }
     function human(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.max(1, Math.round(b / 1e6)) + " MB"; }
     heading: [
-        Label { visible: win.page === 1 && win.picked.length > 0 && win.part < 0; height: 34; verticalAlignment: Text.AlignVCenter; text: `${win.picked.length} chosen, ${win.human(win.picked.reduce((n, w) => n + w.size, 0))}`; color: Theme.variant },
-        Btn { visible: win.page === 1 && (win.picked.length > 0 || win.part >= 0); main: win.part < 0; icon: win.part >= 0 ? "close" : "download"; word: win.part >= 0 ? `Stop, ${Math.round(win.part * 100)}%` : "Download"; onClicked: { if (win.part >= 0) { load.running = false; book.running = true; return; } win.news = win.trouble = ""; win.part = 0; load.command = ["setpriv", "--pdeathsig", "TERM", "python3", "-I", win.script, "get", ...win.picked.map(w => w.path)]; load.running = true; } },
+        Label { visible: win.page === 2 && win.picked.length > 0 && win.part < 0; height: 34; verticalAlignment: Text.AlignVCenter; text: `${win.picked.length} chosen, ${win.human(win.picked.reduce((n, w) => n + w.size, 0))}`; color: Theme.variant },
+        Btn { visible: win.page === 2 && (win.picked.length > 0 || win.part >= 0); main: win.part < 0; icon: win.part >= 0 ? "close" : "download"; word: win.part >= 0 ? `Stop, ${Math.round(win.part * 100)}%` : "Download"; onClicked: { if (win.part >= 0) { load.running = false; book.running = true; return; } win.news = win.trouble = ""; win.part = 0; load.command = ["setpriv", "--pdeathsig", "TERM", "python3", "-I", win.script, "get", ...win.picked.map(w => w.path)]; load.running = true; } },
         Btn { visible: win.page === 0; icon: "folder_open"; word: "Folder"; onClicked: Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1"; exec gio open "$1"', "sh", Wallpapers.folder]) }
     ]
     component Poster: Item {
@@ -98,6 +99,52 @@ AppWindow {
             model: Wallpapers.sorted(Array.from(Config.s.wallPins))
             delegate: Poster { required property string modelData; width: g0.cellWidth; height: g0.cellHeight; source: Wallpapers.url(Wallpapers.small(modelData)); film: Wallpapers.moves(modelData); pin: Wallpapers.pinned(modelData); on: modelData === Wallpapers.current; name: modelData.split("/").pop().replace(/\.\w+$/, ""); onClicked: Wallpapers.choose(modelData) }
             Column { visible: g0.count === 0; anchors.centerIn: parent; spacing: 14; Label { anchors.horizontalCenter: parent.horizontalCenter; text: "No pictures yet"; color: Theme.dim } Btn { main: true; icon: "travel_explore"; word: "Get some"; onClicked: win.page = 1 } }
+        }
+    }
+    Component {
+        id: style
+        Flickable {
+            id: sheet
+            clip: true; boundsBehavior: Flickable.StopAtBounds; contentHeight: col.height
+            readonly property real cell: (width - 24) / 3
+            Column {
+                id: col
+                width: parent.width; spacing: 14
+                Group {
+                    width: parent.width
+                    SetSlider { title: "Size"; note: "Small shows more of the picture, large more of the style"; key: "wallCell"; from: 8; to: 32; step: 2; show: v => v + " px" }
+                    SetChoice { title: "Colors"; key: "wallInk"; options: [{ name: "Picture", value: "picture" }, { name: "Theme", value: "theme" }, { name: "One color", value: "mono" }] }
+                }
+                Grid {
+                    columns: 3; spacing: 12
+                    Repeater {
+                        model: [{ id: "", name: "As it is", note: "The picture itself" }, ...WallStyles.list]
+                        Item {
+                            id: card
+                            required property var modelData
+                            readonly property bool on: Config.s.wallStyle === modelData.id
+                            width: sheet.cell; height: width * 9 / 16 + 46
+                            ClippingRectangle {
+                                id: view
+                                width: parent.width; height: width * 9 / 16; radius: card.on ? 28 : 18; color: Theme.card
+                                Behavior on radius { Anim { type: Anim.FastSpatial } }
+                                // as on the screen, only smaller
+                                Image {
+                                    anchors.fill: parent; source: Wallpapers.url(Wallpapers.small(Wallpapers.current)); sourceSize.width: 640
+                                    fillMode: Image.PreserveAspectCrop; asynchronous: true
+                                    readonly property real unit: Math.max(7, Config.s.wallCell * 0.6)
+                                    layer { enabled: card.modelData.id !== ""; smooth: true; textureSize: WallStyles.layerSize(card.modelData.id, unit, width, height); effect: StyledLayer { kind: card.modelData.id; unit: Math.max(7, Config.s.wallCell * 0.6) } }
+                                }
+                            }
+                            Rectangle { anchors { fill: view; margins: -4 } visible: card.on; radius: 32; color: "transparent"; border { width: 3; color: Theme.accent } }
+                            Label { id: called; anchors { top: view.bottom; topMargin: 8 } x: 6; text: card.modelData.name; bold: true; color: card.on ? Theme.accent : Theme.text }
+                            Label { anchors.top: called.bottom; x: 6; width: parent.width - 12; elide: Text.ElideRight; text: card.modelData.note; color: Theme.dim; font.pixelSize: Theme.px(12) }
+                            MouseArea { readonly property bool navStop: true; readonly property int navRadius: 22; function press() { clicked(null); } anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Config.s.wallStyle = card.modelData.id }
+                        }
+                    }
+                }
+                Item { width: 1; height: 4 }
+            }
         }
     }
     Component {
