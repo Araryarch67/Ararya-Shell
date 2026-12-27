@@ -1,6 +1,6 @@
 # Changes
 
-## Next
+## 1.11.1
 
 ### Better
 - **One window for choosing files**: Ararya Game, Runner, Emulator, Assistant, Dev, Backup, Phone, Updates and the settings now ask with the same window as your apps, with places, recent files, search and pictures. Before, a plain gray one came up.
