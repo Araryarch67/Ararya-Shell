@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Dialogs
 import Quickshell
 import qs.config
 import qs.components
@@ -7,6 +6,7 @@ import qs.services
 import qs.modules.apps
 import qs.modules.disks
 import qs.modules.settings
+import qs.modules.dialogs
 
 // Ararya Backup: your files on another disk, and a way to get them back
 AppWindow {

@@ -7,7 +7,7 @@ import qs.components
 import qs.modules.settings
 import qs.services
 
-// Choose files or a folder, or say where to save. Type to search; a path that starts with / or ~ is opened.
+// For apps (Dialogs.qml) and for our own windows (FileDialog.qml): choose files or a folder, or say where to save. Type to search; a path that starts with / or ~ is opened.
 FloatingWindow {
     id: win
     property var q: ({})
@@ -54,7 +54,9 @@ FloatingWindow {
         if (lately) return l;
         return l.map((i, n) => [i, n]).sort(([a, x], [b, y]) => (b[1] === "d") - (a[1] === "d") || (by === "date" ? b[3] - a[3] : by === "size" ? b[2] - a[2] : 0) || order(a[0], b[0]) || x - y).map(p => p[0]);
     }
-    readonly property bool taken: save && name.text !== "" && items.some(i => i[0] === name.text.trim())
+    // the name it gets, with the ending the asking window wants
+    readonly property string called: { const n = name.text.trim(); return n && q.suffix && !n.includes(".") ? n + "." + q.suffix : n; }
+    readonly property bool taken: save && called !== "" && items.some(i => i[0] === called)
     readonly property bool ready: save ? name.text.trim() !== "" && !/^\.{1,2}$|\//.test(name.text.trim()) && !lately && writable : folders ? here !== "" : picked.length > 0 || aim !== ""
 
     Component.onCompleted: {
@@ -97,7 +99,7 @@ FloatingWindow {
         if (aim && !(save && name.activeFocus)) { open(aim); return; }
         if (!ready) return;
         if (taken && !sure) { sure = true; return; }
-        const files = save ? [(here === "/" ? "" : here) + "/" + name.text.trim()] : folders && !picked.length ? [here] : picked;
+        const files = save ? [(here === "/" ? "" : here) + "/" + called] : folders && !picked.length ? [here] : picked;
         answer({ files, filter, choices: extra.answer });
     }
 
@@ -155,7 +157,7 @@ FloatingWindow {
 
         // title, search and view
         Column {
-            x: 236; y: 18; width: 330
+            x: 236; y: 18; width: parent.width - 640
             Label { width: parent.width; elide: Text.ElideRight; bold: true; font.pixelSize: Theme.px(21); text: win.title }
             Label { width: parent.width; elide: Text.ElideRight; color: Theme.dim; font.pixelSize: Theme.px(12); text: win.q.app ? "For " + win.q.app : "An app asks for this" }
         }

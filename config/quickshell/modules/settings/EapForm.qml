@@ -1,8 +1,8 @@
 import QtQuick
-import QtQuick.Dialogs
 import qs.config
 import qs.components
 import qs.services
+import qs.modules.dialogs
 
 // Campus and company networks. An account and a password are enough for most; everything else is under "More options".
 Column {

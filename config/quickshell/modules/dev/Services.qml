@@ -1,11 +1,11 @@
 import QtQuick
-import QtQuick.Dialogs
 import Quickshell
 import qs.config
 import qs.components
 import qs.services
 import qs.modules.disks
 import qs.modules.settings
+import qs.modules.dialogs
 
 // Databases, caches, search, programs of your own, groups and cron jobs
 Item {

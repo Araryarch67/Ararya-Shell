@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What is in a folder (JSON).  files.py list PATH | mkdir PATH"""
+"""What is in a folder (JSON).  files.py list PATH | mkdir PATH | places"""
 import hashlib, json, os, sys
 from urllib.parse import quote
 
@@ -13,6 +13,10 @@ def thumb(path):
     return next((p for s in ("large", "x-large", "normal") if os.path.exists(p := os.path.join(CACHE, s, name))), "")
 
 
+if sys.argv[1] == "places":
+    sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    from parts.places import places, recent
+    sys.stdout.write(json.dumps({"places": places(), "recent": recent()})); sys.exit()
 what, path = sys.argv[1], os.path.abspath(os.path.expanduser(sys.argv[2]))
 out = {"path": path, "items": [], "error": ""}
 try:

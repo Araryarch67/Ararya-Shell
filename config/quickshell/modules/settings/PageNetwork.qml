@@ -1,9 +1,9 @@
 import QtQuick
-import QtQuick.Dialogs
 import Quickshell
 import qs.config
 import qs.components
 import qs.services
+import qs.modules.dialogs
 
 Column {
     id: root

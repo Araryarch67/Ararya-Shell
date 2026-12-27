@@ -1,10 +1,10 @@
 import QtQuick
-import QtQuick.Dialogs
 import Quickshell
 import Quickshell.Io
 import qs.config
 import qs.components
 import qs.services
+import qs.modules.dialogs
 
 // Folders of other computers, and yours for them (scripts/folders.py)
 Column {

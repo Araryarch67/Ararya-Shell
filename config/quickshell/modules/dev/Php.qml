@@ -1,11 +1,11 @@
 import QtQuick
-import QtQuick.Dialogs
 import Quickshell
 import qs.config
 import qs.components
 import qs.services
 import qs.modules.disks
 import qs.modules.settings
+import qs.modules.dialogs
 
 // PHP versions and limits, the folders with sites, the certificate
 Flickable {

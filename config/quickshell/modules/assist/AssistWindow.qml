@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Dialogs
 import Quickshell
 import Quickshell.Io
 import qs.config
@@ -7,6 +6,7 @@ import qs.components
 import qs.services
 import qs.modules.auth
 import qs.modules.settings
+import qs.modules.dialogs
 
 // Ararya Assistant: an AI you choose reads the logs and says what is wrong. scripts/assist.py does the talking and decides what may be read
 FloatingWindow {

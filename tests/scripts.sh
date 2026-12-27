@@ -162,6 +162,10 @@ assert ["still"] + moves[1:] == re.findall(r"\d (\w+)", re.search(r"float motion
 assert (d / "style.frag.qsb").stat().st_size > 5000
 X
 
+echo "== choosing files"
+! grep -rln 'QtQuick.Dialogs' "$S/../modules" && ok "every window asks with our own file window" || no "the plain file window of Qt is back"
+mkdir -p "$T/pick/Stuff"; HOME=$T/pick python3 -I "$S/files.py" places | val 'd["places"][0]["path"].endswith("/pick") and d["places"][-1]["path"] == "/" and d["recent"] == []' | grep -q True && ok "places to start from" || no "places"
+
 echo "== Neovim"
 N=${NVIM_CONFIG:-$S/../../nvim}
 if command -v nvim >/dev/null && [ -d "$N" ]; then

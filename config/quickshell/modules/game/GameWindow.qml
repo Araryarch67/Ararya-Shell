@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Dialogs
 import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
@@ -8,6 +7,7 @@ import qs.components
 import qs.services
 import qs.modules.apps
 import qs.modules.settings
+import qs.modules.dialogs
 
 // Ararya Game: games of every shop in one place, how each one runs, builds of Proton, GameMode and MangoHud (scripts/game.py)
 AppWindow {

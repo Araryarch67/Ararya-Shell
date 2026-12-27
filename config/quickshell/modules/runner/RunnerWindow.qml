@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Dialogs
 import Quickshell
 import Quickshell.Io
 import qs.config
@@ -8,6 +7,7 @@ import qs.services
 import qs.modules.apps
 import qs.modules.auth
 import qs.modules.settings
+import qs.modules.dialogs
 
 // Ararya Runner: a double click on an .exe, .msi, .apk or .dmg ends up here (scripts/runner.py)
 AppWindow {
