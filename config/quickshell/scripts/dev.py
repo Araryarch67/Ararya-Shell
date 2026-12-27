@@ -41,7 +41,7 @@ def servers():
 
 
 def projects():
-    import web
+    from parts.web import projects as web
     found = []
     def walk(d, deep):
         try: kids = [e for e in os.scandir(d) if e.is_dir(follow_symlinks=False)]
@@ -74,14 +74,14 @@ def about(p):
             "remote": bool(git("remote")) if has else False, "copies": max(0, len(trees) - 1) if trees and trees[0] == str(p) else 0, "size": int(size[0]) if size else 0,
             "runs": [f"{s['app']} on {s['port']}" for s in servers() if s["dir"] and (Path(s["dir"]) == p or p in Path(s["dir"]).parents)]}
 def trash(p):
-    import web
-    s = next((s for s in web.found(web.load()).values() if s["dir"] and Path(s["dir"]).resolve() == p), None)
-    if s: web.onoff(False, s["name"])
+    from parts.web import config, power, projects as web
+    s = next((s for s in web.found(config.load()).values() if s["dir"] and Path(s["dir"]).resolve() == p), None)
+    if s: power.onoff(False, s["name"])
     if r := about(p)["runs"]: raise ValueError("Still running in it: " + ", ".join(r) + ". Stop that first, under Open ports")
-    if s and not s["linked"]: web.remove(s["name"]); return
+    if s and not s["linked"]: power.remove(s["name"]); return
     r = subprocess.run(["gio", "trash", str(p)], capture_output=True, text=True)
     if r.returncode: raise ValueError("It could not be moved to the Trash: " + r.stderr.strip()[:200])
-    if s: web.remove(s["name"])                # and off the list of sites
+    if s: power.remove(s["name"])                # and off the list of sites
 
 
 if sys.argv[1:2] in (["about"], ["trash"]) and len(sys.argv) == 3:

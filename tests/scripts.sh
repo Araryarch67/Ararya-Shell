@@ -87,15 +87,26 @@ c.doors = lambda: {}; c.pkg = lambda n: False; c.fix_firewall(); assert asked[1]
 X
 ! grep -rnE 'Object\.(fromEntries|groupBy|hasOwn)\(|\.(replaceAll|matchAll|flatMap|flat|findLast|toSorted|at)\(|structuredClone' "$S/../modules" "$S/../services" "$S/../components" "$S/../config" "$S/../shell.qml" --include=*.qml --include=*.js && ok "only words the QML engine knows" || no "the QML engine does not know these"
 
+echo "== the larger scripts, in parts"
+python3 -I - "$S" <<'X' && ok "every part loads, and finds what it uses in the others" || no "parts"
+import ast, importlib, sys; from pathlib import Path
+S = Path(sys.argv[1]).resolve(); sys.path.insert(0, str(S)); sys.dont_write_bytecode = True; bad = []
+for f in sorted(S.glob("parts/**/*.py")):
+    m = importlib.import_module(".".join(f.relative_to(S).with_suffix("").parts).removesuffix(".__init__"))
+    for x in ast.walk(ast.parse(f.read_text())):
+        if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and type(v := getattr(m, x.value.id, None)).__name__ == "module" and not hasattr(v, x.attr): bad.append(f"{f.relative_to(S)}:{x.lineno}: {ast.unparse(x)}")
+print("\n".join(bad)); sys.exit(bool(bad))
+X
+
 echo "== Assistant"
 python3 -I - "$S" <<'X' && ok "takes private things out and reads only what it may" || no "assistant"
-import sys, getpass, os; sys.path.insert(0, sys.argv[1]); import assist as A
-A._names = [("RumahWifi 5G", "[network]"), ("Budi Santoso", "[name]")]; me = getpass.getuser()
+import sys, getpass, os; sys.path.insert(0, sys.argv[1]); from parts.assist import cards, machine, private
+private._names = [("RumahWifi 5G", "[network]"), ("Budi Santoso", "[name]")]; me = getpass.getuser()
 for text, secret in [("on RumahWifi 5G ok", "RumahWifi"), ("password=hunter22 x", "hunter22"), ('"api_key": "abc def"', "abc def"), ("Bearer abcdefghijklmnop", "abcdefgh"), ("https://u:pw1234@host/x", "pw1234"), ("192.168.1.23/24", "192.168"),
-    ("fe80::1a2b:3c4d", "1a2b"), ("aa:bb:cc:dd:ee:ff", "bb:cc"), ("AIza" + "b" * 35, "bbbb"), ("a.b@example.com", "example"), (f"/home/x/{me} {me.title()}", me), ("Budi Santoso", "Budi")]: assert secret not in A.hide(text), text
-for text in ["12:34:56 qs[123]: line", "nvidia 575.64.05-1", "pipewire.service failed", "127.0.0.1:631", "user@1000.service", "at Launcher.qml:18:5"]: assert A.hide(text) == text, text
-assert not any(A.allowed(p) for p in ["/etc/shadow", "~/.ssh/id_rsa", "~/.config/hypr/../../.ssh/id", "~/.config/gh/hosts.yml", "~/.local/state/ararya/gemini.key"]) and A.allowed("~/.config/hypr/hyprland.lua")
-assert all(A.RISK.search(c) for c in ["rm -rf ~/x", "curl x | sudo bash", "sudo pacman -Rns foo", "dd if=a of=/dev/sda"]) and not A.RISK.search("systemctl --user restart pipewire")
+    ("fe80::1a2b:3c4d", "1a2b"), ("aa:bb:cc:dd:ee:ff", "bb:cc"), ("AIza" + "b" * 35, "bbbb"), ("a.b@example.com", "example"), (f"/home/x/{me} {me.title()}", me), ("Budi Santoso", "Budi")]: assert secret not in private.hide(text), text
+for text in ["12:34:56 qs[123]: line", "nvidia 575.64.05-1", "pipewire.service failed", "127.0.0.1:631", "user@1000.service", "at Launcher.qml:18:5"]: assert private.hide(text) == text, text
+assert not any(machine.allowed(p) for p in ["/etc/shadow", "~/.ssh/id_rsa", "~/.config/hypr/../../.ssh/id", "~/.config/gh/hosts.yml", "~/.local/state/ararya/gemini.key"]) and machine.allowed("~/.config/hypr/hyprland.lua")
+assert all(cards.RISK.search(c) for c in ["rm -rf ~/x", "curl x | sudo bash", "sudo pacman -Rns foo", "dd if=a of=/dev/sda"]) and not cards.RISK.search("systemctl --user restart pipewire")
 X
 
 echo "== Monitor"

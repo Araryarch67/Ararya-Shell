@@ -102,12 +102,12 @@ mkdir -p "$T/dev"; ln -s /usr/bin/* "$T/dev/" 2>/dev/null || true; rm -f "$T/dev
     [ "$(code /)" = 200 ] && [ "$(code /dump.sql)$(code /wp-config.php.bak)$(code /.env)$(code /DUMP.SQL)" = 404404404404 ] && [ "$(c -o /dev/null -w '%{http_code}' http://shop.localhost:8480/dump.sql)" = 200 ] && ok "a shared site keeps copies of databases and settings to itself" || no "shared secrets"
     w halt shop share > /dev/null; rm "$HOME"/Sites/shop/{dump.sql,wp-config.php.bak}; unset ARARYA_DEV_BIN
 python3 -I - "$S" <<'P' && ok "a backup that does not go in leaves the database as it was, and one odd name does not stop the others" || no "restore"
-import sys, types; sys.path.insert(0, sys.argv[1]); import web
+import sys, types; sys.path.insert(0, sys.argv[1]); from parts.web import backups, base as web, databases, systemd
 from pathlib import Path
-at = web.DATA / "backups"; at.mkdir(parents=True, exist_ok=True); now = {"my-app": "new", "a;b": "x"}; web.active = lambda *a: a
+at = web.DATA / "backups"; at.mkdir(parents=True, exist_ok=True); now = {"my-app": "new", "a;b": "x"}; systemd.active = lambda *a: a
 (at / "my-app-20260101-000000.mariadb.sql").write_text("old"); (at / "my-app-20260102-000000.mariadb.sql").write_text("broken")
-web.databases = lambda k: [{"name": n} for n in now] if k == "mariadb" else []
-def dump(k, n): web.known(n); f = at / f"{n}-20260201-000000.{k}.sql"; f.write_text(now[n]); return f
+databases.databases = lambda k: [{"name": n} for n in now] if k == "mariadb" else []
+def dump(k, n): databases.known(n); f = at / f"{n}-20260201-000000.{k}.sql"; f.write_text(now[n]); return f
 def sql(k, s, db="", raw=False, stdin=None):
     if raw:
         t = stdin.read().decode()
@@ -115,20 +115,20 @@ def sql(k, s, db="", raw=False, stdin=None):
         now[db] = t
     elif s.startswith("DROP"): now.pop(s.split("`")[1], None)
     elif s.startswith("CREATE"): now[s.split("`")[1]] = ""
-web.backup, web.sql = dump, sql
-web.undo("my-app-20260101-000000.mariadb.sql"); assert now["my-app"] == "old"
-try: web.undo("my-app-20260102-000000.mariadb.sql"); assert 0
+backups.backup, databases.sql = dump, sql
+backups.undo("my-app-20260101-000000.mariadb.sql"); assert now["my-app"] == "old"
+try: backups.undo("my-app-20260102-000000.mariadb.sql"); assert 0
 except web.Stop: assert now["my-app"] == "old", now
-try: web.backups(); assert 0
+try: backups.backups(); assert 0
 except web.Stop as e: assert "1 kept" in str(e) and "a;b" in str(e), e
-try: web.undo("../x"); assert 0
+try: backups.undo("../x"); assert 0
 except web.Stop: pass
 for f in at.glob("my-app*"): f.unlink()
 P
 python3 -I - "$S" <<'P' && ok "Apache and nginx: a shared site has its own door, and an unknown name leads nowhere" || no "doors"
-import sys; sys.path.insert(0, sys.argv[1]); import web
-c = web.load(); c["sites"].update({"shop": {"server": "apache", "share": 8500, "with": ["share"]}}); a = web.apache(c); c["sites"]["shop"]["server"] = "nginx"; n = web.nginx(c)
-assert "Listen 127.0.0.1:13500" in a and "127.0.0.1:13500>" in a and a.index("nothing.invalid") < a.index("shop.localhost") and "listen 127.0.0.1:13500 default_server" in n and "reverse_proxy 127.0.0.1:13500" in web.caddyfile(c, False)
+import sys; sys.path.insert(0, sys.argv[1]); from parts.web import config, rules
+c = config.load(); c["sites"].update({"shop": {"server": "apache", "share": 8500, "with": ["share"]}}); a = rules.apache(c); c["sites"]["shop"]["server"] = "nginx"; n = rules.nginx(c)
+assert "Listen 127.0.0.1:13500" in a and "127.0.0.1:13500>" in a and a.index("nothing.invalid") < a.index("shop.localhost") and "listen 127.0.0.1:13500 default_server" in n and "reverse_proxy 127.0.0.1:13500" in rules.caddyfile(c, False)
 P
 for k in apache nginx; do
     [ "$(j "s['$k']")" = True ] || { echo "skip $k is not installed"; continue; }
