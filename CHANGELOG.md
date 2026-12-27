@@ -1,6 +1,6 @@
 # Changes
 
-## Next
+## 1.12.0
 
 ### New
 - **Name and picture of every game** in Ararya Game, also of those from Steam and other shops: open a game and press a pencil. A picture can be a cover, an icon or the icon inside a Windows program, and one click brings back what the shop says.
