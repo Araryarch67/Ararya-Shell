@@ -114,6 +114,8 @@ AppWindow {
                     width: parent.width
                     SetSlider { title: "Size"; note: "Small shows more of the picture, large more of the style"; key: "wallCell"; from: 8; to: 32; step: 2; show: v => v + " px" }
                     SetChoice { title: "Colors"; key: "wallInk"; options: [{ name: "Picture", value: "picture" }, { name: "Theme", value: "theme" }, { name: "One color", value: "mono" }] }
+                    SetChoice { title: "Animation"; key: "wallMove"; options: [{ name: "Off", value: "none" }, { name: "Twinkle", value: "twinkle" }, { name: "Rain", value: "rain" }, { name: "Wave", value: "wave" }] }
+                    SetSlider { visible: Config.s.wallMove !== "none"; title: "Speed"; note: Config.calm ? "Motion is reduced in the settings, so it stands still" : Config.s.wallBattery ? "Stands still behind a full screen and on battery" : "Stands still behind a full screen"; key: "wallPace"; from: 0.25; to: 2; step: 0.25; show: v => v + "x" }
                 }
                 Grid {
                     columns: 3; spacing: 12

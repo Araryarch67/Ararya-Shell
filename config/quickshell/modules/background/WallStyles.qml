@@ -11,6 +11,8 @@ Singleton {
         { id: "lines", name: "Lines", note: "Thick where it is light" }, { id: "diamonds", name: "Diamonds", note: "Cut and set" }
     ]
     readonly property var ids: list.map(s => s.id)
+    // how it moves, in the order of style.frag
+    readonly property var motions: ["none", "twinkle", "rain", "wave"]
     // columns and rows for a surface; characters are twice as high as wide
     function grid(kind, unit, w, h) {
         const u = Math.max(4, unit) * (kind === "arcade" ? 1.35 : kind === "bricks" ? 1.25 : 1);

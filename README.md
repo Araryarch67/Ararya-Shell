@@ -51,7 +51,7 @@ The theme behind it is an arcade after closing time: Pac-Man shows your workspac
 
 - **Colors from your wallpaper** in ten styles, or one of 15 fixed themes: Catppuccin, Everblush, Everforest, Gruvbox, Tokyo Night, Nord, Rosé Pine, Dracula, Kanagawa and One Dark.
 - **Four bar layouts**: left, bottom, right and top. Panels and notifications follow.
-- **Wallpaper styles**: any wallpaper as ASCII art, Pac-Man, dots, pixels, bricks, dither, lines or diamonds, in its own colors or those of the theme.
+- **Wallpaper styles**: any wallpaper as ASCII art, Pac-Man, dots, pixels, bricks, dither, lines or diamonds, in its own colors or those of the theme. It can move too: twinkle, rain or wave.
 - **Moving wallpapers** from videos and GIFs, which pause behind a full screen, while locked and on battery.
 - **Audio visualizer**, mouse cursors, fonts, and a switch that reduces motion.
 

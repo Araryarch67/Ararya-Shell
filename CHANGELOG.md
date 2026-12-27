@@ -1,5 +1,13 @@
 # Changes
 
+## Next
+
+### New
+- **Wallpaper styles move**: characters, Pac-Man, dots, bricks and all the others can twinkle, fall like rain or go in waves, at the speed you like. They stand still behind a full screen, while locked, on battery and with reduced motion. Choose it, or turn it off, under Wallpapers > Style.
+
+### Fixed
+- **Moving wallpapers** stand still behind a full screen also when the sound bars are off. Before, they could go on playing where nobody saw them.
+
 ## 1.10.0
 
 ### New

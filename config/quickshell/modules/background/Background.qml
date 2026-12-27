@@ -63,7 +63,7 @@ PanelWindow {
         id: scene
         readonly property string style: WallStyles.ids.includes(Config.s.wallStyle) ? Config.s.wallStyle : ""
         anchors.fill: parent
-        layer { enabled: style !== ""; smooth: true; textureSize: WallStyles.layerSize(style, Config.s.wallCell, width, height); effect: StyledLayer {} }
+        layer { enabled: style !== ""; smooth: true; textureSize: WallStyles.layerSize(style, Config.s.wallCell, width, height); effect: StyledLayer { awake: !Wallpapers.held && !win.full && !(Config.s.wallBattery && !Sys.plugged) } }
     }
     Wall { id: a; parent: scene }
     Wall { id: b; parent: scene }
@@ -95,6 +95,13 @@ PanelWindow {
     // the film of a moving wallpaper, over its still picture
     readonly property var screenNow: Hyprland.monitorFor(screen)
     readonly property bool full: screenNow?.activeWorkspace?.toplevels.values.some(w => w.lastIpcObject?.fullscreen > 1) ?? false
+    // what is known about the windows is as old as the last question, so ask again when it can have changed
+    Connections {
+        target: Hyprland
+        enabled: scene.style !== "" || Wallpapers.moves(win.current)
+        function onRawEvent(ev) { if (["fullscreen", "openwindow", "closewindow", "movewindowv2", "workspacev2"].includes(ev.name)) ask.restart(); }
+    }
+    Timer { id: ask; interval: 150; onTriggered: Hyprland.refreshToplevels() }
     readonly property string film: Wallpapers.lively(current) && !Config.calm && Wallpapers.moves(current) && still !== "" && shown.path === still && !run.running ? current : ""
     Loader {
         id: reel

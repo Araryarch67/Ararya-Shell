@@ -157,6 +157,8 @@ d = pathlib.Path(sys.argv[1]); src = (d / "style.frag").read_text()
 ids = re.findall(r'id: "(\w+)"', (d / "WallStyles.qml").read_text())
 named = re.findall(r"\d (\w+)", re.search(r"float look;\s*// (.*)", src)[1])
 assert ids == named and len(ids) > 7, (ids, named)
+moves = re.search(r"motions: \[(.*)\]", (d / "WallStyles.qml").read_text())[1].replace('"', "").split(", ")
+assert ["still"] + moves[1:] == re.findall(r"\d (\w+)", re.search(r"float motion;\s*// (.*)", src)[1]) and moves[0] == "none", moves
 assert (d / "style.frag.qsb").stat().st_size > 5000
 X
 

@@ -84,7 +84,7 @@ Column {
         }
         SetToggle { title: "Colors follow the wallpaper"; note: "Choosing a wallpaper also takes its colors. Off keeps your theme"; key: "wallColors" }
         SetToggle { title: "Moving wallpapers"; note: "Plays videos and GIFs without sound. Stands still behind a full screen and while locked"; key: "wallMotion" }
-        SetToggle { visible: Config.s.wallMotion; title: "Stand still on battery"; note: "Playing a video costs power"; key: "wallBattery" }
+        SetToggle { visible: Config.s.wallMotion || Config.s.wallStyle !== ""; title: "Stand still on battery"; note: "Moving wallpapers and styles cost power"; key: "wallBattery" }
         SetChoice {
             title: "Transition"; key: "wallEffect"
             options: [{ name: "Reveal", value: "reveal" }, { name: "Wave", value: "wave" }, { name: "Dissolve", value: "dissolve" }, { name: "Fade", value: "fade" }]
