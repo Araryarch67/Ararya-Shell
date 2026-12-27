@@ -5,6 +5,7 @@ require("load").all("parts.rules", {
     "fullscreen",
     "video",
     "dialogs",
+    "files",
     "games",
     "run",
     "shell",       -- the panels of the shell
