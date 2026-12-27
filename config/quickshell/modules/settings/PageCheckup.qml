@@ -54,7 +54,7 @@ Column {
             Label { width: parent.width; elide: Text.ElideRight; bold: true; font.pixelSize: Theme.px(19); color: Theme.selectedText; text: root.busy && !root.old.length ? "Looking..." : !root.bad.length ? "Everything looks fine" : root.bad.length === 1 ? "One thing needs you" : `${root.bad.length} things need you` }
             Label { width: parent.width; wrapMode: Text.Wrap; color: Theme.selectedText; opacity: 0.85; text: "Looks for what people run into most: screen sharing, sleep, sound, NVIDIA, passwords and more. Nothing changes until you press a button." }
         }
-        Row { id: acts; anchors { right: parent.right; rightMargin: 22; verticalCenter: parent.verticalCenter } spacing: 8; Btn { icon: "auto_awesome"; word: "Ask Gemini"; onClicked: Shell.help("Look over my setup: run the check-up, read the logs and tell me what really needs attention, most important first.") } Btn { main: true; icon: "refresh"; word: "Again"; onClicked: root.go() } }
+        Row { id: acts; anchors { right: parent.right; rightMargin: 22; verticalCenter: parent.verticalCenter } spacing: 8; Btn { icon: "auto_awesome"; word: "Ask the Assistant"; onClicked: Shell.help("Look over my setup: run the check-up, read the logs and tell me what really needs attention, most important first.") } Btn { main: true; icon: "refresh"; word: "Again"; onClicked: root.go() } }
     }
     component Line: Item {
         id: row

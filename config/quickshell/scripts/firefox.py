@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The look of Ararya Shell in Firefox: on FONT [clean] | off | state | gemini on | gemini off
 clean also puts away what has nothing to do with browsing: widgets, stories, ads, VPN, promotions, reports, and AI except the chatbot in the sidebar.
-gemini on | off installs the add-on in assets/firefox-gemini, our own Gemini in the sidebar, and puts away Firefox's chatbot. Asks for the
+gemini on | off installs the add-on in assets/firefox-gemini, our own AI chat in the sidebar, and puts away Firefox's chatbot. Asks for the
 password: Firefox on Arch takes add-ons without Mozilla's signature only from its own folder.
 Works in every Firefox profile. Your own userChrome.css, userContent.css and user.js stay, ours is added to them."""
 import io, json, os, re, shutil, signal, subprocess, sys, tempfile, time, zipfile
@@ -14,7 +14,7 @@ ROOTS = [Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "mozilla/
 OPEN, CLOSE = "// Ararya Shell: lets Firefox read chrome/userChrome.css", "// Ararya Shell: end"
 LOOK = {"toolkit.legacyUserProfileCustomizations.stylesheets": (True, False)}
 ADDON, FIREFOX = "browser/extensions/gemini@ararya.shell.xpi", Path("/usr/lib/firefox")
-# with our own Gemini, Firefox's chatbot goes. The first one makes Firefox look for add-ons in its folder at every start, not only after an update
+# with our own AI chat, Firefox's chatbot goes. The first one makes Firefox look for add-ons in its folder at every start, not only after an update
 OWN = {"extensions.startupScanScopes": (4, 0), "browser.ml.chat.enabled": (False, True), "browser.ml.chat.menu": (False, True), "browser.ml.chat.shortcuts": (False, True), "browser.ml.chat.page": (False, True), "browser.ai.control.sidebarChatbot": ("blocked", "available")}
 N, U = "browser.newtabpage.activity-stream.", "browser.urlbar."
 # what to set, and what Firefox has by itself, for putting it back

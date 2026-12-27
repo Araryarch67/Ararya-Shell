@@ -10,7 +10,7 @@ Column {
     id: root
     spacing: 18
     Component.onCompleted: Wallpapers.refresh()
-    // our Gemini in Firefox's sidebar: on, old, off, or none without Firefox
+    // our AI chat in Firefox's sidebar: on, old, off, or none without Firefox
     property string gemini: "none"
     readonly property string fox: Quickshell.shellPath("scripts/firefox.py")
     function setGemini(to) { if (!put.running) { put.command = ["python3", "-I", fox, "gemini", to]; put.running = true; } }
@@ -68,8 +68,8 @@ Column {
         SetToggle { visible: Config.s.firefox; title: "Only browsing"; note: "No widgets, news, ads, VPN offers or usage reports. Sync, translation and the chatbot in the sidebar stay. Website names are looked up at Cloudflare, encrypted"; key: "firefoxClean" }
         SetRow {
             visible: root.gemini !== "none"
-            title: "Gemini in the sidebar"
-            note: root.gemini === "old" ? "There is a new version of it" : "Our own chat, instead of Firefox's chatbot. Reads the page you have open when you ask something. Needs a free API key from Google. Start Firefox again to see it, then press Alt+G"
+            title: "AI chat in the sidebar"
+            note: root.gemini === "old" ? "There is a new version of it" : "Our own chat, instead of Firefox's chatbot. Reads the page you have open when you ask something. Needs a free API key for Google Gemini. Start Firefox again to see it, then press Alt+G"
             Row {
                 spacing: 10
                 Btn { visible: root.gemini === "old"; main: true; icon: "update"; word: "Update"; onClicked: root.setGemini("on") }

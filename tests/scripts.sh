@@ -149,7 +149,17 @@ export DBUS_SESSION_BUS_ADDRESS=unix:path=/nowhere       # its message comes aft
 echo '{"a": 1}' > "$q/settings.json"; XDG_RUNTIME_DIR=$T/run sh "$S/run.sh"; echo '{"a":' > "$q/settings.json"; XDG_RUNTIME_DIR=$T/run sh "$S/run.sh"
 grep -q '"a": 1' "$q/settings.json" && [ -e "$q/settings.json.broken" ] && ok "the last good ones come back" || no "settings"
 
-echo "== Gemini for Firefox"
+echo "== icons"
+XDG_DATA_HOME=$T/icondata python3 -I "$S/icons.py" >/dev/null && python3 -I - "$T/icondata/icons/Ararya" <<'X' && ok "small icons are lines on scaled screens too" || no "icons"
+import configparser, sys; from pathlib import Path
+D = Path(sys.argv[1]); c = configparser.ConfigParser(interpolation=None); c.optionxform = str; c.read(D / "index.theme"); h = c["Icon Theme"]
+assert all((D / d).is_dir() and d in c for d in (h["Directories"] + "," + h["ScaledDirectories"]).split(","))
+for k in (2, 3):
+    fits = [d for d in h["ScaledDirectories"].split(",") if c[d].getint("Scale") == k and c[d]["Context"] == "Places" and c[d].getint("MinSize") <= 22 <= c[d].getint("MaxSize")]
+    assert [(D / d).resolve().name for d in fits] == ["places-small"], fits
+X
+
+echo "== AI chat for Firefox"
 A=$S/../assets/firefox-gemini
 python3 -c 'import json,sys,os; m=json.load(open(sys.argv[1]+"/manifest.json")); sys.exit(not all(os.path.exists(sys.argv[1]+"/"+f) for f in [m["sidebar_action"]["default_panel"], m["browser_action"]["default_icon"], *m["background"]["scripts"]]))' "$A" && ok "its files are there" || no "manifest"
 python3 -I "$S/firefox.py" state | grep -q '"gemini"' && ok "Settings can ask for it" || no "state"

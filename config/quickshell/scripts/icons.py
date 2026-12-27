@@ -19,6 +19,7 @@ Example=folder
 FollowsColorScheme=true
 KDE-Extensions=.svg
 Directories=actions,places-menu,places-small,places,devices,mimetypes
+ScaledDirectories={scaled}
 
 [actions]
 Context=Actions
@@ -62,6 +63,8 @@ MinSize=8
 MaxSize=512
 Type=Scalable
 """
+# On a scaled screen the sidebar asks for 22 at twice the size. Without folders for that it gets the ones for 44: large colored folders, not lines
+PARTS, SCALES = re.search("^Directories=(.*)$", INDEX, re.M)[1].split(","), (2, 3)
 # the first match decides, on the name of the type and then on what it is generally
 KINDS = [
     (r"pdf|postscript|djvu", "picture_as_pdf"), (r"^font|x-font", "text_fields"), (r"iso9660|efi.iso|cd-image|raw-disk|-disk-image|qemu-disk|virtualbox-(vdi|vmdk|vhd)", "album"),
@@ -161,7 +164,11 @@ def main():
         of.setdefault(g, []).append(t)
     for g, n in of.items():
         put("mimetypes", f"ararya-{g}", n, svg(64, text, accent, sheet + shape(fill[g], 20, 24, 24, "ColorScheme-Accent")))
-    (new / "index.theme").write_text(INDEX.format(inherits=("Tela-circle-dark" if dark else "Tela-circle-light") + ",breeze-dark,breeze,Adwaita,hicolor"))
+    index = INDEX.format(scaled=",".join(f"{p}@{k}x" for k in SCALES for p in PARTS), inherits=("Tela-circle-dark" if dark else "Tela-circle-light") + ",breeze-dark,breeze,Adwaita,hicolor")
+    for k in SCALES:
+        for p in PARTS:
+            index += f"\n[{p}@{k}x]\n" + re.search(rf"\[{p}\]\n((?:.+\n)*)", INDEX)[1] + f"Scale={k}\n"; (new / f"{p}@{k}x").symlink_to(p)
+    (new / "index.theme").write_text(index)
     old = OUT.with_name(f".Ararya-old-{os.getpid()}")
     if OUT.is_symlink(): OUT.unlink()
     if OUT.exists(): OUT.rename(old)

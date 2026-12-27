@@ -6,7 +6,7 @@ const ASK = {
     short: ["Summarize", "Summarize the part I selected.", "Summarize this page."],
     other: ["Ask something else", "", ""],      // Firefox keeps the cursor in the page, so the first two need no typing
 };
-browser.menus.create({ id: "gemini", title: "Gemini", contexts: ["selection", "page"] });
+browser.menus.create({ id: "gemini", title: "Ask AI", contexts: ["selection", "page"] });
 for (const id in ASK) browser.menus.create({ id, parentId: "gemini", title: ASK[id][0], contexts: ["selection", "page"] });
 browser.menus.onClicked.addListener((info, tab) => {
     browser.sidebarAction.open();       // first, Firefox allows it only right after the click

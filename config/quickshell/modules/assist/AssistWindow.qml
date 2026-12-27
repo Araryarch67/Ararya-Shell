@@ -8,7 +8,7 @@ import qs.services
 import qs.modules.auth
 import qs.modules.settings
 
-// Ararya Assistant: Gemini, or a coding agent you have, reads the logs and says what is wrong. scripts/assist.py does the talking and decides what may be read
+// Ararya Assistant: an AI you choose reads the logs and says what is wrong. scripts/assist.py does the talking and decides what may be read
 FloatingWindow {
     id: win
     title: "Ararya Assistant"
@@ -42,7 +42,7 @@ FloatingWindow {
     function ago(t) { const d = new Date(t * 1000), n = new Date(), days = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000); return days <= 0 ? "Today" : days === 1 ? "Yesterday" : days < 7 ? "This week" : Qt.formatDate(d, "MMMM yyyy"); }
     function thousand(n) { return n < 1000 ? n : n < 1e6 ? (n / 1000).toFixed(n < 10000 ? 1 : 0) + "k" : (n / 1e6).toFixed(1) + "M"; }
     function took(m) { return [m.by + (m.account ? ", " + m.account : ""), m.model, m.in + m.out ? `${thousand(m.in)} tokens read, ${thousand(m.out)} written` : "", m.seconds + " s"].filter(x => x).join("  ·  "); }
-    readonly property string engineName: engines.find(e => e.id === engine)?.name ?? "Gemini"
+    readonly property string engineName: engines.find(e => e.id === engine)?.name ?? "AI"
     function use(e) { if (busy) return; if (!e.have) { Qt.openUrlExternally(e.site); return; } setup = false; tell({ engine: e.id }); if (e.id !== "gemini") choosing = false; }
     function take(e, a) { if (busy) return; setup = false; tell({ account: [e.id, a.id] }); }
     property bool busy: false
@@ -55,7 +55,7 @@ FloatingWindow {
     property string unsigned
     readonly property bool strange: ready && !google && key && account.in === false      // the agent is there, but nobody is signed in
     readonly property bool connect: ready && (!key || setup || strange)
-    readonly property string modelName: google ? models.find(m => m.id === model)?.name ?? (model || "Gemini") : engineName + (model ? ", " + (models.find(m => m.id === model)?.name ?? model) : "")
+    readonly property string modelName: google ? models.find(m => m.id === model)?.name ?? (model || engineName) : engineName + (model ? ", " + (models.find(m => m.id === model)?.name ?? model) : "")
     // conversations: looking in them, a new name, and taking back what was deleted
     property string query
     property var found: null
@@ -161,7 +161,7 @@ FloatingWindow {
     }
     Process { id: mend; property string title; onExited: code => { win.mark(win.fixing, code ? "failed" : "ran"); win.fixing = ""; if (!win.busy) win.tell({ repaired: title, ok: code === 0 }); } }
 
-    // Gemini's text in pieces: code in boxes, the rest as Markdown without HTML or pictures, so nothing is loaded from the internet
+    // The answer in pieces: code in boxes, the rest as Markdown without HTML or pictures, so nothing is loaded from the internet
     function pieces(s) {
         const out = []; let code = null;
         for (const l of s.split("\n")) {
@@ -451,7 +451,7 @@ FloatingWindow {
             visible: win.connect && (!win.strange || win.setup) && win.page === "chat"
             anchors { left: list.left; right: list.right; verticalCenter: list.verticalCenter; leftMargin: 90; rightMargin: 90 } spacing: 16
             Label { text: win.key ? "Your API key" : win.google && win.account.id ? "A key for " + win.account.name : win.google ? "Who should answer?" : win.engineName + " is not installed"; bold: true; font.pixelSize: Theme.px(26) }
-            Label { width: parent.width; wrapMode: Text.Wrap; color: Theme.variant; text: !win.google ? "Install it, or choose something else at the top right." : win.key || win.account.id ? "It is kept with your saved passwords." : "An agent you already have, with your own account there. Or Google Gemini with a key of your own, which is free and has a limit per day." }
+            Label { width: parent.width; wrapMode: Text.Wrap; color: Theme.variant; text: !win.google ? "Install it, or choose something else at the top right." : win.key || win.account.id ? "It is kept with your saved passwords." : "An AI you already have, with your own account there. Or an API key of your own." }
             Flow {
                 visible: !win.key; width: parent.width; spacing: 8
                 Repeater {
@@ -460,7 +460,7 @@ FloatingWindow {
                 }
             }
             Label { visible: !win.key; width: parent.width; wrapMode: Text.Wrap; color: Theme.dim; font.pixelSize: Theme.px(12); text: "They answer with your own account there. Here they have no shell and no files, only what the assistant may read." }
-            Label { visible: !win.key && win.google; text: "Or Gemini, with a key"; bold: true; font.pixelSize: Theme.px(16) }
+            Label { visible: !win.key && win.google; text: "Or use an API key"; bold: true; font.pixelSize: Theme.px(16) }
             Row {
                 visible: win.google; width: parent.width; spacing: 10
                 Field { id: secret; width: parent.width - save.width - 10; implicitHeight: 46; radius: 23; color: Theme.card; echoMode: TextInput.Password; hint: win.key ? "Paste a new key" : "Paste the key here"; wrong: win.refused !== ""; onSent: save.clicked() }
@@ -473,7 +473,7 @@ FloatingWindow {
                 Btn { visible: win.key && win.google; icon: "delete"; word: "Remove the key"; onClicked: { win.tell({ key: "" }); } }
                 Btn { visible: win.key; word: "Back"; onClicked: win.setup = false }
             }
-            Label { width: parent.width; wrapMode: Text.Wrap; color: Theme.dim; font.pixelSize: Theme.px(12); visible: win.google; text: "With a free key Google may use what you send to improve its products." }
+            Label { width: parent.width; wrapMode: Text.Wrap; color: Theme.dim; font.pixelSize: Theme.px(12); visible: win.google; text: "The key is for Google Gemini: free, with a limit per day. With a free key Google may use what you send to improve its products." }
         }
 
         Rectangle {

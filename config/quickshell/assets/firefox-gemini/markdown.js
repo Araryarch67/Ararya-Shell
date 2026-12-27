@@ -1,4 +1,4 @@
-// Gemini's answers as elements. Text only ever becomes text: no HTML from an answer is run, and pictures are links, so nothing loads by itself.
+// Answers as elements. Text only ever becomes text: no HTML from an answer is run, and pictures are links, so nothing loads by itself.
 "use strict";
 function el(tag, cls, ...kids) { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }
 function web(url) { try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? u.href : ""; } catch (e) { return ""; } }

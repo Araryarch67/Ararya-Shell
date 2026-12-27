@@ -74,7 +74,7 @@ def agent_work(question):
         if wrong and not said and had and not live.stop.is_set() and not harness.SIGN_IN.search(wrong) and not harness.LIMIT.search(wrong): said, wrong, session = agent_turn(a, question, "")       # its old conversation is gone
         if wrong and not live.stop.is_set(): answering.fail(f"{a.name}: " + private.hide(wrong)[:400], "limit" if harness.LIMIT.search(wrong) else "login" if harness.SIGN_IN.search(wrong) else "")
         if said or live.stop.is_set(): live.sessions = {mine: session} if session else {}
-        # so that Gemini knows it too, if you go on with that
+        # so that the other one knows it too, if you go on with that
         if said: live.talk.extend([{"role": "user", "parts": [{"text": question}]}, {"role": "model", "parts": [{"text": said}]}])
     except gemini.Oops as e: answering.fail(str(e), e.act)
     except Exception as e: answering.fail(f"{a.name} stopped unexpectedly."); print(repr(e), file=sys.stderr)
