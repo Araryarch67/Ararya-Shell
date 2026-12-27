@@ -1,15 +1,6 @@
-local dap, dapui = require "dap", require "dapui"
+-- JavaScript, TypeScript and the frameworks: Node, and pages in Firefox
+local dap = require "dap"
 local mason = vim.fn.stdpath "data" .. "/mason/bin/"
-
-dofile(vim.g.base46_cache .. "dap")
-dapui.setup()
-dap.listeners.after.event_initialized.dapui = function() dapui.open() end
-dap.listeners.before.event_terminated.dapui = function() dapui.close() end
-dap.listeners.before.event_exited.dapui = function() dapui.close() end
-
-vim.fn.sign_define("DapBreakpoint", { text = "●", texthl = "DapBreakpoint" })
-vim.fn.sign_define("DapBreakpointCondition", { text = "◆", texthl = "DapBreakpointCondition" })
-vim.fn.sign_define("DapStopped", { text = "▶", texthl = "DapStopped", linehl = "Visual" })
 
 -- Node (also for .vscode/launch.json and neotest)
 for _, name in ipairs { "pwa-node", "pwa-chrome", "node" } do
@@ -44,6 +35,16 @@ local configs = {
     request = "launch",
     program = "${file}",
     cwd = "${workspaceFolder}",
+    skipFiles = skip,
+  },
+  {
+    name = "Node: tests of this file (vitest)",
+    type = "pwa-node",
+    request = "launch",
+    program = "${workspaceFolder}/node_modules/vitest/vitest.mjs",
+    args = { "run", "--no-file-parallelism", "${file}" },
+    cwd = "${workspaceFolder}",
+    console = "integratedTerminal",
     skipFiles = skip,
   },
   {

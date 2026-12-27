@@ -11,50 +11,12 @@ M.base46 = {
   },
 }
 
-M.nvdash = {
-  load_on_startup = true,
-  header = {
-    "                        ",
-    "      ▄▄▄██████▄▄▄      ",
-    "    ▄██████████████▄    ",
-    "   ██████████████████   ",
-    "  ████  ▀█████  ▀█████  ",
-    "  ████  ▄█████  ▄█████  ",
-    "  ████████████████████  ",
-    "  ████████████████████  ",
-    "  ████████████████████  ",
-    "  ██▀ ▀████▀▀████▀ ▀██  ",
-    "  ▀     ▀▀    ▀▀     ▀  ",
-    "                        ",
-    "   Rara keeps the light  ",
-    "                        ",
-  },
-  buttons = {
-    { txt = "󰈞  Find file", keys = "ff", cmd = "Telescope find_files" },
-    { txt = "󰋚  Recent files", keys = "fo", cmd = "Telescope oldfiles" },
-    { txt = "󰈭  Find text", keys = "fw", cmd = "Telescope live_grep" },
-    { txt = "󰑓  Continue here", keys = "qs", cmd = "lua require('persistence').load()" },
-    { txt = "󰐊  Run a script", keys = "rr", cmd = "lua require('utils.scripts').pick()" },
-    { txt = "󰊢  Git", keys = "gg", cmd = "lua require('nvchad.term').toggle { pos = 'float', id = 'lazygit', cmd = 'lazygit; exit' }" },
-    { txt = "󰏘  Themes", keys = "th", cmd = "lua require('nvchad.themes').open()" },
-    { txt = "󰌌  Shortcuts", keys = "ch", cmd = "NvCheatsheet" },
-    { txt = "─", hl = "NvDashFooter", no_gap = true, rep = true },
-    {
-      txt = function()
-        local s = require("lazy").stats()
-        return ("󰒲  %d of %d plugins in %d ms"):format(s.loaded, s.count, s.startuptime)
-      end,
-      hl = "NvDashFooter",
-      no_gap = true,
-      content = "fit",
-    },
-    { txt = "─", hl = "NvDashFooter", no_gap = true, rep = true },
-  },
-}
+-- What is on it: lua/dash/items.lua
+M.nvdash = { load_on_startup = true }
 
 M.ui = {
   cmp = { style = "default", icons_left = true },
-  statusline = { theme = "minimal", separator_style = "round" },
+  statusline = { theme = "minimal", separator_style = "block" },
   tabufline = { bufwidth = 24 },
 }
 

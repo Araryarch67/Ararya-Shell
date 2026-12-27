@@ -1,6 +1,11 @@
 vim.g.base46_cache = vim.fn.stdpath "data" .. "/base46/"
 vim.g.mapleader = " "
 
+-- the start page is ours: lua/dash
+package.preload["nvchad.nvdash"] = function()
+  return require "dash"
+end
+
 -- bootstrap lazy and all plugins
 local lazypath = vim.fn.stdpath "data" .. "/lazy/lazy.nvim"
 
@@ -23,17 +28,11 @@ require("lazy").setup({
   },
 
   { import = "plugins" },
+  require("utils.custom").plugins(),
 }, lazy_config)
 
--- colors of plugins that came with an update are not there yet: make them now
-for _, name in ipairs(require("nvconfig").base46.integrations) do
-  if not vim.uv.fs_stat(vim.g.base46_cache .. name) then
-    pcall(function()
-      require("base46").load_all_highlights()
-    end)
-    break
-  end
-end
+-- colors that changed while Neovim was closed, or came with an update: make them now
+require("utils.matugen").refresh()
 
 -- load theme
 dofile(vim.g.base46_cache .. "defaults")

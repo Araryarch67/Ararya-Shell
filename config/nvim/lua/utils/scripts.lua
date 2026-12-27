@@ -43,6 +43,19 @@ M.list = function(path)
   add({ "artisan" }, { "php artisan serve", "php artisan test", "php artisan migrate" })
   add({ "manage.py" }, { "python manage.py runserver", "python manage.py test" })
   add({ "pubspec.yaml" }, { "flutter run", "flutter test" })
+  local composer = vim.fs.root(path, { "composer.json" })
+  if composer then
+    local ok, json = pcall(function()
+      return vim.json.decode(table.concat(vim.fn.readfile(composer .. "/composer.json"), "\n"))
+    end)
+    local names = vim.tbl_keys(ok and type(json.scripts) == "table" and json.scripts or {})
+    table.sort(names)
+    for _, n in ipairs(names) do
+      if not n:find "^p[ro][es]t?%-" then -- composer runs those by itself
+        out[#out + 1] = { name = "composer " .. n, cmd = "composer run-script " .. vim.fn.shellescape(n), note = "composer.json", dir = composer }
+      end
+    end
+  end
   local make = vim.fs.root(path, { "Makefile" })
   if make then
     for _, line in ipairs(vim.fn.readfile(make .. "/Makefile", "", 400)) do
@@ -55,13 +68,41 @@ M.list = function(path)
   return out
 end
 
+local last
+
 M.run = function(s)
+  last = s
   require("nvchad.term").runner {
     pos = "sp",
     id = "script " .. s.name,
     cmd = "cd " .. vim.fn.shellescape(s.dir) .. " && " .. s.cmd,
     clear_cmd = false,
   }
+end
+
+M.again = function()
+  if last then
+    M.run(last)
+  else
+    M.pick()
+  end
+end
+
+-- how a single file is run; the first program that is there
+local runners = {
+  javascript = { "node", "bun" }, typescript = { "tsx", "bun", "deno run", "node" }, python = { "python3" }, php = { "php" },
+  sh = { "bash" }, bash = { "bash" }, lua = { "luajit", "nvim -l" }, go = { "go run" }, dart = { "dart run" }, ruby = { "ruby" },
+}
+
+M.file = function()
+  local path = vim.api.nvim_buf_get_name(0)
+  for _, r in ipairs(path ~= "" and vim.bo.buftype == "" and runners[vim.bo.filetype] or {}) do
+    if vim.fn.executable(r:match "^%S+") == 1 then
+      vim.cmd "silent update"
+      return M.run { name = vim.fs.basename(path), cmd = r .. " " .. vim.fn.shellescape(path), dir = vim.fs.dirname(path) }
+    end
+  end
+  vim.notify "This kind of file does not run on its own"
 end
 
 M.pick = function()

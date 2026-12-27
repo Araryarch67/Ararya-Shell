@@ -85,7 +85,23 @@ lsp.config("astro", {
   end,
 })
 
+-- only in projects that use Tailwind. It would run in every folder with git otherwise, also for a README
 lsp.config("tailwindcss", {
+  root_dir = function(bufnr, on_dir)
+    local root = vim.fs.root(bufnr, function(name, dir)
+      if name:match "^tailwind%.config%." then
+        return true
+      end
+      if name ~= "package.json" and name ~= "deno.json" then
+        return false
+      end
+      local ok, lines = pcall(vim.fn.readfile, dir .. "/" .. name)
+      return ok and table.concat(lines, "\n"):find("tailwindcss", 1, true) ~= nil
+    end)
+    if root then
+      on_dir(root)
+    end
+  end,
   settings = {
     tailwindCSS = {
       classFunctions = { "cva", "cx", "cn", "clsx", "tv", "twMerge" },
@@ -95,9 +111,11 @@ lsp.config("tailwindcss", {
 
 lsp.config("emmet_language_server", {
   filetypes = {
-    "html", "css", "scss", "less", "javascriptreact", "typescriptreact", "vue", "svelte", "astro", "php",
+    "html", "css", "scss", "less", "javascriptreact", "typescriptreact", "vue", "svelte", "astro", "php", "blade",
   },
 })
+
+lsp.config("html", { filetypes = { "html", "blade" } })
 
 -- only in projects with a GraphQL config
 lsp.config("graphql", {
@@ -138,12 +156,21 @@ lsp.enable {
   "bashls", "marksman", "intelephense",
 }
 
+-- rustup puts a rust-analyzer in the path that only says it is not installed
+local function there(bin)
+  local path = vim.fn.exepath(bin)
+  if path == "" or vim.fs.basename(vim.uv.fs_realpath(path) or path) ~= "rustup" then
+    return path ~= ""
+  end
+  return vim.fn.glob("~/.rustup/toolchains/*/bin/" .. bin) ~= ""
+end
+
 -- other languages, only when their server is installed on the system
 for name, bin in pairs {
   basedpyright = "basedpyright-langserver", gopls = "gopls", rust_analyzer = "rust-analyzer",
   clangd = "clangd", dartls = "dart", qmlls = "qmlls6", zls = "zls",
 } do
-  if vim.fn.executable(bin) == 1 then
+  if there(bin) then
     if name == "qmlls" then
       lsp.config("qmlls", { cmd = { bin } })
     end
