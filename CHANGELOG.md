@@ -1,5 +1,18 @@
 # Changes
 
+## Next
+
+### New
+- **Name and picture of every game** in Ararya Game, also of those from Steam and other shops: open a game and press a pencil. A picture can be a cover, an icon or the icon inside a Windows program, and one click brings back what the shop says.
+- **What an installer installed** shows up by itself in Ararya Game, with its name and icon. Add puts it on the shelf in place of the installer. A launcher such as HoYoPlay becomes a shop, like Steam: it stands under Shops, and what you install in there comes to the shelf by itself, with the picture and logo from the launcher.
+- **HoYoPlay from the Shops page**: Install fetches its installer from HoYoverse and opens it, and Update puts a new version in when there is one, after its checksum is right.
+- **Anime games always run with the newest DW-Proton**, such as Genshin Impact, Honkai: Star Rail and Wuthering Waves. It is fetched when it is missing, a new one is offered with one click, and you can mark a game that Ararya does not know.
+- **Choose the game**: point a game you added at another program at any time, and its saves stay.
+
+### Fixed
+- **No small white window** with only an icon beside HoYoPlay any more.
+- **Long names** no longer run out of their card or out of the bubble of Rara.
+
 ## 1.11.1
 
 ### Better

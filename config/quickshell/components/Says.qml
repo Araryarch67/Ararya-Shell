@@ -23,7 +23,7 @@ Item {
         width: parent.width; height: line.implicitHeight + 24; radius: 18
         color: Theme.card
         opacity: Math.min(1, p); scale: 0.85 + 0.15 * p; transformOrigin: Item.BottomLeft
-        Label { id: line; x: 14; y: 12; width: parent.width - 28; wrapMode: Text.WordWrap; text: root.shown; color: Theme.variant; font.pixelSize: Theme.px(12); lineHeight: 1.12 }
+        Label { id: line; x: 14; y: 12; width: parent.width - 28; wrapMode: Text.Wrap; text: root.shown; color: Theme.variant; font.pixelSize: Theme.px(12); lineHeight: 1.12 }
         Rectangle { x: 30; y: parent.height - 6; width: 12; height: 12; rotation: 45; radius: 2; color: parent.color }
     }
     Rara { id: her; x: 12; y: bubble.height + 16; size: 46 }

@@ -1,7 +1,7 @@
 """Starting a game, and what its options mean."""
 import contextlib, os, re, shlex, shutil, subprocess, sys, time
 from pathlib import Path
-from . import builds, consoles, library, shelf, wine
+from . import anime, builds, consoles, found, library, shelf, wine
 from .base import Bad, run, SELF
 
 def family(pid, tree):
@@ -26,8 +26,8 @@ def run_own(app):
     g = shelf.book().get(app[4:]) if app[:4] == "own:" else None
     if not g: raise Bad("Unknown game")
     if not shutil.which("umu-run"): raise Bad("umu-launcher is missing, see Tools")
-    tool = next((t["path"] for t in builds.installed() if t["name"] == g.get("tool")), "")
-    if g.get("tool") and not tool: note(g["name"], f"{g['tool']} is gone, so it starts with the newest one there is")
+    want = anime.tool(app[4:], g); tool = next((t["path"] for t in builds.installed() if t["name"] == want), "")
+    if want and not tool: note(g["name"], f"{want} is gone, so it starts with the newest one there is")
     if not Path(g["exe"]).is_file(): raise Bad("The program is gone. Was it moved?")
     prefix = Path(g["prefix"]); prefix.mkdir(parents=True, exist_ok=True)
     if shutil.disk_usage(prefix).free < 2_000_000_000 and not (prefix / "user.reg").exists(): note(g["name"], "The disk is almost full. Its Windows needs about 1 GB"); raise Bad("The disk is almost full")
@@ -35,6 +35,7 @@ def run_own(app):
     e = {**os.environ, "WINEPREFIX": str(prefix), "GAMEID": "umu-default", **({"PROTONPATH": tool} if tool else {}), **more}
     if not (prefix / "user.reg").exists(): subprocess.run(["umu-run", ""], env=e, timeout=900)
     with contextlib.suppress(Bad): wine.dress(prefix / "user.reg", g.get("look", True), round(library.scale() * 96))
+    if g["prefix"] in found.shops(): wine.no_tray(prefix / "user.reg")
     exe = ["msiexec", "/i", g["exe"]] if g["exe"].lower().endswith(".msi") else [g["exe"]]
     began = time.time(); code = 0
     try: code = subprocess.run([*lead, "umu-run", *exe, *args], env=e, cwd=Path(g["exe"]).parent).returncode
@@ -54,6 +55,7 @@ def play(app):
     elif app[:4] == "own:" and app[4:] in shelf.book():
         if not Path(shelf.book()[app[4:]]["exe"]).exists(): raise Bad("The program is gone. Was it moved?")
         if not shutil.which("umu-run"): raise Bad("umu-launcher is missing, see Tools")
+        anime.tool(app[4:], shelf.book()[app[4:]])
         start(sys.executable, "-I", str(SELF), "run", app)
     elif m := re.fullmatch(r"heroic:([a-z]+):([\w.-]+)", app): start("xdg-open", f"heroic://launch?appName={m[2]}&runner={m[1]}")
     elif app[:3] == "ps:" and (g := consoles.find_sony().get(app)):

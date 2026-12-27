@@ -6,6 +6,7 @@ HOME = Path.home()
 SELF = Path(__file__).resolve().parents[2] / "game.py"      # started again for a game of its own
 CONF = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
 CACHE = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "ararya/game"
+PICS = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "ararya/game/icons"
 STEAM = next((p for p in (HOME / ".local/share/Steam", HOME / ".steam/steam") if (p / "config").is_dir()), HOME / ".local/share/Steam")
 TOOLS = STEAM / "compatibilitytools.d"
 GH = os.environ.get("ARARYA_GAME_GITHUB", "https://api.github.com")

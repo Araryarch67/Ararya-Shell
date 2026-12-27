@@ -4,6 +4,7 @@ from pathlib import Path
 from . import heroic, library, running, shelf
 from .base import Bad, read, write
 
+POLICY = r"Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer"
 DESK, SWAP = r"Control Panel\\Desktop", r"Software\\Wine\\Fonts\\Replacements"
 LETTERS = ("Segoe UI", "Segoe UI Semibold")
 
@@ -34,6 +35,11 @@ def dress(f, on, dpi):
     t = reg(t, DESK, "LogPixels", f"dword:{dpi:08x}", drop=not on)
     for name in LETTERS: t = reg(t, SWAP, name, '"Arial"' if on else '"Times New Roman"')
     write(f, t)
+
+def no_tray(f):
+    """without a tray on the desktop, Wine puts the icon of a launcher in a small white window of its own"""
+    t = read(f)
+    if t.startswith("WINE REGISTRY") and not reg(t, POLICY, "NoTrayItemsDisplay"): write(f, reg(t, POLICY, "NoTrayItemsDisplay", "dword:00000001"))
 
 def look(app, on):
     if app[:4] == "own:":        # put in at every start

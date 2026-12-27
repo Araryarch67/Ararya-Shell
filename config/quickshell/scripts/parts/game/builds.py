@@ -1,7 +1,7 @@
 """Builds of Proton: what is there, what can be fetched, and removing one."""
-import concurrent.futures, contextlib, hashlib, json, os, re, shutil, signal, subprocess, sys, tempfile, time, urllib.request
+import concurrent.futures, contextlib, json, os, re, shutil, signal, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
-from . import library, overview, running, vdf, wine
+from . import library, loading, overview, running, vdf, wine
 from .base import Bad, BIG, CACHE, read, run, say, SOURCES, STEAM, TOOLS, write
 
 def official(folder):
@@ -75,15 +75,8 @@ def get(source, tag):
     try:
         want = re.search(rb"\b[0-9a-fA-F]{128}\b", fetch(r["check"], 10_000))
         if not want: raise Bad("The checksum is missing, so this was not installed")
-        pack, sha, n, shown, t0 = room / "pack", hashlib.sha512(), 0, 0.0, time.time()
-        try:
-            with urllib.request.urlopen(urllib.request.Request(r["url"], headers={"User-Agent": "Ararya-Shell"}), timeout=30) as web, open(pack, "wb") as out:
-                while b := web.read(1 << 18):
-                    out.write(b); sha.update(b); n += len(b)
-                    if n > r["size"] + 1000: raise Bad("The file is larger than it should be")
-                    if time.time() - shown > 0.4: shown = time.time(); say(step="load", part=n / r["size"], speed=n / max(0.1, shown - t0))
-        except OSError: raise Bad("The download stopped. Check the internet connection")
-        if sha.hexdigest() != want[0].decode().lower(): raise Bad("The file does not match its checksum, so it was not installed")
+        pack = room / "pack"
+        if loading.load(r["url"], pack, r["size"]) != want[0].decode().lower(): raise Bad("The file does not match its checksum, so it was not installed")
         say(step="open")
         (room / "in").mkdir()
         tar = subprocess.Popen(["tar", "-xf", str(pack), "-C", str(room / "in"), "--no-same-owner"], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

@@ -26,6 +26,14 @@ def busy():
             elif name == "reaper" and env(d).get("HOME") == str(HOME) and (m := re.search(r"\0AppId=(\d+)\0", (d / "cmdline").read_text(errors="replace"))): games.add(m[1])
     return steam, games, folders
 
+def ours():
+    """games of our own that were started from here"""
+    out = set()
+    for d in processes():
+        with contextlib.suppress(OSError):
+            if m := re.search(r"game\.py\0run\0(own:[a-z0-9-]+)\0", (d / "cmdline").read_text(errors="replace")): out.add(m[1])
+    return out
+
 def stop(app):
     """ends a game that hangs: first asked, then by force. Only what belongs to this one game"""
     def mine():

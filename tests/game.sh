@@ -101,6 +101,90 @@ g state | val '[(x["name"], x["minutes"]) for x in d["games"] if x["from"] == "L
 g play "heroic:x:../../y" | grep -q "Unknown game" && g play "lutris:1;ls" | grep -q "Unknown game" && ok "refuses a strange name" || no "strange"
 g forget own:moon-base | grep -q done && [ -e "$HOME/Games/Ararya/moon-base/user.reg" ] && ok "taken off the list, saves stay" || no "forget"
 
+echo "== names, pictures, and what an installer installed"
+A=$HOME/Stuff/Fox_setup_1.2.exe; touch "$A"; printf '\x89PNG small' > "$HOME/Stuff/fox.png"
+g add "$A" | grep -q '"own:fox"' && g state | val '[(x["name"], x["installer"]) for x in d["games"] if x["id"] == "own:fox"]' | grep -qxF "[('Fox', True)]" && ok "an installer gets a readable name" || no "installer name"
+D=$HOME/Games/Ararya/fox/drive_c; mkdir -p "$D/Program Files/Fox/data" "$D/users/me/Desktop" "$D/proton_shortcuts/icons/16x16/apps" "$D/proton_shortcuts/icons/256x256/apps"; touch "$D/Program Files/Fox/fox.exe" "$D/Program Files/Fox/unins.exe" "$D/Program Files/Fox/data/other.exe"
+printf '[Desktop Entry]\nName=Fox Two\nIcon=1_fox.0\n' > "$D/proton_shortcuts/Fox Two.desktop"; printf '\x89PNG 16' > "$D/proton_shortcuts/icons/16x16/apps/1_fox.0.png"; printf '\x89PNG 256' > "$D/proton_shortcuts/icons/256x256/apps/1_fox.0.png"
+python3 - "$D" <<'X'
+import struct, sys
+def lnk(name, target, args=""):
+    t = target.encode() + b"\0"; info = struct.pack("<7I", 28 + len(t), 28, 1, 0, 28, 0, 0) + t
+    b = bytearray(76); b[:4] = b"L\0\0\0"; b[20:24] = struct.pack("<I", 2 | 128 | (32 if args else 0))
+    open(f"{sys.argv[1]}/users/me/Desktop/{name}.lnk", "wb").write(bytes(b) + info + (struct.pack("<H", len(args)) + args.encode("utf-16-le") if args else b""))
+lnk("Fox", r"C:\program files\Fox\FOX.exe"); lnk("Fox Two", r"C:\Program Files\Fox\fox.exe", '--save "D:\\my files" -x'); lnk("Uninstall Fox", r"C:\Program Files\Fox\unins.exe"); lnk("Gone", r"C:\Program Files\Fox\gone.exe"); lnk("Out", r"C:\..\..\x.exe")
+X
+mv "$D/users/me/Desktop/Fox Two.lnk" "$T/"; g state | val '[(x["name"], x["instead"]) for x in d["new"]]' | grep -qxF "[('Fox', True)]" && ok "finds what was installed, without its uninstaller" || { g state | val 'd["new"]'; no "found"; }
+mv "$T/Fox Two.lnk" "$D/users/me/Desktop/"
+g state | val 'sorted((x["name"], x["from"], x["launcher"], x["cover"] != "") for x in d["games"] if x["id"][:7] == "own:fox"), d["new"], [(x["name"], x["id"]) for x in d["launchers"]]' | grep -qxF "([('Fox', 'Fox', True, False), ('Fox Two', 'Fox', False, True)], [], [('Fox', 'own:fox')])" && ok "a launcher becomes a shop by itself, and its game comes to the shelf" || no "take"
+g run own:fox-two | grep -q done && grep -qF "$D/Program Files/Fox/fox.exe --save D:\\my files -x" "$T/said" && [ ! -d "$HOME/Games/Ararya/fox-two" ] && ok "starts in the same Windows, with its own arguments" || no "arguments"
+cp "$D/users/me/Desktop/Fox Two.lnk" "$D/users/me/Desktop/Fox Three.lnk"; g state | val '[x["from"] for x in d["games"] if x["name"] == "Fox Three"], d["new"]' | grep -qxF "(['Fox'], [])" && ok "what the launcher installs later comes by itself" || no "follow"
+g forget own:fox-three | grep -q done && g state | val '[x for x in d["games"] if x["name"] == "Fox Three"], d["new"]' | grep -qxF "([], [])" && ok "and one that you took off stays off" || no "came back"
+python3 -I - "$S" "$T" <<'P' && ok "the pictures of HoYoPlay, from the store of its browser" || no "hoyo"
+import sys, json, gzip, struct, subprocess, os
+from pathlib import Path
+sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1])
+T = Path(sys.argv[2]); os.environ["XDG_DATA_HOME"] = str(T / "hoyodata"); os.environ["XDG_CONFIG_HOME"] = str(T / "hoyoconf")
+from parts.game import hoyo
+c = T / "hoyo/drive_c/users/me/AppData/Roaming/Cognosphere/HYP/1_0/fedata/Cache/Cache_Data"; c.mkdir(parents=True)
+pic = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:s=640x360", "-frames:v", "1", "-c:v", "libwebp", "-f", "image2pipe", "-"], capture_output=True).stdout
+at = "https://x.example/"; g = lambda b, u: {"biz": b, "display": {"background": {"url": at + u}, "logo": None}}
+pages = [(at + "api/getGames?a=1", gzip.compress(json.dumps({"data": {"games": [g("hk4e_global", "a.webp"), g("other", "a.webp")]}}).encode())), (at + "a.webp", pic)]
+rows = bytearray(8192)
+for i, (u, b) in enumerate(pages):
+    (c / f"f_{i + 1:06x}").write_bytes(b); k = ("1/0/" + u).encode(); r = bytearray(256)
+    struct.pack_into("<iI", r, 32, len(k), 0); struct.pack_into("<i", r, 44, len(b)); struct.pack_into("<I", r, 60, 0x80000000 | i + 1); r[96:96 + len(k)] = k; rows += r
+for i in range(4): (c / f"data_{i}").write_bytes(rows if i == 1 else b"")
+games = {n: {"id": n, "from": "HoYoPlay", "prefix": str(T / "hoyo"), "options": "--game=hk4e_global", "cover": "", "mine": m} for n, m in (("a", False), ("b", True))}
+games["own:h"] = {"id": "own:h", "from": "HoYoPlay", "prefix": str(T / "hoyo"), "options": "", "cover": "", "exe": str(T / "none.exe")}
+for x in games.values(): x["played"] = 0
+hoyo.paint(games, {str(T / "hoyo"): ("HoYoPlay", "own:h")})
+f = Path(games["a"]["cover"]); assert f.read_bytes()[:3] == b"\xff\xd8\xff" and not games["b"]["cover"] and games["own:h"]["hero"] == str(f)
+assert [x.name for x in f.parent.glob("*.jpg")] == [f.name]
+P
+grep -q NoTrayItemsDisplay "$HOME/Games/Ararya/fox/user.reg" || { g run own:fox >/dev/null; grep -q '"NoTrayItemsDisplay"=dword:00000001' "$HOME/Games/Ararya/fox/user.reg"; } && ok "no loose tray window of a launcher" || no "tray"
+g forget own:fox all | grep -q "Fox Two lives in the same Windows" && [ -d "$D" ] && ok "a Windows that two use stays" || no "shared"
+g add "$D/Program Files/Fox/data/other.exe" >/dev/null && python3 -c 'import json, sys; b = json.load(open(sys.argv[1])); print({g["prefix"].rsplit("/", 1)[1] for g in b.values() if g["exe"].endswith("other.exe")})' "$XDG_CONFIG_HOME/ararya/games.json" | grep -qx "{'fox'}" && ok "a program in there keeps its Windows" || no "home of"
+g set own:fox "{\"exe\": \"$HOME/Stuff/notes.txt\"}" | grep -q "Choose a Windows program" && touch "$HOME/Stuff/other fox.exe" && g set own:fox "{\"exe\": \"$HOME/Stuff/other fox.exe\"}" | grep -q done && g state | val '[x["folder"] for x in d["games"] if x["id"] == "own:fox"]' | grep -qF "$HOME/Stuff" && ok "another program for a game" || no "exe"
+g set 200 "{\"name\": \" My  Kitchen \", \"cover\": \"$HOME/Stuff/fox.png\"}" | grep -q done && g state | val '[(x["name"], x["given"], x["mine"]) for x in d["games"] if x["id"] == "200"]' | grep -qxF "[('My Kitchen', 'Star Kitchen', True)]" && g set 200 '{"name": "", "cover": ""}' >/dev/null && g state | val '[x["name"] for x in d["games"] if x["id"] == "200"]' | grep -qxF "['Star Kitchen']" && ok "a name and a picture for a Steam game, and back" || no "faces"
+g set 200 '{"exe": "/bin/sh"}' | grep -q "cannot be set" && g set 200 "{\"cover\": \"$HOME/Stuff/notes.txt\"}" | grep -q "can not be used" && g set "../x" '{"name": "a"}' | grep -q "Unknown" && ok "refuses the rest" || no "refuse"
+
+echo "== anime games and HoYoPlay"
+A=$F/compatibilitytools.d
+dw() { mkdir -p "$A/$1"; touch "$A/$1/proton"; printf '"compatibilitytools"\n{\n"compat_tools"\n{\n"%s"\n{\n"display_name" "%s"\n}\n}\n}\n' "$1" "$1" > "$A/$1/compatibilitytool.vdf"; }
+mkdir -p "$HOME/Stuff/Honkai"; touch "$HOME/Stuff/Honkai/StarRail.exe"; g add "$HOME/Stuff/Honkai/StarRail.exe" "Star Rail" >/dev/null
+g play own:star-rail | grep -q "need DW-Proton" && ok "an anime game waits for DW-Proton" || no "without"
+dw dwproton-11.0-9-x86_64; dw dwproton-11.0-20-x86_64
+g save '{"games": {"own:star-rail": {"tool": "GE-Good"}}}' >/dev/null; g run own:star-rail | grep -q done && grep -qF "umu [$A/dwproton-11.0-20-x86_64] A= $HOME/Stuff/Honkai/StarRail.exe" "$T/said" && ok "and always runs with the newest, 20 after 9" || no "newest"
+g state | val 'd["dw"], [(x["name"], x["anime"], x["tool"]) for x in d["games"] if x.get("anime")]' | grep -qxF "('dwproton-11.0-20-x86_64', [('Star Rail', 'known', 'dwproton-11.0-20-x86_64')])" && ok "knows which ones they are" || no "known"
+g drop dwproton-11.0-20-x86_64 | grep -q "Star Rail uses it" && ok "the newest stays" || no "drop newest"
+mkdir -p "$HOME/Stuff/Quiet"; touch "$HOME/Stuff/Quiet/tale.exe"; g add "$HOME/Stuff/Quiet/tale.exe" "Quiet Tale" >/dev/null; g anime own:quiet-tale on >/dev/null; g state | val '[x["tool"] for x in d["games"] if x.get("anime") == "marked"]' | grep -qxF "['dwproton-11.0-20-x86_64']" && g anime own:quiet-tale off >/dev/null && g state | val '[x["name"] for x in d["games"] if x.get("anime") == "marked"]' | grep -qxF "[]" && ok "one that you mark, and back" || no "marked"
+g forget own:star-rail >/dev/null; g forget own:quiet-tale >/dev/null; rm -r "$A"/dwproton-*
+printf 'MZ nothing' > "$T/web/hoyo.exe"; ARARYA_GAME_HOYO=http://127.0.0.1:$port/hoyo.exe g hoyoplay | grep -qE "Not a safe download|not the installer" && ! ls -A "$XDG_DATA_HOME/ararya/game" | grep -q exe && ok "refuses what is not HoYoPlay" || no "hoyoplay"
+python3 -I - "$S" "$T" "$port" <<'P' && ok "a new version of HoYoPlay goes in, and a damaged one does not" || no "update"
+import sys, os, json, hashlib, zipfile, contextlib, io
+from pathlib import Path
+sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); T = Path(sys.argv[2])
+from parts.game import found, hoyo, hoyoplay, shelf
+d = T / "up/drive_c/Program Files/HoYoPlay"; (d / "1.20.1.392").mkdir(parents=True); (d / "launcher.exe").write_text("old"); (d / "config.ini").write_text("mine")
+def pack(*names):
+    z = T / "web/up.zip"
+    with zipfile.ZipFile(z, "w") as f: [f.writestr(n, "new") for n in names]
+    return {"version": "1.21.0.394", "url": f"http://127.0.0.1:{sys.argv[3]}/up.zip", "size": z.stat().st_size, "md5": hashlib.md5(z.read_bytes()).hexdigest()}
+hoyoplay.version = lambda f: "1.21.0.394" if (f / "launcher.exe").read_text() == "new" else "1.20.1.392"
+found.shops = lambda: {str(T / "up"): ("HoYoPlay", "own:h")}; shelf.book = lambda: {"h": {"name": "HoYoPlay", "exe": str(d / "launcher.exe"), "prefix": str(T / "up")}}
+def go(o):
+    hoyo.offered = lambda at: o
+    with contextlib.redirect_stdout(io.StringIO()):
+        try: return hoyoplay.update("own:h")
+        except hoyoplay.Bad as e: return str(e)
+right = pack("1.21.0.394/launcher.exe", "1.21.0.394/HYP.exe", "uninstall.exe"); was = sorted(x.name for x in d.iterdir())
+assert "checksum" in go({**right, "md5": "0" * 32}); assert "safe" in go({**right, "url": "https://example.com/up.zip"})
+assert "not an update" in go(pack("1.21.0.394/launcher.exe", "1.21.0.394/HYP.exe", "../out")); assert (d / "launcher.exe").read_text() == "old" and sorted(x.name for x in d.iterdir()) == was
+right = pack("1.21.0.394/launcher.exe", "1.21.0.394/HYP.exe", "uninstall.exe"); assert go(right) == {"done": True, "version": "1.21.0.394"}
+assert (d / "launcher.exe").read_text() == "new" and (d / "1.21.0.394/HYP.exe").exists() and (d / "config.ini").read_text() == "mine" and not list(d.glob(".ararya*")); assert "up to date" in go(right)
+P
+
 echo "== PlayStation"
 P="$HOME/Discs"; mkdir -p "$P/ps2" "$P/More" "$P/BLUS/PS3_GAME" "$HOME/.config/rpcs3/dev_hdd0/game/NPUB12345/USRDIR"
 cat > "$T/discs.py" <<'X'
@@ -170,6 +254,6 @@ g set "$id" "{\"name\":\"Moon 2\",\"cover\":\"$HOME/Games/Moon/c.png\"}" | grep 
 WINEPREFIX=$W sleep 60 & other=$!; WINEPREFIX=$T/else sleep 60 & far=$!
 python3 -I "$S/game.py" run "$id" >/dev/null & r=$!; sleep 1; g stop "$id" | grep -q done && ! kill -0 $other 2>/dev/null && kill -0 $far && wait $r && ok "a game that hangs is closed, and nothing else" || no "stop"; kill $far 2>/dev/null || true
 printf '#!/bin/sh\nexit 3\n' > "$T/bin/umu-run"; g run "$id" >/dev/null; grep -q "closed right away" "$T/notes" && ok "says so when a game does not start" || no "says"
-for i in 1 2 3 4 5 6; do echo x > "$HOME/Games/Moon/g$i.exe"; g add "$HOME/Games/Moon/g$i.exe" "G$i" >/dev/null & done; wait $(jobs -p | grep -v "^${web:-0}$") 2>/dev/null || true; [ "$(python3 -c "import json; print(len(json.load(open('$XDG_CONFIG_HOME/ararya/games.json'))))")" = 7 ] && ok "six added at once are all there" || no "at once"
+for i in 1 2 3 4 5 6; do echo x > "$HOME/Games/Moon/g$i.exe"; g add "$HOME/Games/Moon/g$i.exe" "G$i" >/dev/null & done; wait $(jobs -p | grep -v "^${web:-0}$") 2>/dev/null || true; [ "$(python3 -c "import json; print(sum(g['name'] in ('G1', 'G2', 'G3', 'G4', 'G5', 'G6') for g in json.load(open('$XDG_CONFIG_HOME/ararya/games.json')).values()))")" = 6 ] && ok "six added at once are all there" || no "at once"
 g forget "$id" all | grep -q done && [ ! -e "$W" ] && [ -e "$HOME/Games/Moon/moon.exe" ] && ok "removed with its Windows, the game stays" || no "forget"
 echo '{broken' > "$XDG_CONFIG_HOME/ararya/games.json"; g state >/dev/null; grep -q broken "$XDG_CONFIG_HOME/ararya/games.json.damaged" && ok "a damaged list is kept aside" || no "damaged"

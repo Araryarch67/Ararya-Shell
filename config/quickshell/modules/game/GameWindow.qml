@@ -16,7 +16,7 @@ AppWindow {
     wide: 1080; tall: 720
     onQuit: Shell.game = false
     readonly property string script: Quickshell.shellPath("scripts/game.py")
-    property var info: ({ found: true, games: [], tools: [], have: {} })
+    property var info: ({ found: true, games: [], new: [], tools: [], have: {} })
     property bool known: false
     property var staged: ({})            // appid: { tool, options }, not saved yet
     property string open: ""             // game shown large
@@ -29,25 +29,29 @@ AppWindow {
     property bool asking: false          // Steam has to close first
     readonly property int changes: Object.keys(staged).length
     property string shop: ""             // games of one shop only
-    readonly property var shops: [...new Set(info.games.map(g => g.from))]
-    readonly property var rows: info.games.filter(g => shop === "" || !shops.includes(shop) || g.from === shop)
+    readonly property var shops: [...new Set(info.games.filter(g => !g.launcher).map(g => g.from))]
+    readonly property var rows: info.games.filter(g => !g.launcher).filter(g => shop === "" || !shops.includes(shop) || g.from === shop)
+    readonly property var fresh: info.new ?? []        // installed by an installer, not on the shelf yet
+    function take(n) { run(r => { page = 0; shop = ""; news = `${n.name} is on your shelf`; if (open !== "") open = r.id; }, "take", n.of, n.name); }
     readonly property string playing: info.games.find(g => g.running)?.name ?? ""
     pages: [{ name: "Games", icon: "sports_esports", body: shelfPage }, { name: "Shops", icon: "storefront", body: shopsPage }, { name: "Proton", icon: "layers", title: "Proton builds", body: protonPage }, { name: "Performance", icon: "speed", body: perfPage }, { name: "Tools", icon: "handyman", title: "What games need", body: toolsPage }]
     mood: getter.running || saver.running ? "work" : trouble ? "worry" : news ? "happy" : "idle"
-    says: trouble || (saver.running ? "Saving. Steam comes back by itself" : getter.running ? getter.words : asking ? "Steam forgets changes made while it is open. I close it, save, and open it again" : news ? news : changes ? "Not saved yet" : playing ? `${playing} is running. Have fun` : page === 0 ? "Pick a game to choose how it runs" : page === 1 ? "You sign in at the shop itself. I never see your password" : page === 2 ? "Builds from here already have the size and letters that fit your screen" : page === 3 ? "Changes count from the next start of a game" : "")
+    says: trouble || (saver.running ? "Saving. Steam comes back by itself" : getter.running ? getter.words : asking ? "Steam forgets changes made while it is open. I close it, save, and open it again" : news ? news : changes ? "Not saved yet" : page === 0 && fresh.length && open === "" ? `${fresh[0].name} is installed. Shall I put it on the shelf?` : playing ? `${playing} is running. Have fun` : page === 0 ? "Pick a game to choose how it runs" : page === 1 ? "You sign in at the shop itself. I never see your password" : page === 2 ? "Builds from here already have the size and letters that fit your screen" : page === 3 ? "Changes count from the next start of a game" : "")
     onPageChanged: { trouble = ""; news = ""; if (page === 2) { if (!shelf.length) catalog.running = true; weigh.running = true; } if (page === 3) look2.running = true; }
 
     function reply(text, f) { try { const r = JSON.parse(text.trim().split("\n").pop()); if (r.error) win.trouble = r.error; else f(r); } catch (e) { win.trouble = "Stopped unexpectedly"; } }
     function cmd(...a) { return ["python3", "-I", script, ...a]; }
     Connections { target: Jobs; function onEnded(j) { look.running = true; look2.running = true; } }
-    Process { id: look; running: true; command: win.cmd("state"); stdout: StdioCollector { onStreamFinished: win.reply(text, r => { win.known = true; if (JSON.stringify(r) !== JSON.stringify(win.info)) win.info = r; }) } }
+    Process { id: look; running: true; command: win.cmd("state"); stdout: StdioCollector { onStreamFinished: win.reply(text, r => { win.known = true; if (JSON.stringify(r) !== JSON.stringify(win.info)) win.info = r; if (win.settling) win.settle(); }) } }
+    // is there a newer DW-Proton? Asked once when it opens, and the answer is kept for an hour
+    onKnownChanged: if (anime.length) catalog.running = true
     Timer { interval: 4000; repeat: true; running: true; onTriggered: if (!saver.running) look.running = true }
     Process { id: catalog; command: win.cmd("catalog"); stdout: StdioCollector { onStreamFinished: win.reply(text, r => win.shelf = r.sources) } }
     Process { id: weigh; command: win.cmd("tools"); stdout: StdioCollector { onStreamFinished: win.reply(text, r => { const m = {}; for (const t of r.tools) m[t.name] = t.size; win.sizes = m; }) } }
     Process { id: look2; command: win.cmd("perf"); stdout: StdioCollector { onStreamFinished: win.reply(text, r => win.perf = r) } }
     Process {
         id: saver
-        stdout: StdioCollector { onStreamFinished: win.reply(text, r => { if (r.ask) { win.asking = true; return; } win.staged = {}; win.asking = false; win.news = r.restarted ? "Saved. Steam is on its way back" : "Saved"; look.running = true; }) }
+        stdout: StdioCollector { onStreamFinished: win.reply(text, r => { if (r.ask) { win.asking = true; return; } win.staged = {}; win.asking = false; if (win.then) { Qt.callLater(win.then); win.then = null; } win.news = r.restarted ? "Saved. Steam is on its way back" : "Saved"; look.running = true; }) }
     }
     Process {
         id: act
@@ -62,17 +66,45 @@ AppWindow {
         property real part: 0
         property real speed: 0
         property string step
+        property var then: null       // what comes after it, instead of the usual words
         readonly property string words: step === "open" ? `Unpacking ${tag}` : `Fetching ${tag}`
+        onExited: { then = null; look.running = true; }
         stdout: SplitParser {
             onRead: line => {
                 let r; try { r = JSON.parse(line); } catch (e) { return; }
                 if (r.step) { getter.step = r.step; if (r.part) { getter.part = r.part; getter.speed = r.speed; } }
                 else if (r.error) win.trouble = r.error;
-                else { win.news = `${getter.tag} is ready. Choose it for a game.`; catalog.running = true; weigh.running = true; look.running = true; }
+                else { const f = getter.then; getter.then = null; win.news = `${getter.tag} is ready`; catalog.running = true; weigh.running = true; if (f) Qt.callLater(f, r); }
             }
         }
     }
-    function fetch(row) { if (getter.running) return; trouble = ""; news = ""; getter.tag = row.tag; getter.part = 0; getter.speed = 0; getter.step = "load"; getter.command = ["setpriv", "--pdeathsig", "TERM", ...cmd("get", row.source, row.tag)]; getter.running = true; }
+    function load(tag, then, ...a) { if (getter.running) return; trouble = ""; news = ""; getter.tag = tag; getter.then = then; getter.part = 0; getter.speed = 0; getter.step = "load"; getter.command = ["setpriv", "--pdeathsig", "TERM", ...cmd(...a)]; getter.running = true; }
+    function fetch(row, then) { load(row.tag, row.source === "dw" ? () => { settling = true; look.running = true; if (then) then(); } : then ?? null, "get", row.source, row.tag); }
+
+    // ---- anime games: always the newest DW-Proton. Ours take it at the start, those of Steam and Heroic have it saved
+    readonly property string dw: info.dw ?? ""
+    readonly property var dwRow: shelf.find(s => s.id === "dw")?.rows[0] ?? null
+    readonly property var anime: info.games.filter(g => g.anime)
+    readonly property var strays: dw ? anime.filter(g => !g.id.startsWith("own:") && g.tool !== dw) : []
+    readonly property bool dwOld: !!dwRow && dw !== "" && !dwRow.have && later(dwRow.tag, dw)
+    property alias getter: getter
+    property alias saver: saver
+    property bool settling: false        // a new one came, so move them over
+    property var then: null              // a start that waits until it is saved
+    function later(a, b) { const x = a.match(/\d+/g) ?? [], y = b.match(/\d+/g) ?? []; for (let i = 0; i < x.length; i++) if (+x[i] !== +(y[i] ?? 0)) return +x[i] > +(y[i] ?? 0); return false; }
+    function settle() { settling = false; if (!strays.length) return; for (const g of strays) stage(g, "tool", dw); save(); }
+    function needDw(then) { if (dwRow) fetch(dwRow, then); else { trouble = catalog.running ? "Looking for DW-Proton. Try again in a moment" : "No answer from the makers of DW-Proton. Check the internet connection"; catalog.running = true; } }
+    function start(g) {
+        if (g.anime && !dw) return needDw(() => start(g));
+        if (strays.some(s => s.id === g.id)) { win.then = () => start(Object.assign({}, g, { anime: "" })); return settle(); }
+        run(() => news = `${g.name} is starting`, "play", g.id);
+    }
+    // HoYoPlay: its installer comes from HoYoverse, and you agree to its terms in there
+    function hoyoplay() {
+        if (!dw) return needDw(() => hoyoplay());
+        load("HoYoPlay", r => { run(() => { news = "Its installer opens. HoYoPlay shows up here when it is done"; }, "play", r.id); }, "hoyoplay");
+    }
+    function upgrade(l) { load(`HoYoPlay ${l.new}`, null, "update", l.id); }
 
     // ---- what is chosen, saved or not
     function toolOf(g) { return staged[g.id]?.tool ?? g.tool; }
@@ -102,7 +134,7 @@ AppWindow {
     heading: [
         Btn { visible: win.page === 0 && win.open === ""; icon: "add"; word: "Add a game"; onClicked: ask.open() },
         Btn { visible: win.page === 0 && win.open !== ""; icon: "arrow_back"; word: "All games"; onClicked: win.open = "" },
-        Btn { visible: win.changes > 0; icon: "undo"; word: "Forget"; onClicked: { win.staged = {}; win.asking = false; } },
+        Btn { visible: win.changes > 0; icon: "undo"; word: "Forget"; onClicked: { win.staged = {}; win.asking = false; win.then = null; } },
         Btn { visible: win.changes > 0 || saver.running; enabled: !saver.running; main: true; icon: saver.running ? "hourglass_top" : win.asking ? "restart_alt" : "save"; word: saver.running ? "Saving" : win.asking ? "Restart Steam and save" : "Save"; onClicked: win.save() }
     ]
 
@@ -119,7 +151,10 @@ AppWindow {
         signal flipped()
         Toggle { anchors.verticalCenter: parent.verticalCenter; enabled: sw.can; on: sw.on; onToggled: sw.flipped() }
     }
-    FileDialog { id: askCover; title: "A picture for this game"; nameFilters: ["Pictures (*.png *.jpg *.jpeg *.webp)"]; onAccepted: win.run(null, "set", win.open, JSON.stringify({ cover: decodeURIComponent(String(selectedFile)).replace("file://", "") })) }
+    FileDialog { id: askCover; title: "A cover or an icon"; nameFilters: ["Pictures and programs (*.png *.jpg *.jpeg *.webp *.ico *.exe)"]; onAccepted: win.dress({ cover: win.local(selectedFile) }) }
+    FileDialog { id: askExe; title: "The program of this game"; nameFilters: ["Windows programs (*.exe *.msi *.bat)", "All files (*)"]; onAccepted: win.run(() => win.news = "From now on Play starts this one", "set", win.open, JSON.stringify({ exe: win.local(selectedFile) })) }
+    function local(url) { return decodeURIComponent(String(url)).replace("file://", ""); }
+    function dress(what) { run(null, "set", open, JSON.stringify(what)); }
     // a question before something that cannot be taken back at once
     component Sure: Btn {
         id: sure
@@ -136,9 +171,20 @@ AppWindow {
         id: shelfPage
         Item {
             Chips { id: sift; visible: !win.game && win.shops.length > 1; width: parent.width; value: win.shops.includes(win.shop) ? win.shop : ""; onPicked: v => win.shop = v; options: [{ name: "All", value: "" }, ...win.shops.map(s => ({ name: s, value: s }))] }
+            Column {
+                id: arrivals
+                y: sift.visible ? 46 : 0; width: parent.width - 14; spacing: 8; visible: !win.game && (win.fresh.length > 0 || dwNote.wanted)
+                DwNote { id: dwNote; app: win }
+                Item {
+                    visible: win.fresh.length > 1; width: parent.width; height: 34
+                    Label { x: 6; anchors.verticalCenter: parent.verticalCenter; bold: true; color: Theme.accent; text: "Just installed" }
+                    Btn { anchors.right: parent.right; icon: "playlist_add"; word: `Add all ${win.fresh.length}`; onClicked: win.run(() => win.news = "They are on your shelf", "take", win.fresh[0].of) }
+                }
+                Repeater { model: ScriptModel { values: win.fresh.slice(0, 3); objectProp: "name" } Fresh { required property var modelData; n: modelData; onAdded: win.take(n); onRefused: win.run(null, "skip", n.of, n.name) } }
+            }
             GridView {
                 id: grid
-                anchors { fill: parent; topMargin: sift.visible ? 46 : 0 } visible: !win.game; clip: true; boundsBehavior: Flickable.StopAtBounds
+                anchors { fill: parent; topMargin: (sift.visible ? 46 : 0) + (arrivals.visible ? arrivals.height + 14 : 0) } visible: !win.game; clip: true; boundsBehavior: Flickable.StopAtBounds
                 readonly property int across: Math.max(2, Math.floor(width / 196))
                 cellWidth: width / across; cellHeight: cellWidth * 1.5 + 44
                 model: ScriptModel { values: win.rows.map(g => g.id) }
@@ -147,11 +193,9 @@ AppWindow {
                     required property string modelData
                     readonly property var g: win.info.games.find(x => x.id === modelData) ?? ({ name: "", cover: "", options: "", tool: "", id: "" })
                     width: grid.cellWidth; height: grid.cellHeight
-                    ClippingRectangle {
+                    Poster {
                         id: art
-                        width: parent.width - 14; height: width * 1.5; radius: 22; color: Theme.card
-                        Image { anchors.fill: parent; source: card.g.cover ? Files.url(card.g.cover) : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 400 }
-                        Label { visible: !card.g.cover; anchors.centerIn: parent; width: parent.width - 24; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: card.g.name; bold: true; font.pixelSize: Theme.px(16) }
+                        width: parent.width - 14; height: width * 1.5; game: card.g
                         Rectangle {
                             visible: !!card.g.running; x: 10; y: 10; width: now.implicitWidth + 20; height: 24; radius: 12; color: Theme.accent
                             Label { id: now; anchors.centerIn: parent; text: "Running"; bold: true; color: Theme.accentText; font.pixelSize: Theme.px(11) }
@@ -163,7 +207,7 @@ AppWindow {
                 }
             }
             Column {
-                anchors.centerIn: parent; spacing: 12; visible: win.known && win.info.games.length === 0
+                anchors.centerIn: parent; spacing: 12; visible: win.known && win.rows.length === 0 && !win.game
                 Icon { anchors.horizontalCenter: parent.horizontalCenter; text: "sports_esports"; size: 54; color: Theme.dim }
                 Label { anchors.horizontalCenter: parent.horizontalCenter; text: win.info.found ? "Your games show up here, from every shop you use" : "Open Steam and sign in once, then your games show up here"; color: Theme.dim }
                 Btn { anchors.horizontalCenter: parent.horizontalCenter; main: true; icon: win.info.found ? "storefront" : "handyman"; word: win.info.found ? "Choose a shop" : "What games need"; onClicked: win.page = win.info.found ? 1 : 4 }
@@ -176,32 +220,59 @@ AppWindow {
         Page {
             id: one
             readonly property var g: win.game ?? ({ id: "", name: "", options: "", tool: "", hero: "", look: false, prefix: "", minutes: 0, size: 0, advice: "" })
+            property bool renaming: false
+            function rename(t) { renaming = false; t = t.trim(); if (t !== g.name && (t || g.given)) win.dress({ name: t === g.given ? "" : t }); }
             readonly property string opts: win.optionsOf(g)
+            readonly property var near: win.fresh.filter(n => own && n.prefix === g.prefix)
             readonly property bool steam: /^\d+$/.test(g.id)
             readonly property bool own: g.id.startsWith("own:")
             readonly property bool lutris: g.id.startsWith("lutris:")
             readonly property bool ps: g.id.startsWith("ps:")
             readonly property string tool: win.toolOf(g)
-            readonly property var good: g.advice ? win.info.tools.filter(t => t.own && (t.source === g.advice || t.name.startsWith({ dw: "dwproton", ge: "GE-Proton", cachyos: "proton-cachyos" }[g.advice]))) : []
             ClippingRectangle {
                 width: parent.width; height: 210; radius: 28; color: Theme.selected
                 Image { anchors.fill: parent; source: one.g.hero ? Files.url(one.g.hero) : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 1600 }
                 Rectangle { anchors.fill: parent; gradient: Gradient { GradientStop { position: 0.3; color: "transparent" } GradientStop { position: 1; color: Qt.alpha(Theme.base, 0.92) } } }
+                Poster {
+                    id: face
+                    x: 20; anchors.verticalCenter: parent.verticalCenter; width: 112; height: 168; radius: 18; game: one.g; named: false
+                    Icon { anchors.centerIn: parent; visible: !one.g.cover; text: "add_photo_alternate"; size: 34; color: Theme.dim }
+                    Rectangle { anchors { right: parent.right; bottom: parent.bottom; margins: 8 } width: 30; height: 30; radius: 15; color: Theme.accent; Icon { anchors.centerIn: parent; text: "edit"; size: 16; color: Theme.accentText } }
+                    StateLayer { radius: 18; onClicked: askCover.open() }
+                }
                 Column {
-                    x: 26; anchors { bottom: parent.bottom; bottomMargin: 20 } spacing: 2; width: parent.width - 200
-                    Label { width: parent.width; elide: Text.ElideRight; text: one.g.name; bold: true; font.pixelSize: Theme.px(26) }
+                    x: 152; anchors { bottom: parent.bottom; bottomMargin: 22 } spacing: 4; width: parent.width - x - 160
+                    Row {
+                        width: parent.width; spacing: 10; visible: !one.renaming
+                        Label { width: Math.min(implicitWidth, parent.width - 44); anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: one.g.name; bold: true; font.pixelSize: Theme.px(26) }
+                        Rectangle { width: 34; height: 34; radius: 17; anchors.verticalCenter: parent.verticalCenter; color: Qt.alpha(Theme.base, 0.7); Icon { anchors.centerIn: parent; text: "edit"; size: 18; color: Theme.text } StateLayer { onClicked: { one.renaming = true; naming.text = one.g.name; naming.take(); } } }
+                    }
+                    Row {
+                        width: parent.width; spacing: 8; visible: one.renaming
+                        Field {
+                            id: naming
+                            width: Math.min(380, parent.width - 90); implicitHeight: 40; radius: 20; color: Theme.base; value: one.g.name; hint: one.g.given ?? "Name"
+                            onSent: one.rename(text)
+                        }
+                        Btn { anchors.verticalCenter: parent.verticalCenter; main: true; icon: "check"; word: ""; onClicked: one.rename(naming.text) }
+                        Btn { anchors.verticalCenter: parent.verticalCenter; icon: "close"; word: ""; onClicked: one.renaming = false }
+                    }
                     Label { text: [one.g.from, win.hours(one.g.minutes), one.g.size ? Files.size(one.g.size) : ""].filter(x => x).join("  \u00b7  "); color: Theme.variant }
                 }
                 Btn {
                     anchors { right: parent.right; rightMargin: 22; bottom: parent.bottom; bottomMargin: 20 }
-                    implicitHeight: 44; radius: 22; main: true; enabled: !one.g.running && !win.staged[one.g.id]; opacity: enabled ? 1 : 0.5
-                    icon: one.g.running ? "stadia_controller" : "play_arrow"; word: one.g.running ? "Running" : win.staged[one.g.id] ? "Save first" : "Play"
-                    onClicked: win.run(() => win.news = `${one.g.name} is starting`, "play", one.g.id)
+                    implicitHeight: 44; radius: 22; main: true; enabled: (!one.g.running || !!one.g.launcher) && !win.staged[one.g.id]; opacity: enabled ? 1 : 0.5
+                    icon: one.g.running ? "stadia_controller" : "play_arrow"; word: one.g.running && one.g.launcher ? "Show" : one.g.running ? "Running" : win.staged[one.g.id] ? "Save first" : "Play"
+                    onClicked: win.start(one.g)
                 }
                 Sure {
                     visible: !!one.g.running; anchors { right: parent.right; rightMargin: 22; top: parent.top; topMargin: 20 }
                     icon: "cancel"; plain: "It hangs"; ask: "Close it, unsaved is lost"; onAgreed: win.run(() => win.news = `${one.g.name} is closed`, "stop", one.g.id)
                 }
+            }
+            Column {
+                width: parent.width; spacing: 8; visible: one.near.length > 0
+                Repeater { model: ScriptModel { values: one.near; objectProp: "name" } Fresh { required property var modelData; n: modelData; onAdded: win.take(n); onRefused: win.run(null, "skip", n.of, n.name) } }
             }
             Group {
                 visible: one.lutris
@@ -218,17 +289,23 @@ AppWindow {
                 SetRow { title: "Files"; note: one.g.folder; Btn { icon: "folder_open"; word: "Open"; onClicked: Quickshell.execDetached(["gio", "open", one.g.folder]) } }
             }
             Group {
-                visible: !one.lutris && !one.ps
+                visible: !!one.g.anime
+                title: "Runs with"
+                SetRow {
+                    title: "The newest DW-Proton"; note: win.dw ? `Now ${win.nice(win.dw)}. Anime games always run with it` : "Anime games always run with it. It is fetched before the first start"
+                    Icon { anchors.verticalCenter: parent.verticalCenter; text: win.dw && !win.dwOld ? "check_circle" : "download"; size: 24; color: Theme.accent }
+                }
+                Switch { visible: one.g.anime === "marked"; title: "Anime game"; note: "Turn it off to choose another Proton"; on: true; onFlipped: win.run(null, "anime", one.g.id, "off") }
+            }
+            DwNote { app: win }
+            Group {
+                visible: !one.lutris && !one.ps && !one.g.anime
                 title: "Runs with"
                 Item {
                     width: parent.width; height: builds.height + 28
                     Chips { id: builds; x: 18; y: 14; width: parent.width - 36; value: one.tool; onPicked: v => win.stage(one.g, "tool", v); options: [{ name: one.steam ? "Steam decides" : one.own ? "Newest of umu" : "Heroic decides", value: "" }, ...win.info.tools.map(t => ({ name: win.nice(t.name), value: t.name }))] }
                 }
-                SetRow {
-                    visible: one.g.advice !== "" && !one.good.some(t => t.name === one.tool)
-                    title: one.good.length ? "DW-Proton works better here" : "This game needs DW-Proton"; note: "Players report that others stop at the logo or in videos."
-                    Btn { main: true; icon: one.good.length ? "check" : "download"; word: one.good.length ? "Use it" : "Get it"; onClicked: if (one.good.length) win.stage(one.g, "tool", one.good[0].name); else win.page = 2 }
-                }
+                Switch { title: "Anime game"; note: "Then it always runs with the newest DW-Proton"; on: false; onFlipped: { win.settling = true; win.run(null, "anime", one.g.id, "on"); } }
             }
             Group {
                 visible: one.steam || one.own
@@ -243,6 +320,13 @@ AppWindow {
                 }
             }
             Group {
+                visible: !!one.g.mine || !!one.g.given
+                title: "Name and picture"
+                SetRow { title: "Changed by you"; note: one.g.given ? `The shop calls it ${one.g.given}` : "The picture is one of yours"
+                    Btn { visible: !!one.g.given; anchors.verticalCenter: parent.verticalCenter; icon: "undo"; word: "Its own name"; onClicked: win.dress({ name: "" }) }
+                    Btn { visible: !!one.g.mine; anchors.verticalCenter: parent.verticalCenter; icon: "hide_image"; word: "Its own picture"; onClicked: win.dress({ cover: "" }) } }
+            }
+            Group {
                 visible: !one.lutris && !one.ps
                 title: "Its Windows"
                 Switch {
@@ -251,15 +335,16 @@ AppWindow {
                     on: !!one.g.look; onFlipped: win.run(null, "look", one.g.id, on ? "off" : "on")
                 }
                 SetRow {
+                    visible: one.own
+                    title: one.g.missing ? "The program is gone" : one.g.installer ? "This is an installer" : "Program"; note: one.g.installer && !one.g.missing ? "Play it once. What it installs shows up here, or choose the game yourself" : (one.g.exe ?? "").replace(Quickshell.env("HOME"), "~")
+                    Btn { anchors.verticalCenter: parent.verticalCenter; main: !!one.g.missing || !!one.g.installer; icon: "file_open"; word: "Choose the game"; onClicked: { askExe.currentFolder = one.g.prefix ? one.g.prefix + "/drive_c" : one.g.folder; askExe.open(); } }
+                }
+                SetRow {
                     visible: one.g.folder !== "" || one.g.prefix !== ""
                     title: "Files"; note: "Where the game is, and its drive C with saves and settings"
                     Btn { icon: "folder_open"; word: "Game"; onClicked: Quickshell.execDetached(["gio", "open", one.g.folder]) }
                     Btn { visible: one.g.prefix !== ""; icon: "hard_drive"; word: "Drive C"; onClicked: Quickshell.execDetached(["gio", "open", one.g.prefix + "/drive_c"]) }
                 }
-                SetRow { visible: one.own; title: "Name"; Field { width: 260; value: one.g.name; onAccepted: t => { if (t.trim() && t.trim() !== one.g.name) win.run(null, "set", one.g.id, JSON.stringify({ name: t.trim() })); } } }
-                SetRow { visible: one.own; title: "Picture"; note: "A cover from your files, best when it stands upright"
-                    Btn { visible: one.g.cover !== ""; icon: "hide_image"; word: "Take off"; onClicked: win.run(null, "set", one.g.id, JSON.stringify({ cover: "" })) }
-                    Btn { icon: "image"; word: "Choose"; onClicked: askCover.open() } }
                 SetRow { visible: one.own; title: "Remove it from here"; note: one.g.prefix ? "Remove takes it off this list. With its Windows, the saves in there go to the trash too" : "The game stays on the disk"
                     Sure { visible: one.g.prefix !== ""; icon: "delete"; plain: "With its Windows"; ask: "Yes, saves too"; onAgreed: win.run(() => { win.open = ""; win.news = "Removed. Its Windows is in the trash"; }, "forget", one.g.id, "all") }
                     Sure { icon: "playlist_remove"; plain: "Remove"; ask: "Yes, remove"; onAgreed: win.run(() => { win.open = ""; win.news = "Removed from the list"; }, "forget", one.g.id) } }
@@ -272,21 +357,40 @@ AppWindow {
         property var get: []            // [helper for the AUR or nothing, package]
         property var go: []
         property int games: 0
+        property string word: "Open"
+        property string start: ""      // a launcher on the shelf
+        property var fetch: null       // a way of its own to install it
+        property string sign: ""
+        pic: sign
         Label { visible: shopRow.games > 0; anchors.verticalCenter: parent.verticalCenter; text: shopRow.games === 1 ? "1 game" : `${shopRow.games} games`; color: Theme.dim }
-        Btn { anchors.verticalCenter: parent.verticalCenter; visible: shopRow.have || shopRow.get.length > 0; main: !shopRow.have; icon: shopRow.have ? "open_in_new" : "download"; word: shopRow.have ? "Open" : "Install"; onClicked: if (shopRow.have) Quickshell.execDetached(shopRow.go); else if (shopRow.get[0]) Jobs.aur(shopRow.title, shopRow.get[0], shopRow.get[1]); else Jobs.install(shopRow.title, [shopRow.get[1]]) }
+        Btn { anchors.verticalCenter: parent.verticalCenter; visible: shopRow.have || shopRow.get.length > 0 || !!shopRow.fetch; enabled: shopRow.have || !shopRow.fetch || !getter.running; main: !shopRow.have; icon: shopRow.have ? "open_in_new" : "download"; word: shopRow.have ? shopRow.word : "Install"; onClicked: if (shopRow.start) win.start(win.info.games.find(g => g.id === shopRow.start) ?? { id: shopRow.start, name: shopRow.title, anime: "" }); else if (!shopRow.have && shopRow.fetch) shopRow.fetch(); else if (shopRow.have) Quickshell.execDetached(shopRow.go); else if (shopRow.get[0]) Jobs.aur(shopRow.title, shopRow.get[0], shopRow.get[1]); else Jobs.install(shopRow.title, [shopRow.get[1]]) }
     }
     Component {
         id: shopsPage
         Page {
             readonly property var have: win.info.have ?? ({})
             readonly property string aur: have.aur ?? ""
-            function many(...names) { return win.info.games.filter(g => names.includes(g.from)).length; }
+            function many(...names) { return win.info.games.filter(g => !g.launcher && names.includes(g.from)).length; }
             id: mall
             Group {
                 title: "Shops"
                 Shop { title: "Steam"; note: "Sign in there. What you install shows up here"; have: !!mall.have.steam; get: ["", "steam"]; go: ["steam"]; games: mall.many("Steam") }
                 Shop { title: "Epic Games, GOG and Amazon"; note: have ? "Through Heroic. Sign in there, and what you install shows up here" : mall.aur ? "Through Heroic, which comes from the AUR. You see what is installed before it starts" : "Through Heroic. It is in the AUR, so you need yay or paru first"; have: !!mall.have.heroic; get: mall.aur ? [mall.aur, "heroic-games-launcher-bin"] : []; go: ["heroic"]; games: mall.many("Epic", "GOG", "Amazon", "Heroic") }
                 Shop { title: "Battle.net, EA, Ubisoft, Humble and more"; note: "Through Lutris, which has an installer for each"; have: !!mall.have.lutris; get: ["", "lutris"]; go: ["lutris"]; games: mall.many("Lutris") }
+                Shop { visible: !(win.info.launchers ?? []).some(l => l.name === "HoYoPlay"); title: "HoYoPlay"; note: mall.have.umu ? "Genshin Impact, Honkai: Star Rail, Zenless Zone Zero. From HoYoverse itself, about 200 MB" + (win.dw ? "" : ", and DW-Proton to run it") : "Needs umu-launcher first, see Tools"; have: false; fetch: mall.have.umu ? win.hoyoplay : null; HowFar { of: getter; mine: getter.command.includes("hoyoplay") } }
+                Repeater {
+                    model: win.info.launchers ?? []
+                    Shop {
+                        id: house
+                        required property var modelData
+                        readonly property bool mine: getter.running && getter.command.includes("update")
+                        title: modelData.name; sign: modelData.icon ?? ""; have: true
+                        note: [mine ? getter.words : modelData.new ? `Version ${modelData.new} is out, you have ${modelData.version}` : modelData.version ? `Version ${modelData.version}` : "", mine || modelData.new ? "" : "What you install in there shows up under Games"].filter(x => x).join("  \u00b7  ")
+                        HowFar { of: getter; mine: house.mine }
+                        Btn { visible: !!house.modelData.new && !house.mine; enabled: !getter.running; anchors.verticalCenter: parent.verticalCenter; main: true; icon: "upgrade"; word: "Update"; onClicked: win.upgrade(house.modelData) }
+                         games: mall.many(modelData.name); start: modelData.id; Btn { anchors.verticalCenter: parent.verticalCenter; icon: "tune"; word: ""; onClicked: { win.open = house.modelData.id; win.page = 0; } }
+                    }
+                }
             }
             Group {
                 title: "PlayStation"

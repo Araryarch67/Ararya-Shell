@@ -14,6 +14,7 @@ Scope {
     property bool folders: false
     property var nameFilters: []
     property string currentFile: ""       // file:// and what to call it, for saving
+    property string currentFolder: ""     // a path to start in, instead of Downloads
     property string defaultSuffix: ""
     property var selectedFiles: []        // as file://
     readonly property string selectedFile: selectedFiles[0] ?? ""
@@ -31,7 +32,7 @@ Scope {
     function show(where) {
         const at = decodeURIComponent(currentFile).replace("file://", ""), cut = at.lastIndexOf("/");
         q = { kind: "files", app: "Ararya Shell", title, save, folders, many: fileMode === FileDialog.OpenFiles, filters: nameFilters.map(kind), filter: 0, choices: [], suffix: defaultSuffix,
-            folder: cut > 0 ? at.slice(0, cut) : "", name: at.slice(cut + 1), places: where.places ?? [], recent: save || folders ? [] : where.recent ?? [] };
+            folder: cut > 0 ? at.slice(0, cut) : currentFolder, name: at.slice(cut + 1), places: where.places ?? [], recent: save || folders ? [] : where.recent ?? [] };
     }
     function done(a) {
         if (!q) return;
