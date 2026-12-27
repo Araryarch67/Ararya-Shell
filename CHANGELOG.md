@@ -1,6 +1,6 @@
 # Changes
 
-## Next
+## 1.13.0
 
 ### New
 - **GameMode for every game** you play from Ararya Game, whatever shop it comes from. It is on by itself, and you can switch it off for one game or for all. It is asked from outside: the settings of Steam stay as they are, and nothing is loaded into the game.
