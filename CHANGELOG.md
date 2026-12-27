@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 1.10.0
 
 ### New
 - **Wallpaper styles**: your wallpaper made of characters (ASCII art), Pac-Man and ghosts, dots, pixels, bricks, dither, lines or diamonds. Choose the size, and the colors of the picture, of the theme or a single one. It works for moving wallpapers and transitions as well. Under Wallpapers > Style.
