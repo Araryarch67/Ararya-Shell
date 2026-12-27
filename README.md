@@ -10,9 +10,9 @@
 
 [Features](#features) · [Apps](#apps) · [Installation](#installation) · [Shortcuts](#shortcuts) · [Privacy](#privacy-and-security) · [Changelog](CHANGELOG.md)
 
-[![Preview of the showcase: the arcade after closing time](docs/showcase.webp)](docs/showcase.mp4)
 
-**[Watch the full showcase](docs/showcase.mp4)** · 1:44, with sound
+
+https://github.com/user-attachments/assets/d70d96c6-5804-436a-a400-bb5a565accf0
 
 </div>
 
