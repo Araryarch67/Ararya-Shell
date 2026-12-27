@@ -1,6 +1,7 @@
 """GameMode and MangoHud."""
 import os, re, shutil
 from pathlib import Path
+from . import frames
 from .base import Bad, CONF, read, run, write
 
 HUD = CONF / "MangoHud/MangoHud.conf"
@@ -54,5 +55,5 @@ def perf():
     except KeyError: member = True
     gov = option("general", "desiredgov")
     on = shutil.which("gamemoded") and "is active" in run("gamemoded", "-s", timeout=5).stdout
-    return {"gamemode": {"have": bool(shutil.which("gamemoded")), "active": bool(on), "member": member, "speed": gov in ("", "performance"), "first": option("general", "renice") not in ("", "0"), "awake": option("general", "inhibit_screensaver") != "0"},
+    return {"frames": {"chosen": frames.chosen(), "screen": frames.hz()}, "gamemode": {"have": bool(shutil.which("gamemoded")), "active": bool(on), "member": member, "speed": gov in ("", "performance"), "first": option("general", "renice") not in ("", "0"), "awake": option("general", "inhibit_screensaver") != "0"},
             "hud": {"have": bool(shutil.which("mangohud")), "try": bool(shutil.which("vkcube")), **hud()}}

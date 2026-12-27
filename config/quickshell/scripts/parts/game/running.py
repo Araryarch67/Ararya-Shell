@@ -34,22 +34,26 @@ def ours():
             if m := re.search(r"game\.py\0run\0(own:[a-z0-9-]+)\0", (d / "cmdline").read_text(errors="replace")): out.add(m[1])
     return out
 
+def members(app):
+    """every process of one game, without the one of ours that counts its time"""
+    tree, roots, out = {}, set(), set(); homes = set()
+    if app[:4] == "own:" and (g := shelf.book().get(app[4:])): homes = {os.path.realpath(p) for p in (g["prefix"], g["prefix"] + "/pfx")}
+    elif app[:7] == "heroic:" and (g := heroic.heroic_games(set(), 96).get(app)) and g["prefix"]: homes = {os.path.realpath(g["prefix"]), os.path.realpath(os.path.dirname(g["prefix"]) if g["prefix"].endswith("/pfx") else g["prefix"])}
+    for d in processes():
+        with contextlib.suppress(OSError, ValueError, IndexError):
+            pid = int(d.name); tree.setdefault(int((d / "stat").read_text().rsplit(")", 1)[1].split()[1]), []).append(pid)
+            line = (d / "cmdline").read_text(errors="replace")
+            if app.isdigit() and (d / "comm").read_text().strip() == "reaper" and f"\0AppId={app}\0" in line: roots.add(pid)
+            elif not app.isdigit() and f"game.py\0run\0{app}\0" in line: roots |= {pid}
+            elif app[:7] == "lutris:" and "LUTRIS_GAME_UUID" in env(d): out.add(pid)
+            elif homes and (p := env(d).get("WINEPREFIX")) and os.path.realpath(p) in homes: out.add(pid)
+    for r in roots: out |= set(starting.family(r, tree))
+    # the one that counts the time and Steam's own watcher end by themselves when the game is gone
+    return out - roots - {os.getpid(), os.getppid()}
+
 def stop(app):
     """ends a game that hangs: first asked, then by force. Only what belongs to this one game"""
-    def mine():
-        tree, roots, out = {}, set(), set(); homes = set()
-        if app[:4] == "own:" and (g := shelf.book().get(app[4:])): homes = {os.path.realpath(p) for p in (g["prefix"], g["prefix"] + "/pfx")}
-        elif app[:7] == "heroic:" and (g := heroic.heroic_games(set(), 96).get(app)) and g["prefix"]: homes = {os.path.realpath(g["prefix"]), os.path.realpath(os.path.dirname(g["prefix"]) if g["prefix"].endswith("/pfx") else g["prefix"])}
-        for d in processes():
-            with contextlib.suppress(OSError, ValueError, IndexError):
-                pid = int(d.name); tree.setdefault(int((d / "stat").read_text().rsplit(")", 1)[1].split()[1]), []).append(pid)
-                line = (d / "cmdline").read_text(errors="replace")
-                if app.isdigit() and (d / "comm").read_text().strip() == "reaper" and f"\0AppId={app}\0" in line: roots.add(pid)
-                elif not app.isdigit() and f"game.py\0run\0{app}\0" in line: roots |= {pid}
-                elif homes and (p := env(d).get("WINEPREFIX")) and os.path.realpath(p) in homes: out.add(pid)
-        for r in roots: out |= set(starting.family(r, tree))
-        # the one that counts the time and Steam's own watcher end by themselves when the game is gone
-        return out - roots - {os.getpid(), os.getppid()}
+    def mine(): return members(app)
     if not (app.isdigit() or re.fullmatch(r"(own|ps|heroic):[\w:.-]+", app)): raise Bad("This one can only be closed in its own app")
     found = mine()
     if not found: raise Bad("It is not running any more")

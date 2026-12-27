@@ -1,7 +1,7 @@
 """Starting a game, and what its options mean."""
 import contextlib, os, re, shlex, shutil, subprocess, sys, time
 from pathlib import Path
-from . import anime, builds, consoles, found, library, shelf, wine
+from . import anime, builds, consoles, found, frames, library, shelf, wine
 from .base import Bad, run, SELF
 
 def family(pid, tree):
@@ -32,7 +32,7 @@ def run_own(app):
     prefix = Path(g["prefix"]); prefix.mkdir(parents=True, exist_ok=True)
     if shutil.disk_usage(prefix).free < 2_000_000_000 and not (prefix / "user.reg").exists(): note(g["name"], "The disk is almost full. Its Windows needs about 1 GB"); raise Bad("The disk is almost full")
     more, lead, args = split_options(g.get("options", ""))
-    e = {**os.environ, "WINEPREFIX": str(prefix), "GAMEID": "umu-default", **({"PROTONPATH": tool} if tool else {}), **more}
+    e = {**os.environ, "WINEPREFIX": str(prefix), "GAMEID": "umu-default", **({"PROTONPATH": tool} if tool else {}), **frames.env(frames.limit()), **more}
     if not (prefix / "user.reg").exists(): subprocess.run(["umu-run", ""], env=e, timeout=900)
     with contextlib.suppress(Bad): wine.dress(prefix / "user.reg", g.get("look", True), round(library.scale() * 96))
     if g["prefix"] in found.shops(): wine.no_tray(prefix / "user.reg")
@@ -51,6 +51,15 @@ def start(*a):
         subprocess.Popen(a, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 def play(app):
+    with contextlib.suppress(OSError, Bad, ValueError): frames.put()
+    r = open_(app)
+    mind(app); return r
+
+def mind(app):
+    """the one that asks for GameMode while it runs"""
+    if shutil.which("gamemoded"): start(sys.executable, "-I", str(SELF), "mind", app)
+
+def open_(app):
     if app.isdigit(): start("steam", f"steam://rungameid/{app}")
     elif app[:4] == "own:" and app[4:] in shelf.book():
         if not Path(shelf.book()[app[4:]]["exe"]).exists(): raise Bad("The program is gone. Was it moved?")

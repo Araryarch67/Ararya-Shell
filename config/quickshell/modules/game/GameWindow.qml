@@ -127,6 +127,15 @@ AppWindow {
         else if (on) pre = (pre + " " + word).trim();
         return pre ? pre + " %command%" + (post ? " " + post : "") : post;
     }
+    // the limit of one game, in its launch options. The words are those of scripts/parts/game/frames.py
+    readonly property var capWords: [/^DXVK_CONFIG=("(\w+\.maxFrameRate=\d+;?)*"|)$/, /^DXVK_FRAME_RATE=\d+$/, /^VKD3D_FRAME_RATE=\d+$/]
+    function capOf(o) { const w = halves(o)[0].split(/\s+/).find(w => capWords[2].test(w)); return w ? w.split("=")[1] : ""; }
+    function cap(o, n) {
+        let [pre, post] = halves(o);
+        pre = pre.split(/\s+/).filter(w => w && !capWords.some(r => r.test(w))).join(" ");
+        if (n !== "") pre = (`DXVK_CONFIG=${n === "0" ? "" : `"dxvk.maxFrameRate=${n};dxgi.maxFrameRate=${n};d3d9.maxFrameRate=${n}"`} DXVK_FRAME_RATE=${n} VKD3D_FRAME_RATE=${n} ` + pre).trim();
+        return pre ? pre + " %command%" + (post ? " " + post : "") : post;
+    }
     function hours(m) { return m < 1 ? "" : m < 60 ? `${m} min played` : `${(m / 60).toFixed(m < 600 ? 1 : 0)} h played`; }
 
     FileDialog { id: ask; title: "A Windows game or its installer"; nameFilters: ["Windows programs (*.exe *.msi *.bat)", "All files (*)"]; onAccepted: win.run(r => { win.page = 0; win.shop = ""; win.open = r.id; win.news = "Added. Press Play"; }, "add", String(selectedFile)) }
@@ -308,13 +317,22 @@ AppWindow {
                 Switch { title: "Anime game"; note: "Then it always runs with the newest DW-Proton"; on: false; onFlipped: { win.settling = true; win.run(null, "anime", one.g.id, "on"); } }
             }
             Group {
-                visible: one.steam || one.own
                 title: "While it runs"
-                Switch { title: "GameMode"; can: !!win.info.have?.gamemode; note: can ? "The processor stays at full speed, and the screen stays on" : "Not installed, see Tools"; on: win.has(one.opts, "gamemoderun"); onFlipped: win.stage(one.g, "options", win.flip(one.opts, "gamemoderun", !on)) }
-                Switch { title: "MangoHud"; can: !!win.info.have?.mangohud; note: can ? "Frames per second and temperatures over the game" : "Not installed, see Tools"; on: win.has(one.opts, "mangohud"); onFlipped: win.stage(one.g, "options", win.flip(one.opts, "mangohud", !on)) }
-                Switch { visible: !!win.info.have?.nvidia; title: "NVIDIA card"; note: "Most games find the fast card by themselves. Turn this on for one that does not"; on: win.has(one.opts, "prime-run"); onFlipped: win.stage(one.g, "options", win.flip(one.opts, "prime-run", !on)) }
-                Switch { title: "Straight to Wayland"; note: "Without XWayland in between. New, and some games do not start with it"; on: win.has(one.opts, "PROTON_ENABLE_WAYLAND=1"); onFlipped: win.stage(one.g, "options", win.flip(one.opts, "PROTON_ENABLE_WAYLAND=1", !on)) }
+                Switch {
+                    readonly property bool all: win.info.boost !== false
+                    title: "GameMode"; can: !!win.info.have?.gamemode && all; on: can && one.g.boost !== false
+                    note: !win.info.have?.gamemode ? "Not installed, see Tools" : !all ? "Off for every game, see Performance" : "On by itself when you play from here: the processor at full speed, and the screen stays on"
+                    onFlipped: { if (on && win.has(one.opts, "gamemoderun")) win.stage(one.g, "options", win.flip(one.opts, "gamemoderun", false)); win.run(null, "boost", one.g.id, on ? "off" : "on"); }
+                }
+                Switch { visible: one.steam || one.own; title: "MangoHud"; can: !!win.info.have?.mangohud; note: can ? "Frames per second and temperatures over the game" : "Not installed, see Tools"; on: win.has(one.opts, "mangohud"); onFlipped: win.stage(one.g, "options", win.flip(one.opts, "mangohud", !on)) }
+                SetRow {
+                    visible: one.steam || one.own; title: "Frame limit"; note: "Of its own, or the one under Performance"
+                    Chips { anchors.verticalCenter: parent.verticalCenter; width: 400; value: win.capOf(one.opts); onPicked: v => win.stage(one.g, "options", win.cap(one.opts, v)); options: [{ name: "As everywhere", value: "" }, { name: "None", value: "0" }, ...["30", "60", "120"].map(n => ({ name: n, value: n }))] }
+                }
+                Switch { visible: (one.steam || one.own) && !!win.info.have?.nvidia; title: "NVIDIA card"; note: "Most games find the fast card by themselves. Turn this on for one that does not"; on: win.has(one.opts, "prime-run"); onFlipped: win.stage(one.g, "options", win.flip(one.opts, "prime-run", !on)) }
+                Switch { visible: one.steam || one.own; title: "Straight to Wayland"; note: "Without XWayland in between. New, and some games do not start with it"; on: win.has(one.opts, "PROTON_ENABLE_WAYLAND=1"); onFlipped: win.stage(one.g, "options", win.flip(one.opts, "PROTON_ENABLE_WAYLAND=1", !on)) }
                 Item {
+                    visible: one.steam || one.own
                     width: parent.width; height: 62
                     Field { id: raw; x: 18; y: 10; width: parent.width - 36; implicitHeight: 40; radius: 20; value: one.opts; hint: "Launch options of your own, such as %command% -dx11"; onAccepted: t => win.stage(one.g, "options", t.trim()) }
                 }
@@ -489,13 +507,22 @@ AppWindow {
                 title: "GameMode"
                 SetRow {
                     title: !win.perf ? "Looking" : !tune.gm.have ? "Not installed" : tune.gm.active ? "On right now" : "Ready"
-                    note: !tune.gm.have ? "See Tools" : tune.gm.active ? "A game is using it" : "Starts with each game you turn it on for"
+                    note: !tune.gm.have ? "See Tools" : tune.gm.active ? "A game is using it" : win.info.boost !== false ? "Starts with every game you play from here" : "Switched off"
                     Icon { visible: !!tune.gm.have; anchors.verticalCenter: parent.verticalCenter; text: tune.gm.active ? "bolt" : "check_circle"; size: 24; color: Theme.accent }
                 }
                 SetRow { visible: !!tune.gm.have && !tune.gm.member; title: "Your account may not speed things up yet"; note: "Adds you to the group gamemode. It counts after you log in again"; Btn { anchors.verticalCenter: parent.verticalCenter; main: true; icon: "group_add"; word: "Fix"; onClicked: Jobs.run("GameMode", ["sh", "-c", "sudo usermod -aG gamemode \"$(id -un)\" && echo Done. Log in again."], { only: ["usermod"] }) } }
+                Switch { visible: !!tune.gm.have; title: "For every game"; note: "Starts by itself with each game you play from here. One game can be left out on its own page"; on: win.info.boost !== false; onFlipped: win.run(null, "boost", "all", on ? "off" : "on") }
                 Switch { visible: !!tune.gm.have; title: "Processor at full speed"; note: "More frames, more heat and a shorter battery"; on: !!tune.gm.speed; onFlipped: tune.mode("speed", !on) }
                 Switch { visible: !!tune.gm.have; title: "Games go first"; note: "Other programs wait when the processor is full"; on: !!tune.gm.first; onFlipped: tune.mode("first", !on) }
                 Switch { visible: !!tune.gm.have; title: "Keep the screen on"; note: "Also when you only use a controller"; on: !!tune.gm.awake; onFlipped: tune.mode("awake", !on) }
+            }
+            Group {
+                title: "Frame limit"
+                SetRow {
+                    readonly property var fr: win.perf?.frames ?? ({ chosen: "screen", screen: 0 })
+                    title: "For every game"; note: "More than the screen can show is only heat and noise. For games that run through Proton"
+                    Chips { anchors.verticalCenter: parent.verticalCenter; width: 440; value: parent.parent.fr.chosen; onPicked: v => win.run(() => look2.running = true, "frames", v); options: [{ name: parent.parent.fr.screen ? `Like the screen, ${parent.parent.fr.screen}` : "Like the screen", value: "screen" }, { name: "None", value: "none" }, ...["60", "90", "120", "144"].map(n => ({ name: n, value: n }))] }
+                }
             }
             Group {
                 title: "MangoHud"
@@ -524,7 +551,7 @@ AppWindow {
                 }
                 SetRow { visible: !!tune.hud.have; title: "Place"; Chips { anchors.verticalCenter: parent.verticalCenter; width: 420; value: tune.hud.position; onPicked: v => tune.show("position", v); options: [{ name: "Top left", value: "top-left" }, { name: "Top", value: "top-center" }, { name: "Top right", value: "top-right" }, { name: "Bottom left", value: "bottom-left" }, { name: "Bottom right", value: "bottom-right" }] } }
                 SetRow { visible: !!tune.hud.have; title: "Size"; Chips { anchors.verticalCenter: parent.verticalCenter; width: 300; value: tune.hud.font_size; onPicked: v => tune.show("font_size", v); options: [{ name: "Small", value: "18" }, { name: "Normal", value: "24" }, { name: "Large", value: "32" }, { name: "Huge", value: "44" }] } }
-                SetRow { visible: !!tune.hud.have; title: "Frame limit"; note: "Less heat and noise, in games with MangoHud on"; Chips { anchors.verticalCenter: parent.verticalCenter; width: 380; value: tune.hud.fps_limit; onPicked: v => tune.show("fps_limit", v); options: [{ name: "None", value: "0" }, ...[30, 60, 90, 120, 144, 165].map(n => ({ name: String(n), value: String(n) }))] } }
+                SetRow { visible: !!tune.hud.have; title: "Its own frame limit"; note: "Also for games without Proton, when MangoHud is on"; Chips { anchors.verticalCenter: parent.verticalCenter; width: 380; value: tune.hud.fps_limit; onPicked: v => tune.show("fps_limit", v); options: [{ name: "None", value: "0" }, ...[30, 60, 90, 120, 144, 165].map(n => ({ name: String(n), value: String(n) }))] } }
             }
         }
     }

@@ -185,6 +185,37 @@ right = pack("1.21.0.394/launcher.exe", "1.21.0.394/HYP.exe", "uninstall.exe"); 
 assert (d / "launcher.exe").read_text() == "new" and (d / "1.21.0.394/HYP.exe").exists() and (d / "config.ini").read_text() == "mine" and not list(d.glob(".ararya*")); assert "up to date" in go(right)
 P
 
+echo "== GameMode"
+cat > "$T/bin/gamemoded" <<X
+#!/bin/sh
+f=$T/on-\${1#-?}; case \$1 in -s*) [ -e "\$f" ] && echo "gamemode is active and [\${1#-s}] registered" || echo "gamemode is inactive";; -r*) echo "gamemoded \$1" >> $T/said; [ -e "\$f" ] && rm "\$f" || touch "\$f";; esac
+X
+chmod +x "$T/bin/gamemoded"; g add "$HOME/Stuff/Moon Base/bin/moon base.exe" "Night Base" >/dev/null; g play own:night-base >/dev/null; grep -q "game.py mind own:night-base" "$T/said" && ok "one stands beside every game" || no "mind"
+python3 -I - "$S" "$T" <<'P' && ok "on by itself, off and on again while it runs, and the launcher does not count" || no "boost"
+import os, subprocess, sys, threading, time; from pathlib import Path
+sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); T = Path(sys.argv[2])
+from parts.game import boost, found, shelf, starting
+starting.mind = lambda a: None; boost.EVERY = .1; boost.GONE = .5; k = "night-base"; pre = shelf.book()[k]["prefix"]
+game = subprocess.Popen(["sleep", "30"], env={**os.environ, "WINEPREFIX": pre}); f = T / f"on-{game.pid}"; t = threading.Thread(target=boost.mind, args=("own:" + k,)); t.start()
+def wait(yes):
+    end = time.time() + 5
+    while f.exists() != yes and time.time() < end: time.sleep(.05)
+    assert f.exists() == yes
+wait(True); time.sleep(.5); assert f.exists()
+boost.switch("own:" + k, False); wait(False); boost.switch("own:" + k, True); wait(True); boost.switch("all", False); wait(False); boost.switch("all", True); wait(True)
+game.kill(); game.wait(); t.join(5); assert not t.is_alive()
+boost.program = {1: "c:/program files/hoyoplay/1.2.3/hyp.exe", 2: "c:/program files/hoyoplay/games/genshin impact game/genshinimpact.exe", 3: "c:/windows/system32/explorer.exe", 4: "d:/zzz/zenlesszonezero.exe"}.get; boost.memory = lambda p: 900 << 20
+assert boost.games({1, 2, 3, 4}, "hoyoplay") == {2, 4}
+P
+rm "$T/bin/gamemoded"
+U=$A/GE-Good/user_settings.py
+printf '#!/bin/sh\n[ "$1" = monitors ] && echo "%s"\n' '[{\"focused\":true,\"scale\":1.6,\"refreshRate\":60.0,\"availableModes\":[\"2560x1600@60.00Hz\",\"2560x1600@239.96Hz\"]}]' > "$T/bin/hyprctl"
+echo 'echo "$@" >> '"$T/said" >> "$T/bin/hyprctl"
+rm -f "$U"; g play own:night-base >/dev/null; grep -q "dxvk.maxFrameRate=240" "$U" && grep -q '"VKD3D_FRAME_RATE": "240"' "$U" && ok "as many frames as the fastest screen can show" || no "frames"
+g frames 60 | grep -q done && grep -q "maxFrameRate=60" "$U" && g frames none | grep -q done && [ ! -e "$U" ] && echo 'user_settings = {"A": "1"}' > "$U" && g frames screen | grep -q done && grep -qx 'user_settings = {"A": "1"}' "$U" && g frames 5 | grep -q "from 15" && ok "another number, none, and a file of yours stays" || no "frames choose"
+rm "$U"
+g forget own:night-base >/dev/null
+
 echo "== PlayStation"
 P="$HOME/Discs"; mkdir -p "$P/ps2" "$P/More" "$P/BLUS/PS3_GAME" "$HOME/.config/rpcs3/dev_hdd0/game/NPUB12345/USRDIR"
 cat > "$T/discs.py" <<'X'

@@ -1,5 +1,11 @@
 # Changes
 
+## Next
+
+### New
+- **GameMode for every game** you play from Ararya Game, whatever shop it comes from. It is on by itself, and you can switch it off for one game or for all. It is asked from outside: the settings of Steam stay as they are, and nothing is loaded into the game.
+- **A frame limit that fits the screen**: games that run through Proton draw at most as many frames as your fastest screen can show. Choose another number or none under Performance, or for one game on its own page.
+
 ## 1.12.0
 
 ### New

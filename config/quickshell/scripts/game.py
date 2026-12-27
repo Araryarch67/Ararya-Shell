@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Games for Ararya Game: state | save JSON [restart] | look ID on|off | play ID | add FILE [NAME] | forget ID [all] | stop ID | set ID JSON | take ID NAME | skip ID NAME | run ID | folder PATH | unfolder PATH | catalog [fresh] | get SOURCE TAG | drop NAME | hoyoplay | update ID | anime ID on|off | perf | mangohud JSON | gamemode JSON
+"""Games for Ararya Game: state | save JSON [restart] | look ID on|off | play ID | mind ID | boost ID|all on|off | add FILE [NAME] | forget ID [all] | stop ID | set ID JSON | take ID NAME | skip ID NAME | run ID | folder PATH | unfolder PATH | catalog [fresh] | get SOURCE TAG | drop NAME | hoyoplay | update ID | anime ID on|off | frames screen|none|N | perf | mangohud JSON | gamemode JSON
 
 Steam keeps its settings in memory and writes them when it closes, so they are only changed while it is closed.
 Ids: a number is Steam, own:x a Windows program you added (run by umu), ps:x a PlayStation game (run by its emulator), heroic:store:x and lutris:x come from those apps.
