@@ -7,7 +7,7 @@ import qs.config
 import "hyprschema.js" as Schema
 
 // Every Hyprland setting. Changes are checked by Hyprland itself, then kept in hypr/gui-data.lua,
-// which hypr/gui.lua applies on top of hyprland.lua.
+// which hypr/gui.lua applies on top of the config in hypr/parts.
 Singleton {
     id: root
     readonly property var kinds: Schema.kinds
@@ -17,7 +17,7 @@ Singleton {
     readonly property string folder: Quickshell.env("ARARYA_HYPR") || Quickshell.env("HOME") + "/.config/hypr"
 
     property var raw: []
-    property var seen: ({})          // what hyprland.lua declares itself
+    property var seen: ({})          // what the config declares itself
     property var leaves: []          // animations as they are now
     property var devices: []
     property string broken: ""       // errors from the config files

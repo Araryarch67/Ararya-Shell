@@ -212,7 +212,7 @@ fi
 
 # parts of the shell that no longer exist, unless you changed them
 for file in "${!before[@]}"; do
-    if [ -z "${now[$file]:-}" ] && [[ $file == "$conf/quickshell/"* ]] && [ -f "$file" ] && [ "$(sum "$file")" = "${before[$file]}" ]; then rm "$file"; fi
+    if [ -z "${now[$file]:-}" ] && [[ $file == "$conf/quickshell/"* || $file == "$conf/hypr/parts/"* ]] && [ -f "$file" ] && [ "$(sum "$file")" = "${before[$file]}" ]; then rm "$file"; fi
 done
 mkdir -p "$(dirname "$known")"
 for file in "${!now[@]}"; do printf '%s %s\n' "${now[$file]}" "$file"; done > "$known.part"; mv "$known.part" "$known"

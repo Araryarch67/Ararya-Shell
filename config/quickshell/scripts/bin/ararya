@@ -50,7 +50,7 @@ def digest(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 def mine():
     """Settings: all the shell wrote, the config files, and program files of the shell only if you changed them."""
-    return sorted(set(made()) | {f for f, s in known().items() if f.is_file() and HOME in f.parents and (QS not in f.parents or digest(f) != s)})
+    return sorted(set(made()) | {f for f in [CONF / "hypr/custom.lua"] if f.is_file()} | {f for f, s in known().items() if f.is_file() and HOME in f.parents and (QS not in f.parents or digest(f) != s)})
 
 
 def backup(to=None, quiet=False):

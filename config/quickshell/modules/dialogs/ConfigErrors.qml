@@ -29,7 +29,7 @@ Scope {
         stdout: StdioCollector {
             onStreamFinished: {
                 const out = [];
-                for (const l of text.split("\n").map(x => x.trim()).filter(x => x && !/^(no errors|ok)$/i.test(x) && !/^stack traceback/.test(x))) {
+                for (const l of text.split("\n").map(x => x.trim()).filter(x => x && !/^(no errors|ok)$/i.test(x) && !/^stack traceback|^no (field|file) |from file '[^']*':$/.test(x))) {
                     const m = /(\/[^\s:]+\.(?:lua|conf)):(\d+):\s*(.*)$/.exec(l);
                     // a long path arrives with its start cut off
                     if (m && l.startsWith("...")) m[1] = root.home + "/.config/hypr/" + m[1].split("/hypr/").pop();

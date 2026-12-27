@@ -17,7 +17,7 @@ Scope {
     property real p: open ? 1 : 0
     Behavior on p { Anim { type: root.open ? Anim.Spatial : Anim.Effects; duration: (root.open ? 460 : 260) * Config.speed } }
     readonly property var special: Hyprland.activeToplevel?.workspace ?? Hyprland.focusedWorkspace
-    // the same order as the shortcut in hyprland.lua: left to right, then top to bottom
+    // the same order as the shortcut in hypr/parts/binds/windows.lua: left to right, then top to bottom
     readonly property var tops: [...(special?.toplevels.values ?? [])].filter(t => t.lastIpcObject?.size).sort((a, b) => {
         const p = a.lastIpcObject.at, q = b.lastIpcObject.at;
         return p[0] - q[0] || p[1] - q[1] || (a.address < b.address ? -1 : 1);

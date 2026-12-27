@@ -1,5 +1,13 @@
 # Changes
 
+## Unreleased
+
+### Better
+- **The Hyprland config is in small files**: `hyprland.lua` only lists what is loaded, and `hypr/parts/` has a folder for each subject with one small file per thing, for example `look/blur.lua` or `binds/system/screenshot.lua`. Nothing changes in how it works. If you changed `hyprland.lua` yourself, yours stays and the new one is next to it as `hyprland.lua.new`.
+- **Your own Hyprland settings** can go in `~/.config/hypr/custom.lua`. Updates leave it alone, and `ararya backup` keeps it.
+- **A mistake in the Hyprland config names the right file and line**, also in shortcuts, window rules and variables. It stops only the file it is in, and a file that is gone is named while the rest still loads. A broken file of Settings is reported as well, before it was skipped without a word.
+- **For who reads the code**: the four largest scripts (`web.py`, `game.py`, `assist.py`, `runner.py`) are now short doors to `scripts/parts/`, with one file for each subject.
+
 ## 1.9.0
 
 ### New

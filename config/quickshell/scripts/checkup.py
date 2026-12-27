@@ -73,7 +73,6 @@ def portals():
 
 @check("Desktop", "Password questions")
 def polkit():
-    text = read(CONF / "hypr/hyprland.lua") + read(CONF / "hypr/hyprland.conf")
     on = running("hyprpolkitagent", "polkit-gnome-au", "polkit-kde-auth", "polkit-mate-aut", "lxqt-policykit-", "quickshell", "qs")
     return (True, "Answered by " + ("the shell" if {"qs", "quickshell"} & set(on) else on[0])) if on else (False, "Nothing asks for passwords, so apps that need one fail quietly")
 

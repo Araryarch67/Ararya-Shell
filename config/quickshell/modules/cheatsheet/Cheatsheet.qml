@@ -8,7 +8,7 @@ import qs.components
 import qs.services
 
 // Daftar shortcut, dibaca langsung dari Hyprland setiap kali dibuka.
-// Teksnya dari hyprland.lua: { description = "Kategori: keterangan" }
+// Teksnya dari hypr/parts/binds: { description = "Kategori: keterangan" }
 // Shortcut dengan keterangan dan modifier yang sama digabung jadi satu baris.
 Scope {
     id: root

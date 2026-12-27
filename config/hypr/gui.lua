@@ -1,11 +1,11 @@
--- Lets Ararya Shell Settings > Hyprland change everything without editing hyprland.lua.
+-- Lets Ararya Shell Settings > Hyprland change everything without editing the files in parts/.
 -- Loaded at the very top of hyprland.lua; the last line there calls finish().
 --   gui-data.lua   what was changed in Settings, written by the shell
---   ararya-gui.json (runtime folder)   what hyprland.lua itself declares, read by the shell
+--   ararya-gui.json (runtime folder)   what the config itself declares, read by the shell
 -- Safe to delete: hyprland.lua then works on its own again.
 local M = {}
-local here = (debug.getinfo(1, "S").source:match("^@(.*/)")) or ""
-local ok, data = pcall(dofile, here .. "gui-data.lua")
+local where = require("where")
+local ok, data = pcall(require, "gui-data") -- may be missing; a mistake in it is reported
 if not ok or type(data) ~= "table" then data = {} end
 local edits, added = data.edits or {}, data.added or {}
 M.config = data.config or {}
@@ -37,7 +37,7 @@ local function copy(t)
     return c
 end
 
--- remember what hyprland.lua declares; returns the edit made in Settings, if any
+-- remember what the config declares; returns the edit made in Settings, if any
 local count = {}
 local function note(kind, id, spec)
     local key = kind .. "\0" .. id
@@ -53,19 +53,19 @@ local function wrap(kind, name, switchable)
     local call = hl[name]
     real[kind] = call
     hl[name] = function(spec, ...)
-        if done or type(spec) ~= "table" then return call(spec, ...) end
+        if done or type(spec) ~= "table" then return where(call, spec, ...) end
         local e = note(kind, json(spec), spec)
-        if e == nil then return call(spec, ...) end
+        if e == nil then return where(call, spec, ...) end
         if e == false then
             if not switchable then return end
             local off = copy(spec)
             off.enabled = false
-            return call(off, ...)
+            return where(call, off, ...)
         end
         for k, v in pairs(e) do -- Lua functions cannot be edited, keep the original
             if v == "<function>" then e[k] = spec[k] end
         end
-        return call(e, ...)
+        return where(call, e, ...)
     end
 end
 wrap("window_rules", "window_rule", true)
@@ -77,18 +77,18 @@ wrap("permissions", "permission")
 
 local env = hl.env
 hl.env = function(name, value, ...)
-    if done then return env(name, value, ...) end
+    if done then return where(env, name, value, ...) end
     local e = note("env", tostring(name), { name = name, value = tostring(value) })
     if e == false then return end
-    if e then return env(e.name, e.value, ...) end
-    return env(name, value, ...)
+    if e then return where(env, e.name, e.value, ...) end
+    return where(env, name, value, ...)
 end
 
 local curve = hl.curve
 hl.curve = function(name, spec, ...)
-    if done or type(spec) ~= "table" then return curve(name, spec, ...) end
+    if done or type(spec) ~= "table" then return where(curve, name, spec, ...) end
     local e = note("curves", tostring(name), spec)
-    return curve(name, e or spec, ...)
+    return where(curve, name, e or spec, ...)
 end
 
 -- commands inside hl.on("hyprland.start", ...) can be changed or turned off one by one

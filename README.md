@@ -172,6 +172,7 @@ Log out afterwards and choose Hyprland.
 ### Updating
 
 New versions show up in **Ararya Updates** with what changed and a button to install them, or run `ararya update`. Your settings are kept.
+For your own Hyprland settings and shortcuts make `~/.config/hypr/custom.lua`: updates never touch it.
 A config file you changed yourself, for example `hyprland.lua`, stays as it is, and the new version is put next to it as `hyprland.lua.new`.
 Changes to the shell's own files in `~/.config/quickshell` are moved to the backup folder.
 

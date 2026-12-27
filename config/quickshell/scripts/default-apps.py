@@ -101,7 +101,7 @@ def assign(role, app_id):
         save(LIST, text)
     if role in ("browser", "terminal", "files"):
         data = CONFIG / "hypr/apps-data.lua"
-        # only what was chosen here; the rest keeps the choice in hyprland.lua
+        # only what was chosen here; the rest keeps the choice in hypr/parts/common.lua
         now = dict(re.findall(r'(browser|terminal|files) = "((?:[^"\\]|\\.)*)"', data.read_text())) if data.exists() else {}
         now = {k: re.sub(r"\\(.)", r"\1", v) for k, v in now.items()}
         now[role] = command(app)
