@@ -68,7 +68,7 @@ COMMON = [("vulkan-icd-loader", "Finds the Vulkan drivers"), ("lib32-vulkan-icd-
 def here(p):
     """without what this distribution does not have under any name"""
     if ARCH: return p
-    can = set(run("pacman", "-T", "--offered", *(n for n, _ in p))[1].split()); return [(n, w) for n, w in p if have(n) or n in can]
+    can = set(run("pacman", "-T", "--offered", *(n for n, _ in p), t=90)[1].split()); return [(n, w) for n, w in p if have(n) or n in can]
 def rows(p): return [{"name": n, "note": w, "version": have(n)} for n, w in here(p)]
 def modver(m): return read(f"/sys/module/{m}/version") or (run("modinfo", "-F", "version", m)[1].strip().split("\n")[0] if m else "") or "Linux " + REL.split("-")[0]
 

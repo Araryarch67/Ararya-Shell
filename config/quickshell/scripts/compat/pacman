@@ -210,14 +210,25 @@ class Plain:
     INSTALL = REMOVE = UPGRADE = (); SURE = (); person = False
     def here(self): return {}                 # name: (version, description)
     def shelf(self, words): return []         # (name, version, description) of what can be installed
+    def stock(self):
+        """all that can be installed. Reading that takes some of these tools many seconds, so it is remembered for an hour"""
+        f = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / f"ararya/stock-{self.key}.json"
+        if os.geteuid() == 0: return self.shelf([])
+        try:
+            if time.time() - f.stat().st_mtime < 3600: return json.loads(f.read_text())
+        except (OSError, ValueError): pass
+        if l := self.shelf([]):
+            try: f.parent.mkdir(parents=True, exist_ok=True); new = f.with_suffix(f".{os.getpid()}"); new.write_text(json.dumps(l)); new.replace(f)
+            except OSError: pass
+        return l
     def installed(self): return {n: v for n, (v, _) in self.here().items()}
     def about(self, names): h = self.here(); return [{"Name": n, "Version": h[n][0], "Description": h[n][1], "URL": "", "Licenses": "", "size": 0, "time": 0} for n in names if n in h]
     def owner(self, f): return ""
     def owners(self, files): h = self.installed(); return [(f, n, h[n]) for f in files for n in [self.owner(f)] if n in h]
     def wanted(self): return list(self.installed())
     def lone(self): return []
-    def search(self, words): return [{"Repository": self.key, "Name": n, "Version": v, "Description": d, "URL": "", "Licenses": "", "down": 0, "size": 0} for n, v, d in self.shelf(words) if all(re.search(w, n + " " + d, re.I) for w in words)]
-    def offered(self, names): l = {n: (v, d) for n, v, d in self.shelf(names)} if names else {}; return [{"Repository": self.key, "Name": n, "Version": l[n][0], "Description": l[n][1], "URL": "", "Licenses": "", "down": 0, "size": 0} for n in names if n in l]
+    def search(self, words): return [{"Repository": self.key, "Name": n, "Version": v, "Description": d, "URL": "", "Licenses": "", "down": 0, "size": 0} for n, v, d in self.stock() if all(re.search(w, n + " " + d, re.I) for w in words)]
+    def offered(self, names): l = {n: (v, d) for n, v, d in self.stock()} if names else {}; return [{"Repository": self.key, "Name": n, "Version": l[n][0], "Description": l[n][1], "URL": "", "Licenses": "", "down": 0, "size": 0} for n in names if n in l]
     def every(self): return [p["Name"] for p in self.search([])]
     def fetch(self, names): return [(n, 0) for n in names]
     def stops(self, names): return []

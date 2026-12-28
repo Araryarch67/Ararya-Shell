@@ -27,7 +27,7 @@ def path(t):
     return p
 
 def missing(packs):
-    try: return subprocess.run(["pacman", "-T", *([] if ARCH else ["--offered"]), *packs], capture_output=True, text=True, timeout=20).stdout.split() if packs else []
+    try: return subprocess.run(["pacman", "-T", *([] if ARCH else ["--offered"]), *packs], capture_output=True, text=True, timeout=90).stdout.split() if packs else []
     except (OSError, subprocess.SubprocessError): return []
 
 def lacking(layer): return [] if layer == "android" else (["darling-bin"] if not shutil.which("darling") else []) if layer == "mac" else (["umu-launcher"] if not shutil.which("umu-run") else []) if layer == "proton" else ([] if shutil.which("wine") else ["wine"]) + missing(["wine-mono", "wine-gecko"])
