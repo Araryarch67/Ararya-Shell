@@ -29,8 +29,8 @@ echo "== the installation"; start=$SECONDS
 in_ "bash -c 'export ARARYA_REF=$ref; [ -n \"\$ARARYA_REF\" ] || unset ARARYA_REF; bash <(curl -fsSL https://raw.githubusercontent.com/Araryarch67/Ararya-Shell/${ref:-main}/install.sh) --yes --theme nord < /dev/null'" > install.log 2>&1 || { tail -60 install.log | cut -c1-300; exit 1; }
 grep -vE 'copying path|^ *Installing|scriptlet' install.log | tail -32 | cut -c1-240; echo "took $((SECONDS - start)) s"
 grep -q "Done\." install.log || { echo "The installer did not come to its end"; exit 1; }
-# the image is the one you try Solus with: its user "live" logs in without being asked, which goes away when Solus is installed
-[ "$name" != Solus ] || in_ 'id live; ls -R /etc/lightdm; grep -rsl live /etc/lightdm /etc/systemd/system /etc/sddm* | head; sudo rm -rf /etc/lightdm; sudo mkdir -p /etc/lightdm; printf "[Seat:*]\nautologin-user=\n" | sudo tee /etc/lightdm/lightdm.conf; sudo pkill -u live; sleep 1; sudo userdel -f live; w() { echo guest | su rara -c true && echo password fits || echo password does not fit; }; sudo passwd -S rara; w; echo rara:guest | sudo chpasswd; sudo passwd -S rara; w; sudo faillock --user rara --reset; sudo journalctl -b --no-pager | grep -iE "pam|chkpwd" | tail -12; ls /etc/pam.d'
+# the image is the one you try Solus with: its user "live" logs in without being asked, which goes away when Solus is installed. A password can only be set once it runs
+[ "$name" != Solus ] || in_ 'sudo rm -rf /etc/lightdm; sudo mkdir -p /etc/lightdm; printf "[Seat:*]\nautologin-user=\n" | sudo tee /etc/lightdm/lightdm.conf; sudo pkill -u live; sleep 1; sudo userdel -f live; echo rara:guest | sudo chpasswd' || true
 # LightDM shows the session you had last: like somebody who chose ours in its menu
 [ "$name" != Solus ] || in_ 'sudo mkdir -p /var/lib/AccountsService/users; printf "[User]\nSession=ararya\nXSession=ararya\nSystemAccount=false\n" | sudo tee /var/lib/AccountsService/users/rara' >/dev/null
 echo "== restart"; was=$(in_ cat /proc/sys/kernel/random/boot_id); in_ sudo reboot || true
@@ -63,7 +63,6 @@ t "the screen locks" "$locked"
 keys $'wrong\n'; sleep 6; t "a wrong password does not open it" "$locked"
 keys $'guest\n'; sleep 7; t "your password opens it" "! $locked && ! pgrep -x \"hyprlock|.hyprlock-wrapp\""; shot 9-open
 # nothing draws: what do apps say to Hyprland last?
-[ "$name" != Slackware-15 ] || in_ "bash -c '$hy export WAYLAND_DISPLAY=\$(ls \$XDG_RUNTIME_DIR | grep -m1 -x \"wayland-[0-9]*\"); for v in 0 1; do echo \"== software \$v\"; LIBGL_ALWAYS_SOFTWARE=\$v EGL_LOG_LEVEL=debug WAYLAND_DEBUG=1 timeout 10 kitty true 2>&1 | grep -v wl_registry | tail -60; done; ls -la /dev/dri; id; uname -r'" > draw.log 2>&1 || true
 in_ 'for d in ~/.cache/quickshell/crashes/*/; do ls -la $d; for f in $d*; do case $f in *.dmp*|*core*) ;; *) echo "-- $f"; grep -aE "^#[0-9]|ignal" "$f" | head -90;; esac; done; done; env | grep -iE "gst|qt|qml|xdg|ld_|pulse|alsa"; cat /etc/asound.conf ~/.asoundrc; cat /etc/pam.d/login' > crash.log 2>&1 || true
 # the apps, each on a screen of its own, to look at their colors, font and icons
 app() { in_ "bash -c '$hy hyprctl dispatch \"hl.dsp.focus({ workspace = $2 })\"; hyprctl dispatch \"hl.dsp.exec_cmd([[$3]])\"'" >> apps.log 2>&1 || true; sleep "${4:-12}"; shot "$1"; }
