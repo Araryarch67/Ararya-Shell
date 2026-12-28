@@ -44,6 +44,7 @@ t "Hyprland runs" "$hy hyprctl version"
 t "its settings have no mistakes" "$hy e=\$(hyprctl configerrors); echo \"\$e\"; [ -z \"\$(echo \$e)\" ]"
 t "the shell runs" "$hy qs ipc show | grep -q \"target quick\""
 t "its bar is on the screen" "$hy hyprctl layers | grep -qi namespace"
+t "the shell finds its programs" "$hy l=\$(qs log | grep \"binary could not be found\" | grep -v systemd-inhibit); echo \"\$l\"; [ -z \"\$l\" ]"
 t "sound" "$hy pactl info || wpctl status"
 [ "$bad" = 0 ] || in_ "bash -c '$hy ps -ef | grep -iE \"[p]ipewire|[w]ireplumber\"; journalctl --user -b --no-pager 2>/dev/null | grep -iE \"pipewire|wireplumber\" | tail -20; echo \"-- by hand\"; timeout 4 pipewire 2>&1 | head -20; ls -la \$XDG_RUNTIME_DIR'" 2>&1 | cut -c1-240
 t "the network" "$hy nmcli -t -f STATE general | grep -q connected || systemctl is-active -q systemd-networkd"

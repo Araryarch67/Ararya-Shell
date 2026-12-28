@@ -240,6 +240,8 @@ export XDG_DATA_DIRS="$d/share:${XDG_DATA_HOME:-$HOME/.local/share}/ararya/apps/
 export XDG_CONFIG_DIRS="${XDG_CONFIG_DIRS:-/etc/xdg}:$d/etc/xdg" XDG_CURRENT_DESKTOP=Hyprland XDG_SESSION_TYPE=wayland
 . "$d/share/ararya/env"
 [ ! -e "$d/lib/locale/locale-archive" ] || export LOCALE_ARCHIVE="$d/lib/locale/locale-archive"
+# a system that names its own places for mouse cursors forgets yours
+[ -z "${XCURSOR_PATH:-}" ] || export XCURSOR_PATH="${XDG_DATA_HOME:-$HOME/.local/share}/icons:$XCURSOR_PATH"
 [ -e /etc/ssl/certs/ca-certificates.crt ] || export SSL_CERT_FILE="$d/etc/ssl/certs/ca-bundle.crt" NIX_SSL_CERT_FILE="$d/etc/ssl/certs/ca-bundle.crt"
 # the system did not run this at its start: Guix System without the line for it in config.scm
 [ -e /run/opengl-driver ] || [ ! -t 0 ] || sudo /usr/local/lib/ararya/boot
