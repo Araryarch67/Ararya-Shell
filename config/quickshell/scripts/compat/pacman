@@ -6,7 +6,7 @@ install.sh puts it in /usr/local/bin where there is no real pacman. It knows onl
   -S [--needed] [--noconfirm] NAME...   -S --print | -Sp [--print-format F] NAME...   -Si NAME...   -Ss WORD...   -Slq   -Syu   -Sup
   -Rs [--noconfirm | --print] NAME...
 Called as checkupdates it lists what is newer. Names of Arch are translated with names.tsv, all others are taken as they are."""
-import json, os, re, shutil, subprocess, sys, time
+import json, os, pwd, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(os.path.realpath(__file__)).parent
@@ -98,23 +98,31 @@ class Debian:
         return [(n, a, b, size.get(n, 0), "debian") for n, a, b in l]
 
 
+CHANNEL = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz"
 class Nix:
     """The system itself comes from its configuration. What is added here goes to your own profile."""
     key = "nix"
-    NIX = ("nix", "--extra-experimental-features", "nix-command flakes")
+    def __init__(self, own=None):
+        """own: a profile of the shell itself, for a distribution that lacks something. What it gets is the same as what the installer got"""
+        u = os.environ.get("SUDO_UID") or ""; u = int(u) if not os.geteuid() and u.isdigit() else os.getuid()
+        try: self.home = pwd.getpwuid(u).pw_dir if u != os.getuid() else str(Path.home())
+        except KeyError: self.home = str(Path.home())
+        at = next((p for d in (f"{self.home}/.nix-profile/bin", "/nix/var/nix/profiles/default/bin", "/run/current-system/sw/bin", "/run/current-system/profile/bin") if os.access(p := d + "/nix", os.X_OK)), shutil.which("nix"))
+        self.there = bool(at); self.NIX = (at or "nix", "--extra-experimental-features", "nix-command flakes"); self.own = own and f"{self.home}/.local/share/ararya/more"
+    def at(self): return ("--profile", self.own) if self.own else ()
     def me(self):
         # sudo and the shell's helper say who asked: a profile belongs to a person
         u = os.environ.get("SUDO_UID") or ""
         if os.geteuid() or not u.isdigit() or u == "0": return []
-        import pwd; p = pwd.getpwuid(int(u)); return ["runuser", "-u", p.pw_name, "--", "env", f"HOME={p.pw_dir}"]
+        p = pwd.getpwuid(int(u)); return ["runuser", "-u", p.pw_name, "--", "env", f"HOME={p.pw_dir}"]
     def profile(self):
-        try: d = json.loads(out(*self.me(), *self.NIX, "profile", "list", "--json") or "{}").get("elements", {})
+        try: d = json.loads(out(*self.me(), *self.NIX, "profile", "list", "--json", *self.at()) or "{}").get("elements", {})
         except ValueError: return {}
         return {k: (e.get("storePaths") or [""])[0] for k, e in d.items()} if isinstance(d, dict) else {}
     def paths(self):
         got = {}
-        for p in [*out("nix-store", "-q", "--references", "/run/current-system/sw").split(), *self.profile().values()]:
-            m = re.match(r"/nix/store/[a-z0-9]{32}-(.+?)-(\d[^-]*(?:-\d[^-]*)*)(?:-(?:bin|out|dev|man|lib))?$", p)
+        for p in [*([] if self.own else out("nix-store", "-q", "--references", "/run/current-system/sw").split()), *self.profile().values()]:
+            m = re.match(r"/nix/store/[a-z0-9]{32}-(.+?)-(\d[^-]*(?:-\d[^-]*)*)(?:-(?:bin|out|dev|man|lib|tools|fd))?$", p)
             if m: got[m[1]] = (m[2], p)
         return got
     def installed(self):
@@ -143,13 +151,13 @@ class Nix:
         return got
     def every(self): return []
     def fetch(self, names): return [(n, 0) for n in names]
-    def install(self, names, sure): return call(*self.me(), "env", "NIXPKGS_ALLOW_UNFREE=1", *self.NIX, "profile", "add", "--impure", *("nixpkgs#" + n for n in names))
+    def install(self, names, sure): return call(*self.me(), "env", "NIXPKGS_ALLOW_UNFREE=1", *self.NIX, "profile", "add", "--impure", *self.at(), *(("-f", CHANNEL, *(n.split(":")[0] for n in names)) if self.own else ("nixpkgs#" + n.split(":")[0] for n in names)))
     def stops(self, names): return []
     def goes(self, names): return names
     def remove(self, names, sure):
         there = [n for n in names if n in self.profile()]
         if len(there) < len(names): print("This belongs to the configuration of the system: /etc/nixos"); return 1
-        return call(*self.me(), *self.NIX, "profile", "remove", *there)
+        return call(*self.me(), *self.NIX, "profile", "remove", *self.at(), *there)
     def upgrade(self, sure): return call(*self.me(), *self.NIX, "profile", "upgrade", "--all", "--impure") or (root("nixos-rebuild", "switch", "--upgrade") if shutil.which("nixos-rebuild") else 0)
     def newer(self): return []
 
@@ -329,7 +337,8 @@ def names(key):
     else: return {}
     if key not in rows[0]: return {}
     at = rows[0].index(key)
-    return {r[0]: [] if r[at] == "-" else [r[0]] if r[at] == "=" else r[at].split(",") for r in rows[1:]}
+    return {r[0]: [] if r[at] == "-" else [r[0]] if r[at] == "=" else r[at].split(",") for r in rows[1:] if len(r) > at}
+def called(n): return n.split(":")[-1].split(".")[-1]          # phpPackages.composer:composer -> composer
 
 
 def human(n):
@@ -350,7 +359,12 @@ def given():
 
 
 def main(prog, args):
-    o = family(); book = names(o.key)
+    o = family(); book = {} if o.key == "nix" else names(o.key)
+    # what a distribution lacks, or calls by a name that is not known here, can come from Nix, when the installer brought that
+    also = names("nix"); more = (o if o.key == "nix" else Nix(True)) if set(also) & set(args) else None
+    if more and not more.there: more = None
+    theirs = more.installed() if more else {}
+    def from_nix(a): return more and a in also and all(called(n) in theirs for n in also[a])
     # some names differ inside a family: Debian has firefox-esr, Ubuntu firefox
     if either := {n for l in book.values() for x in l if "|" in x for n in x.split("|")}:
         there = either & set(o.installed()) or {p["Name"] for p in o.offered(sorted(either))}
@@ -371,9 +385,9 @@ def main(prog, args):
     if not flags: sys.exit(__doc__)
     what = next((f for f in flags if re.fullmatch(r"-[QSRT]\w*", f)), ""); op, sub = what[1:2], what[2:]; quiet = "q" in sub
     if op == "T":
-        have, got = o.installed(), given(); lack = [a for a in rest if a not in got and not all(n in have for n in book.get(a, [a]))]
+        have, got = o.installed(), given(); lack = [a for a in rest if a not in got and not all(n in have for n in book.get(a, [a])) and not from_nix(a)]
         # --offered: only what this distribution has at all
-        if "--offered" in flags and lack: can = {p["Name"] for p in o.offered(here(lack))}; lack = [a for a in lack if any(n in can for n in book.get(a, [a]))]
+        if "--offered" in flags and lack: can = {p["Name"] for p in o.offered(here(lack))}; lack = [a for a in lack if any(n in can for n in book.get(a, [a])) or more and a in also]
         print(*lack, sep="\n", end="\n" if lack else ""); return 127 if lack else 0
     if op == "Q":
         if "o" in sub:
@@ -383,7 +397,7 @@ def main(prog, args):
         if "t" in sub: l = {n: have.get(n, "") for n in o.lone()}
         elif "m" in sub: l = {}
         elif "e" in sub: l = {n: have[n] for n in o.wanted() if n in have}
-        else: l = {n: "1" for n in given()} | have | {a: have[n[0]] for a, n in book.items() if n and all(x in have for x in n)}
+        else: l = {n: "1" for n in given()} | have | {a: have[n[0]] for a, n in book.items() if n and all(x in have for x in n)} | {a: "1" for a in rest if from_nix(a)}
         bad = [a for a in rest if a not in l]; l = {a: l[a] for a in rest if a in l} if rest else l
         for n, v in sorted(l.items()): print(n if quiet else f"{n} {v}")
         for a in bad: print(f"error: package '{a}' was not found", file=sys.stderr)
@@ -396,15 +410,22 @@ def main(prog, args):
         if "u" in sub and ("p" in sub or show): [fill(n, s, r) for n, _, _, s, r in o.newer()]; return 0
         if "u" in sub:
             if (code := o.upgrade(sure)) or not rest: return code
-        got = given(); want = here([a for a in rest if a not in got])
+        got = given(); rest = [a for a in rest if a not in got]
+        away = [a for a in rest if more and a in also and (a not in book or not book[a])]; rest = [a for a in rest if a not in away]; want = here(rest)
         if "p" in sub or show: [fill(n, s) for n, s in o.fetch(want)]; return 0
         have = o.installed(); want = [n for n in want if n not in have]
-        if not want: print(" there is nothing to do"); return 0
-        can = {p["Name"] for p in o.offered(want)}; gone = [n for n in want if n not in can]
+        can = {p["Name"] for p in o.offered(want)} if want else set()
+        if more: away += [a for a in rest if a in also and any(n in want and n not in can for n in book.get(a, [a]))]; want = [n for n in want if n not in here(away)]
+        gone = [n for n in want if n not in can]; get = [n for n in dict.fromkeys(n for a in away for n in also[a]) if called(n) not in theirs]
+        if get:
+            print("From Nix, because this distribution does not have them: " + " ".join(map(called, get)), flush=True)
+            if code := more.install(get, sure): return code
+        if not want: get or print(" there is nothing to do"); return 0
         if gone: print("Not available for this distribution: " + " ".join(gone))
         if not can: return 1
         return o.install([n for n in want if n in can], sure)
     if op == "R":
+        if rest and all(from_nix(a) for a in rest) and not show: return more.remove(list(dict.fromkeys(called(n) for a in rest for n in also[a])), sure)
         want = here(rest)
         if not all(n in o.installed() for n in want): print("error: target not found", file=sys.stderr); return 1
         if need := o.stops(want): [print(f":: removing {want[0]} breaks dependency required by {n}", file=sys.stderr) for n in need]; return 1

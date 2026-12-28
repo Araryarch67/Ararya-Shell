@@ -36,6 +36,11 @@ translator() {
     sudo install -m755 "$here/config/quickshell/scripts/compat/pacman" "$local_/lib/ararya/pacman"
     sudo install -m644 "$here/config/quickshell/scripts/compat/names.tsv" "$local_/lib/ararya/names.tsv"
     sudo ln -sfn "$local_/lib/ararya/pacman" "$local_/bin/pacman"; sudo ln -sfn "$local_/lib/ararya/pacman" "$local_/bin/checkupdates"
+    # without systemd: the shell's services are looked after by a stand-in, which only the shell sees
+    if [ ! -d /run/systemd/system ]; then
+        sudo mkdir -p "$local_/lib/ararya/services"; sudo install -m755 "$here/config/quickshell/scripts/compat/services" "$local_/lib/ararya/services.py"
+        for c in systemctl systemd-run journalctl systemd-inhibit systemd-ac-power timedatectl hostnamectl; do sudo ln -sfn ../services.py "$local_/lib/ararya/services/$c"; done
+    fi
     # sudo does not look in /usr/local/bin on every distribution. A pacman that is there stays
     for c in pacman checkupdates; do [ -e "${ARARYA_USR:-/usr}/bin/$c" ] || sudo ln -sfn "$local_/lib/ararya/pacman" "${ARARYA_USR:-/usr}/bin/$c" 2>/dev/null || true; done
     case ":$PATH:" in *":$local_/bin:"*) ;; *) export PATH="$local_/bin:$PATH";; esac
@@ -215,6 +220,8 @@ ln -sfn "$(readlink -f "$data/ararya/gl")" /run/opengl-driver
 for f in /run/privileged/bin/unix_chkpwd /usr/sbin/unix_chkpwd /sbin/unix_chkpwd /usr/bin/unix_chkpwd /usr/lib/security/unix_chkpwd; do [ ! -x \$f ] || { ln -sfn \$f /run/wrappers/bin/unix_chkpwd; break; }; done
 # Linux up to 5.15 in a virtual machine without 3D: the second door to its graphics card can not make pictures, and Hyprland ends. Both lead to the first
 case \$(uname -r) in 4.*|5.[0-9].*|5.1[0-5].*) [ -e /dev/dri/card1 ] || ! dmesg | grep -q 'features: -virgl' || ln -sfn card0 /dev/dri/renderD128;; esac
+# the ports that you gave to Ararya Dev
+[ -d /run/systemd/system ] || [ ! -d /etc/systemd/system/sockets.target.wants ] || $local_/lib/ararya/services/systemctl default
 B
     sudo chmod 755 "$local_/lib/ararya/boot"; sudo "$local_/lib/ararya/boot"
     # The lock screen from Nix has the modules of Linux-PAM only, and reads only /etc/pam.d. The rules of the distribution may name others, or be elsewhere
@@ -257,7 +264,8 @@ session() {
 # Starts Hyprland with the programs that Nix brought for Ararya Shell
 d=${XDG_DATA_HOME:-$HOME/.local/share}/ararya/desktop
 [ -e "$d/bin/Hyprland" ] || { echo "Ararya Shell is not installed for this user"; exit 1; }
-export PATH="$d/bin:$PATH:/usr/local/bin:${XDG_DATA_HOME:-$HOME/.local/share}/ararya/nixapps/bin:$HOME/.nix-profile/bin"
+export PATH="$d/bin:$PATH:/usr/local/bin:${XDG_DATA_HOME:-$HOME/.local/share}/ararya/nixapps/bin:${XDG_DATA_HOME:-$HOME/.local/share}/ararya/more/bin:$HOME/.nix-profile/bin"
+[ -d /run/systemd/system ] || export PATH="$PATH:/usr/local/lib/ararya/services:/usr/sbin:/sbin"
 export XDG_DATA_DIRS="$d/share:${XDG_DATA_HOME:-$HOME/.local/share}/ararya/nixapps/share:$HOME/.nix-profile/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 export XDG_CONFIG_DIRS="${XDG_CONFIG_DIRS:-/etc/xdg}:$d/etc/xdg" XDG_CURRENT_DESKTOP=Hyprland XDG_SESSION_TYPE=wayland
 . "$d/share/ararya/env"

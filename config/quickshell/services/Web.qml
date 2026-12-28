@@ -25,7 +25,7 @@ Singleton {
     }
     // for typing
     function term(args) { Quickshell.execDetached(DefaultApps.terminal(["python3", "-I", script, ...args])); }
-    function job(title, args) { error = ""; Jobs.run(title, ["python3", "-I", script, ...args], { tag: "web", only: ["pacman", "tee", "systemctl", "trust", "rm"] }); }
+    function job(title, args) { error = ""; Jobs.run(title, ["python3", "-I", script, ...args], { tag: "web", only: ["pacman", "tee", "systemctl", "trust", "rm", "mkdir", "install", "update-ca-certificates"] }); }
     // runs code of a project, so it never gets more rights than you have
     function plain(title, args) { error = ""; Jobs.run(title, ["python3", "-I", script, ...args], { tag: "web", plain: true }); }
     // the editor: your own choice, or what is there

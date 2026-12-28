@@ -22,7 +22,7 @@ start() { rm -rf "$T"/{home,local,etc,usr,sddm,log,web}; mkdir -p "$T"/{home,etc
 P() { python3 -I "$here/config/quickshell/scripts/compat/pacman" "$@"; }
 
 echo "== the list of names"
-awk -F' ' '!/^#/ && NF != 3 { print "line " NR ": " $0; bad = 1 } END { exit bad }' "$here/config/quickshell/scripts/compat/names.tsv" && ok "three columns everywhere" || no "names.tsv"
+awk -F' ' '!/^#/ && (NF < 3 || NF > 4) { print "line " NR ": " $0; bad = 1 } END { exit bad }' "$here/config/quickshell/scripts/compat/names.tsv" && ok "three columns everywhere, and a fourth where Nix can help" || no "names.tsv"
 [ -z "$(grep -v '^#' "$here/config/quickshell/scripts/compat/names.tsv" | cut -d' ' -f1 | sort | uniq -d)" ] && ok "no name twice" || no "a name is there twice"
 
 echo "== distributions made from others"

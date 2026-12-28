@@ -4,7 +4,8 @@
 set -euo pipefail
 name=$1; here=$(cd "$(dirname "$0")" && pwd); mkdir -p shots; ref=${ARARYA_REF:-}
 args=(); [ ! -e vmlinuz ] || args+=(-kernel vmlinuz -append "$(cat cmdline)"); [ ! -e initrd ] || args+=(-initrd initrd); [ ! -e uefi ] || args+=(-bios /usr/share/ovmf/OVMF.fd)
-qemu-system-x86_64 -enable-kvm -cpu host -m 10G -smp "$(nproc)" -drive file=disk.img,if=virtio,cache=unsafe,format="$(qemu-img info disk.img | sed -n 's/^file format: //p')" -drive file=seed.img,if=virtio,format=raw \
+truncate -s 5G more.img          # an empty second disk, for Ararya Disks and Ararya Backup
+qemu-system-x86_64 -enable-kvm -cpu host -m 10G -smp "$(nproc)" -drive file=disk.img,if=virtio,cache=unsafe,format="$(qemu-img info disk.img | sed -n 's/^file format: //p')" -drive file=seed.img,if=virtio,format=raw -drive if=none,id=more,file=more.img,cache=unsafe,format=raw -device virtio-blk-pci,drive=more,serial=more \
     -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2222-:22 -vga none -device virtio-vga,xres=1600,yres=1000 -display none -device virtio-keyboard-pci -audiodev none,id=a -device intel-hda -device hda-duplex,audiodev=a \
     "${args[@]}" -serial file:serial.log -qmp unix:qmp,server=on,wait=off & vm=$!
 trap 'kill $vm 2>/dev/null || true' EXIT
@@ -69,4 +70,18 @@ app() { in_ "bash -c '$hy hyprctl dispatch \"hl.dsp.focus({ workspace = $2 })\";
 app 5-dolphin 2 dolphin; app 6-vlc 3 "vlc --no-qt-privacy-ask > /tmp/vlc.log 2>&1"; app 7-firefox 4 firefox 20
 in_ "bash -c '$hy hyprctl clients | grep -E \"class:|title:\"; ls ~/.local/lib/qt6/plugins/styles; gsettings get org.gnome.desktop.interface color-scheme; gsettings get org.gnome.desktop.interface font-name; busctl --user status org.freedesktop.portal.Desktop 2>&1 | head -3; systemctl --user status xdg-desktop-portal --no-pager 2>&1 | tail -12; ls -la ~/.config/systemd/user; pgrep hypridle || { timeout 15 hypridle > /tmp/idle.log 2>&1; echo \"hypridle ended with \$?\"; tail -25 /tmp/idle.log; loginctl; ls -la /proc/self/exe /bin/login; grep -r . /etc/pam.d/login /etc/pam.d/base-session; ls -la /run/user; }; tail -25 /tmp/vlc.log; coredumpctl info vlc 2>/dev/null | tail -40; grep -h ^style ~/.config/qt?ct/qt?ct.conf; ls ~/.mozilla/firefox ~/.config/mozilla/firefox ~/snap/firefox/common/.mozilla/firefox'" >> apps.log 2>&1 || true; cat apps.log
 for w in org.kde.dolphin vlc firefox; do grep -qi "class:.*$w" apps.log && echo "ok   $w opens" || { echo "FAIL $w opens"; bad=1; }; done
+echo "== every window of the shell"
+in_ "bash -c '$hy hyprctl dispatch \"hl.dsp.focus({ workspace = 5 })\"'" > /dev/null 2>&1 || true
+open_() { in_ "bash -c '$hy qs ipc call $*'" >> ipc.log 2>&1 || { echo "FAIL qs ipc call $*"; bad=1; }; }
+for w in hub settings store updates monitor disks fonts game emulator runner assist dev backup phone arcade quick theme notifs dashboard launcher clipboard session displays; do open_ $w toggle; sleep 3; shot "hub-$w"; open_ $w toggle; sleep .6; done
+for w in startup printers folders network bluetooth sound displays drivers checkup system secure lock look; do open_ settings open $w; sleep 2; shot "set-$w"; done; open_ settings toggle
+in_ "bash -c '$hy qs log'" > shell.log 2>&1 || true
+t "no window has a mistake" "$hy ! qs log | grep -E \"ReferenceError|TypeError|is not a type|is not installed|Cannot assign|SyntaxError|could not be found\" | sort | uniq -c"
+echo "== what the apps do"
+if in_ 'cat > hub.sh' < "$here/hub.sh" && in_ "bash -c '$hy timeout 3000 bash hub.sh $name'" > hub.log 2>&1; then :; else bad=1; fi; cat hub.log
+in_ 'tail -n 30 /run/user/*/ararya-units/*.log /tmp/run-*/ararya-units/*.log 2>/dev/null' > units.log 2>&1 || true
+# the button in the menu of the shell
+was=$(in_ cat /proc/sys/kernel/random/boot_id); in_ "bash -c '$hy hyprctl dispatch \"hl.dsp.exec_cmd([[systemctl reboot]])\"'" > out 2>&1 || true; now=$was
+for _ in $(seq 50); do sleep 3; now=$(in_ cat /proc/sys/kernel/random/boot_id || true); [ -n "$now" ] && [ "$now" != "$was" ] && break; done
+[ -n "$now" ] && [ "$now" != "$was" ] && echo "ok   the restart button" || { echo "FAIL the restart button"; bad=1; }
 exit $bad

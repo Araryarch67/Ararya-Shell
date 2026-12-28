@@ -5,7 +5,7 @@ set -euo pipefail
 name=$1; R=$PWD/root
 [ -e key ] || ssh-keygen -qt ed25519 -N "" -f key; chmod 644 key.pub
 get() { echo "Getting ${1##*/}"; curl -fsSL --retry 3 --retry-all-errors -o "$2" "$1"; }
-cloud() { get "$1" disk.img; qemu-img resize -q disk.img 30G; }
+cloud() { get "$1" disk.img; qemu-img resize -q disk.img 50G; }
 # a user, sudo, ssh and a name: the same everywhere
 person='id rara >/dev/null 2>&1 || useradd -m -s /bin/bash rara; echo "rara:guest" | chpasswd; mkdir -p /etc/sudoers.d /home/rara/.ssh; echo "rara ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/rara; chmod 440 /etc/sudoers.d/rara
 grep -q "sudoers.d" /etc/sudoers || echo "@includedir /etc/sudoers.d" >> /etc/sudoers; cp /key.pub /home/rara/.ssh/authorized_keys; chown -R rara /home/rara; chmod 700 /home/rara/.ssh; ssh-keygen -A'

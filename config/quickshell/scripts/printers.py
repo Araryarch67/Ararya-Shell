@@ -6,7 +6,7 @@
   printers.py default|test|resume|remove NAME      cancel JOB
   printers.py setup                      installs and turns on what printing needs, as a job of job.py
 Where CUPS wants an administrator, your password is asked in the shell's own dialog."""
-import json, os, re, subprocess, sys, tempfile
+import json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 PACKS = ["cups", "cups-filters", "avahi", "nss-mdns", "ipp-usb"]
@@ -82,12 +82,13 @@ def add(name, address):
     return {"done": name}
 
 
+def admin(*a): return ["sudo", shutil.which(a[0]) or a[0], *a[1:]]          # sudo looks in fewer places than you do
 def setup():
     """inside a job: sudo is the job's own, with one password"""
     lack = missing()
     if lack: subprocess.run(["sudo", "pacman", "-S", "--needed", "--noconfirm", "--", *lack], check=True)
     if not mdns(): subprocess.run(["sudo", "sed", "-i.before-printing", r"/^hosts:/s/\(resolve\|dns\)\b/mdns_minimal [NOTFOUND=return] \1/", str(NAMES)], check=True)      # finds printers by their .local name
-    subprocess.run(["sudo", "systemctl", "enable", "--now", "cups.socket", "avahi-daemon.service"], check=True)
+    subprocess.run(admin("systemctl", "enable", "--now", "cups.socket", "avahi-daemon.service"), check=True)
     print("==> Printing is ready")
 
 

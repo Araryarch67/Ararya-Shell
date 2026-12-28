@@ -10,6 +10,8 @@ The old partition table is saved in /var/backups/ararya-disks first."""
 import json, os, pwd, re, shutil, signal, subprocess, sys, tempfile, time
 from pathlib import Path
 
+# also where NixOS and Guix System keep them
+TOOLS = "/usr/bin:/usr/sbin:/bin:/sbin:/run/current-system/sw/bin:/run/current-system/sw/sbin:/run/current-system/profile/bin:/run/current-system/profile/sbin"
 SECTOR, MIB = 512, 2048                 # sizes and places are in sectors of 512 bytes
 LINUX, BASIC = "0FC63DAF-8483-4772-8E79-3D69D8477DE4", "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
 ESP = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
@@ -32,7 +34,7 @@ class Dirty(Stop): pass
 
 
 def run(*cmd, stdin=None):
-    r = subprocess.run(cmd, input=stdin, capture_output=True, text=True, env={"PATH": os.environ.get("ARARYA_PATH") or "/usr/bin:/usr/sbin:/bin:/sbin", "LC_ALL": "C", **({"W": os.environ["W"]} if "ARARYA_PATH" in os.environ else {})})
+    r = subprocess.run(cmd, input=stdin, capture_output=True, text=True, env={"PATH": os.environ.get("ARARYA_PATH") or TOOLS, "LC_ALL": "C", **({"W": os.environ["W"]} if "ARARYA_PATH" in os.environ else {})})
     if r.returncode:
         said = [l.strip() for l in (r.stderr or r.stdout).splitlines() if l.strip() and "dmesg(1)" not in l]
         raise Stop(f"{cmd[0]}: {said[-1] if said else 'failed'}")
@@ -119,7 +121,7 @@ def snapshot():
         disks.append({"path": d["path"], "name": plain(d["model"] or d["name"]), "serial": d["serial"] or "", "ptuuid": d["ptuuid"] or "", "table": d["pttype"] or "", "size": total,
             "first": MIB, "last": (total - 34) // MIB * MIB if d["pttype"] == "gpt" else total, "bus": d["tran"] or "", "removable": bool(d["rm"]) or d["tran"] == "usb",
             "fixed": fixed, "format": d["pttype"] in ("gpt", "dos") and not d["ro"], "parts": parts})
-    return {"disks": disks, "make": [k for k, v in MAKE.items() if shutil.which(v[0], path="/usr/bin:/usr/sbin")]}
+    return {"disks": disks, "make": [k for k, v in MAKE.items() if shutil.which(v[0], path=TOOLS)]}
 
 
 def check(plan):
@@ -145,7 +147,7 @@ def check(plan):
         if do != "create" and op["n"] not in now: raise Stop("A partition in the plan does not exist")
         if do in ("delete", "format") and now[op["n"]]["lock"]: raise Stop(f"Partition {op['n']} can not be erased: {now[op['n']]['lock'].lower()}")
         if do in ("format", "create"):
-            if op["fs"] not in MAKE or not shutil.which(MAKE[op["fs"]][0], path="/usr/bin:/usr/sbin"): raise Stop(f"Cannot make {op['fs']} here")
+            if op["fs"] not in MAKE or not shutil.which(MAKE[op["fs"]][0], path=TOOLS): raise Stop(f"Cannot make {op['fs']} here")
             if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9 _-]{0,10}|", op["label"]): raise Stop("Names can have up to 11 letters, digits, spaces, - and _")
         if do == "delete": del now[op["n"]]
         elif do == "format": now[op["n"]].update(fs=op["fs"], grows=op["fs"] in GROWS)

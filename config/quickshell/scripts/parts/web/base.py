@@ -1,6 +1,7 @@
 """What every part of Ararya Dev uses: folders, ports, what there is to install, and a few small helpers."""
 import os, subprocess
 from pathlib import Path
+from .places import Bin
 
 HOME = Path.home()
 SELF = Path(__file__).resolve().parents[2] / "web.py"      # what systemd starts
@@ -9,10 +10,10 @@ FILE = CONF / "ararya/dev.json"
 DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "ararya/dev"
 RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "ararya-dev"
 UNITS = CONF / "systemd/user"
-BIN = Path(os.environ.get("ARARYA_DEV_BIN") or "/usr/bin")
+BIN = Bin()
 ROOTDIR = Path(os.environ.get("ARARYA_DEV_ETC") or "/etc/systemd/system")
 HTTP, HTTPS, APACHE, NGINX, SHARE, APPS, DOOR = 8480, 8443, 8481, 8482, 8500, 8900, 5000
-PMA = Path("/usr/share/webapps/phpMyAdmin")
+PMA = next((p for p in map(Path, ("/usr/share/phpMyAdmin", "/usr/share/phpmyadmin")) if (p / "index.php").exists()), Path("/usr/share/webapps/phpMyAdmin"))
 NEED = ["php", "php-fpm", "php-sqlite", "php-gd", "composer", "caddy", "git", "unzip", "openssl", "nss"]
 KITS = {"": "laravel/laravel", "react": "laravel/react-starter-kit", "vue": "laravel/vue-starter-kit", "svelte": "laravel/svelte-starter-kit", "livewire": "laravel/livewire-starter-kit"}
 # other things that Composer or npm can start

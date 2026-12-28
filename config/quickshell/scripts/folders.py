@@ -37,6 +37,8 @@ def run(*a, t=20, **k):
     try: r = subprocess.run(a, capture_output=True, text=True, errors="replace", timeout=t, env={**os.environ, "LC_ALL": "C"}, **(k or {"stdin": subprocess.DEVNULL})); return r.returncode, r.stdout, r.stderr.strip()
     except FileNotFoundError: return 127, "", f"{a[0]} is not installed"
     except subprocess.TimeoutExpired: return 124, "", "It took too long"
+# Debian calls it smbd
+SMB = next((n for n in ("smb.service", "smbd.service") if any((Path(d) / n).exists() for d in ("/usr/lib/systemd/system", "/lib/systemd/system", "/etc/systemd/system"))), "smb.service")
 def active(u): return run("systemctl", "is-active", u)[1].strip() == "active"
 def read(p):
     try: return p.read_text(errors="replace")
@@ -81,7 +83,7 @@ def shut_out(ip):
 def everything():
     have = {l.split()[0] for l in run("pacman", "-Q", *PACKS)[1].splitlines() if l}
     mine = [{"name": s["name"], "path": s.get("path", ""), "write": s.get("read only", "yes").lower() == "no", "gone": not os.path.isdir(s.get("path", ""))} for s in sections(read(OURS))]
-    return {"missing": [p for p in PACKS if p not in have], "on": active("smb.service"), "seen": active("wsdd.service"), "folders": mine,
+    return {"missing": [p for p in PACKS if p not in have], "on": active(SMB), "seen": active("wsdd.service"), "folders": mine,
         "others": [{"name": s["name"], "path": s.get("path", "")} for s in sections(read(MAIN))], "places": places(), "host": socket.gethostname(), "ip": (ip := here()), "only": shut_out(ip), "user": pwd.getpwuid(os.getuid()).pw_name, "password": f"{MADE}, password set" in read(OURS)}
 
 
@@ -151,12 +153,12 @@ def root(d):
             else: p.write_bytes(b)
         raise
     if folders:
-        for u in ("smb.service", "wsdd.service"):
-            if u == "smb.service" or shutil.which("wsdd"):
+        for u in (SMB, "wsdd.service"):
+            if u == SMB or shutil.which("wsdd"):
                 code, _, err = run("systemctl", "enable", "--now", u)
-                if code and u == "smb.service": raise ValueError("Samba did not start. " + (err.splitlines() or [""])[-1])
+                if code and u == SMB: raise ValueError("Samba did not start. " + (err.splitlines() or [""])[-1])
         run("smbcontrol", "smbd", "reload-config")
-    elif not sections(read(MAIN)): run("systemctl", "disable", "--now", "smb.service", "wsdd.service")          # nothing left to share
+    elif not sections(read(MAIN)): run("systemctl", "disable", "--now", SMB, "wsdd.service")          # nothing left to share
     else: run("smbcontrol", "smbd", "reload-config")
     return {"done": True}
 
@@ -175,7 +177,7 @@ def main(a):
     if what == "setup":
         lack = everything()["missing"]
         if lack: subprocess.run(["sudo", "pacman", "-S", "--needed", "--noconfirm", "--", *lack], check=True)
-        subprocess.run(["sudo", "systemctl", "enable", "--now", "avahi-daemon.service"], check=True); print("==> Sharing is ready"); return None
+        subprocess.run(["sudo", shutil.which("systemctl") or "systemctl", "enable", "--now", "avahi-daemon.service"], check=True); print("==> Sharing is ready"); return None
     if what in ("share", "root") and len(a) > 1:
         try:
             d = json.loads(a[1])

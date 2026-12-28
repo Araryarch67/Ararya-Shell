@@ -14,7 +14,13 @@ from xml.sax.saxutils import escape
 HOME = Path.home()
 ROOT = Path(os.environ.get("ARARYA_VMS") or HOME / "VMs")
 RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "ararya-vm"
-FW = Path("/usr/share/edk2/x64")
+def firmware():
+    """(UEFI that keeps its settings safe, an empty copy of those settings), wherever the distribution has them. QEMU brings a pair of its own"""
+    own = Path(shutil.which("qemu-system-x86_64") or "/usr/bin/qemu").resolve().parent.parent / "share/qemu"
+    for d, code, kept in (("/usr/share/edk2/x64", "OVMF_CODE.secboot.4m.fd", "OVMF_VARS.4m.fd"), ("/usr/share/OVMF", "OVMF_CODE_4M.secboot.fd", "OVMF_VARS_4M.fd"), ("/usr/share/edk2/ovmf", "OVMF_CODE.secboot.fd", "OVMF_VARS.fd"),
+            (own, "edk2-x86_64-secure-code.fd", "edk2-i386-vars.fd"), ("/usr/share/qemu", "edk2-x86_64-secure-code.fd", "edk2-i386-vars.fd")):
+        if (Path(d) / code).is_file() and (Path(d) / kept).is_file(): return Path(d) / code, Path(d) / kept
+    return None
 SYS = Path("/sys/bus/pci/devices")
 GB = 1 << 30
 
@@ -153,7 +159,7 @@ def share(name):
     (at / "tpm").mkdir(exist_ok=True); cores = max(1, m["cpus"] // 2); p = lambda x: escape(str(x), {"'": "&apos;"})
     hv = "<hyperv mode='custom'><relaxed state='on'/><vapic state='on'/><spinlocks state='on' retries='8191'/><vpindex state='on'/><synic state='on'/><stimer state='on'/></hyperv>" if win else ""
     xml = f"""<domain type='kvm'><name>{p(name)}</name><title>{p(name)} (Ararya Emulator)</title><memory unit='GiB'>{m['ram']}</memory><vcpu>{cores * 2}</vcpu>
-<os><type arch='x86_64' machine='q35'>hvm</type><loader readonly='yes' secure='yes' type='pflash'>{FW}/OVMF_CODE.secboot.4m.fd</loader><nvram>{p(at / 'vars.fd')}</nvram><bootmenu enable='yes'/></os>
+<os><type arch='x86_64' machine='q35'>hvm</type><loader readonly='yes' secure='yes' type='pflash'>{p(firmware()[0])}</loader><nvram>{p(at / 'vars.fd')}</nvram><bootmenu enable='yes'/></os>
 <features><acpi/><apic/>{hv}<smm state='on'/><vmport state='off'/></features><cpu mode='host-passthrough' migratable='off'><topology sockets='1' cores='{cores}' threads='2'/></cpu>
 <clock offset='{'localtime' if win else 'utc'}'>{"<timer name='hypervclock' present='yes'/>" if win else ''}</clock><devices>
 <disk type='file' device='disk'><driver name='qemu' type='raw' cache='none' io='native' discard='unmap'/><source file='{p(at / 'disk.img')}'/><target dev='nvme0n1' bus='nvme'/><serial>ararya</serial><boot order='2'/></disk>
@@ -219,7 +225,7 @@ def listing():
             if on:
                 with contextlib.suppress(OSError, ValueError, KeyError): paused = ask(name, {"execute": "query-status"})["status"] == "paused"
             out.append({"share": "", "net": True} | m | dict(name=name, on=on, paused=paused, saves=saves(name), shared=name in shared, used=disk.stat().st_blocks * 512 if disk.exists() else 0))
-    need = [p for p in ("qemu-system-x86_64", "swtpm") if not shutil.which(p)] + ([] if (FW / "OVMF_CODE.4m.fd").exists() else ["edk2-ovmf"])
+    need = [p for p in ("qemu-system-x86_64", "swtpm") if not shutil.which(p)] + ([] if firmware() else ["edk2-ovmf"])
     at = ROOT if ROOT.exists() else HOME
     return dict(machines=out, cheap=cheap(), at=str(ROOT), isos=isos(), card=card(), missing=need, kvm=os.access("/dev/kvm", os.R_OK | os.W_OK),
         ram=ram(), free=free(), cpus=os.cpu_count(), room=shutil.disk_usage(at).free, limit=resource.getrlimit(resource.RLIMIT_MEMLOCK)[0])
@@ -243,14 +249,14 @@ def create(name, m):
     m = clean(m, True)
     fit(name); at = ROOT / name
     if not m["iso"]: raise Stop("Choose an ISO file first")
-    if not (FW / "OVMF_VARS.4m.fd").is_file(): raise Stop("The firmware is missing. Install edk2-ovmf first")
+    if not firmware(): raise Stop("The firmware is missing. Install edk2-ovmf first")
     ROOT.mkdir(parents=True, exist_ok=True)
     if shutil.disk_usage(ROOT).free < 12 * GB: raise Stop("The disk is almost full. A new system needs at least 12 GB")
     at.mkdir(mode=0o700)               # what is in a machine is for you alone
     try:
         subprocess.run(["chattr", "+C", str(at)], capture_output=True)       # btrfs: no copy-on-write for disk images
         with open(at / "disk.img", "wb") as f: f.truncate(m["disk"] * GB)      # takes room only as it fills up
-        shutil.copyfile(FW / "OVMF_VARS.4m.fd", at / "vars.fd")
+        shutil.copyfile(firmware()[1], at / "vars.fd")
         write(name, m)
     except OSError as e:
         shutil.rmtree(at); raise Stop(f"Could not make the disk: {e}")
@@ -270,7 +276,7 @@ def command(name, m, run, c=None):
     a = ["qemu-system-x86_64", "-name", f"guest={name},process=ararya-vm", "-nodefaults", "-no-user-config", "-enable-kvm",
         "-machine", "q35,smm=on,vmport=off", "-global", "driver=cfi.pflash01,property=secure,value=on", "-global", "ICH9-LPC.disable_s3=1",
         "-cpu", cpu, "-smp", smp, "-m", f"{m['ram']}G", "-rtc", "base=localtime,driftfix=slew" if win else "base=utc", "-global", "kvm-pit.lost_tick_policy=delay",
-        "-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={FW}/OVMF_CODE.secboot.4m.fd", "-drive", f"if=pflash,format=raw,unit=1,file={q(at / 'vars.fd')}",
+        "-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={q(firmware()[0])}", "-drive", f"if=pflash,format=raw,unit=1,file={q(at / 'vars.fd')}",
         "-chardev", f"socket,id=tpm,path={q(run / 'tpm')}", "-tpmdev", "emulator,id=tpm0,chardev=tpm", "-device", "tpm-crb,tpmdev=tpm0",
         "-drive", f"if=none,id=disk,format=raw,file={q(at / 'disk.img')},cache=none,aio=native,discard=unmap,detect-zeroes=unmap", "-device", "nvme,drive=disk,serial=ararya,bootindex=2",
         "-device", "qemu-xhci,id=usb", "-device", "usb-kbd,bus=usb.0", "-device", "usb-mouse,bus=usb.0" if m["games"] else "usb-tablet,bus=usb.0",
@@ -296,6 +302,7 @@ def start(name):
     if alive(name): raise Stop("It is already running")
     if virsh("domstate", name).startswith(("running", "paused")): raise Stop("It is running in virt-manager. Shut it down there first")
     if not os.access("/dev/kvm", os.R_OK | os.W_OK): raise Stop("Virtualization is off. Turn on VT-x or SVM in the BIOS")
+    if not firmware(): raise Stop("The firmware is missing. Install edk2-ovmf first")
     if m["ram"] * GB > free() - GB // 2: raise Stop(f"It wants {m['ram']} GB of memory and {free() / GB:.1f} GB is free. Close something, or give it less")
     if not (ROOT / name / "disk.img").is_file(): raise Stop("The disk of this machine is gone")
     if shutil.disk_usage(ROOT).free < GB: raise Stop("Less than 1 GB is free on this computer. Make room first, or the machine can lose what it writes")

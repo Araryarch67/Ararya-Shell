@@ -1,6 +1,8 @@
 -- Tells systemd and D-Bus about this session, so portals find the screen
 hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY PATH XDG_CURRENT_DESKTOP XDG_SESSION_TYPE HYPRLAND_INSTANCE_SIGNATURE QT_PLUGIN_PATH QT_QPA_PLATFORMTHEME XCURSOR_SIZE XCURSOR_THEME; systemctl --user try-restart xdg-desktop-portal-hyprland xdg-desktop-portal")
+    -- without systemd: what you turned on in Ararya Dev starts with your session
+    hl.exec_cmd("test -d /run/systemd/system || /usr/local/lib/ararya/services/systemctl --user default")
     -- Documents, Pictures and the others, where no other desktop made them
     hl.exec_cmd("test -e ${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs || xdg-user-dirs-update")
     -- an installation from a console can not always leave its choice for GTK and Firefox: then it is made here

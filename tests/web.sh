@@ -1,49 +1,13 @@
 #!/usr/bin/env bash
-# Ararya Dev: sites, PHP, HTTPS, databases, mail. In a home of its own; systemd is played by a script here that really runs the units.
+# Ararya Dev: sites, PHP, HTTPS, databases, mail. In a home of its own; systemd is played by scripts/compat/services, the stand-in for systems without it.
 # What is not installed is skipped. "web.sh laravel" also makes a real Laravel app, which needs the internet.
 set -euo pipefail
-S=${SCRIPTS:-$HOME/.config/quickshell/scripts}; T=$(mktemp -d); mkdir -p "$T"/{home,bin,run,pids}
-ok() { echo "ok   $1"; }; no() { echo "FAIL $1"; [ ! -e "$T/out" ] || tail -20 "$T/out"; for l in "$T"/pids/*.log; do [ ! -s "$l" ] || { echo "--- $l"; tail -5 "$l"; }; done; exit 1; }
+S=${SCRIPTS:-$HOME/.config/quickshell/scripts}; T=$(mktemp -d); mkdir -p "$T"/{home,bin,run}
+ok() { echo "ok   $1"; }; no() { echo "FAIL $1"; [ ! -e "$T/out" ] || tail -20 "$T/out"; for l in "$T"/run/ararya-units/*.log; do [ ! -s "$l" ] || { echo "--- $l"; tail -5 "$l"; }; done; exit 1; }
 export HOME=$T/home XDG_RUNTIME_DIR=$T/run XDG_CONFIG_HOME=$T/home/.config XDG_DATA_HOME=$T/home/.local/share XDG_CACHE_HOME=$T/home/.cache T
-trap 'for p in "$T"/pids/*.pid; do [ ! -e "$p" ] || kill -- -$(cat "$p") 2>/dev/null || true; done; sleep .5; rm -rf "$T"' EXIT
-cat > "$T/bin/systemctl" <<'P'
-#!/usr/bin/python3 -I
-import os, shlex, signal, subprocess, sys, time
-from pathlib import Path
-T = Path(os.environ["T"]); a = sys.argv[1:]; mine = "--user" in a; a = [x for x in a if x != "--user"]; U = Path(os.environ["XDG_CONFIG_HOME"]) / "systemd/user"
-w, us = a[0], [x for x in a[1:] if not x.startswith("-")]
-def pid(u):
-    try: p = int((T / "pids" / (u + ".pid")).read_text()); os.kill(p, 0); return p if "Z" not in Path(f"/proc/{p}/stat").read_text().rsplit(")", 1)[1].split()[0] else 0
-    except (OSError, ValueError): return 0
-def get(u, k): return [l.partition("=")[2] for l in (U / u).read_text().splitlines() if l.startswith(k + "=")]
-def words(s): return [x.replace("%%", "%").replace("$$", "$") for x in shlex.split(s)]
-def start(u):
-    if pid(u) or not (U / u).exists() or u.endswith(".timer"): return
-    e = dict(os.environ) | dict(x.split("=", 1) for l in get(u, "Environment") for x in words(l))
-    for l in get(u, "ExecStartPre"): subprocess.run(words(l))
-    p = subprocess.Popen(words(get(u, "ExecStart")[0]), env=e, cwd=(get(u, "WorkingDirectory") or [os.environ["HOME"]])[0], stdin=subprocess.DEVNULL, stdout=open(T / "pids" / (u + ".log"), "a"), stderr=subprocess.STDOUT, start_new_session=True)
-    (T / "pids" / (u + ".pid")).write_text(str(p.pid)); time.sleep(.5)
-def stop(u):
-    if p := pid(u):
-        os.killpg(p, signal.SIGTERM)
-        for _ in range(100):
-            if not pid(u): break
-            time.sleep(.1)
-if w == "is-active":
-    l = ["active" if mine and pid(u) else "inactive" for u in us]; print("\n".join(l)); sys.exit("active" not in l)
-if not mine: sys.exit(1)
-for u in us:
-    if w in ("stop", "restart"): stop(u)
-    if w in ("start", "restart"): start(u)
-    if w == "reload": sys.exit(subprocess.run(words(get(u, "ExecReload")[0]), stdout=open(T / "pids" / (u + ".log"), "a"), stderr=subprocess.STDOUT).returncode)
-P
-cat > "$T/bin/systemd-run" <<'P'
-#!/usr/bin/python3 -I
-import os, subprocess, sys
-a = sys.argv[1:]; i = a.index("--"); o, cmd = a[:i], a[i + 1:]; u = o[o.index("--unit") + 1]; e = dict(os.environ) | dict(x[9:].split("=", 1) for x in o if x.startswith("--setenv="))
-p = subprocess.Popen(cmd, env=e, cwd=o[o.index("--working-directory") + 1], stdin=subprocess.DEVNULL, stdout=open(f"{os.environ['T']}/pids/{u}.log", "w"), stderr=subprocess.STDOUT, start_new_session=True); open(f"{os.environ['T']}/pids/{u}.pid", "w").write(str(p.pid))
-P
-printf '#!/bin/bash\nwhile [ $# -gt 0 ]; do [ "$1" != -u ] || u=$2; shift; done; cat "$T/pids/$u.log" 2>/dev/null\n' > "$T/bin/journalctl"
+trap 'for p in "$T"/run/ararya-units/*.json; do [ ! -e "$p" ] || systemctl --user stop "$(basename "$p" .json)" || true; done; rm -rf "$T"' EXIT
+# the services run by our own stand-in for systemd, which other distributions get. So this tests both
+unset HYPRLAND_INSTANCE_SIGNATURE; for p in systemctl systemd-run journalctl; do ln -s "$S/compat/services" "$T/bin/$p"; done
 chmod +x "$T"/bin/*; export PATH=$T/bin:$PATH
 w() { python3 -I "$S/web.py" "$@" || true; }
 j() { w state | python3 -Ic "import json,sys; s=json.load(sys.stdin); x={i['name']: i for i in s['sites']}; v={i['id']: i for i in s['services']}; print($1)"; }

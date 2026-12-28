@@ -9,12 +9,11 @@ def phps():
     global _php
     if _php is not None: return _php
     _php = {}
-    for cli, fpm in [("php", "php-fpm"), ("php-legacy", "php-fpm-legacy"), *((p.name, "php-fpm" + p.name[3:]) for p in sorted(BIN.glob("php[0-9][0-9]")))]:
-        if not (BIN / cli).exists(): continue
-        code, out = run(BIN / cli, "-r", 'echo json_encode([PHP_VERSION, get_loaded_extensions(), ini_get("extension_dir"), get_loaded_extensions(true)]);')
+    for cli, fpm in BIN.phps():
+        code, out = run(cli, "-r", 'echo json_encode([PHP_VERSION, get_loaded_extensions(), ini_get("extension_dir"), get_loaded_extensions(true)]);')
         with contextlib.suppress(ValueError, IndexError):
             v, ext, at, zend = json.loads(out[out.index("["):]); k = ".".join(v.split(".")[:2])
-            _php.setdefault(k, dict(id=k, version=v, cli=str(BIN / cli), fpm=str(BIN / fpm) if (BIN / fpm).exists() else "", have=[x.lower() for x in ext + zend], dir=at))
+            if k not in _php or fpm and not _php[k]["fpm"]: _php[k] = dict(id=k, version=v, cli=str(cli), fpm=str(fpm or ""), have=[x.lower() for x in ext + zend], dir=at)
     return _php
 
 def default(c): return c["php"] if c["php"] in phps() else next(iter(phps()), "")

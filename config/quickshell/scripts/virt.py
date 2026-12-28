@@ -52,7 +52,7 @@ def connections():
         run("gsettings", "set", k, name, "[" + ", ".join(f"'{u}'" for u in have + [u for u in URIS if u not in have]) + "]")
 def setup():
     install(NEED)
-    step("Turning on libvirt", "sudo", "systemctl", "enable", "--now", *SOCKETS)
+    step("Turning on libvirt", "sudo", shutil.which("systemctl") or "systemctl", "enable", "--now", *SOCKETS)
     v = ["sudo", "virsh", "-q", "-c", "qemu:///system"]
     if "default" not in run("virsh", "-r", "-c", "qemu:///system", "net-list", "--all", "--name")[1].split():
         step("Making the network", *v, "net-define", "/usr/share/libvirt/networks/default.xml" if os.path.exists("/usr/share/libvirt/networks/default.xml") else "/etc/libvirt/qemu/networks/default.xml")
@@ -64,7 +64,7 @@ def off():
     busy = run("virsh", "-r", "-c", "qemu:///system", "list", "--name")[1].split("\n")
     if any(busy): raise SystemExit("Still running: " + ", ".join(busy) + ". Shut that down first.")
     if network(): step("Stopping the network", *v, "net-destroy", "default")
-    step("Turning off libvirt", "sudo", "systemctl", "disable", "--now", *SOCKETS, "libvirtd.service")
+    step("Turning off libvirt", "sudo", shutil.which("systemctl") or "systemctl", "disable", "--now", *SOCKETS, "libvirtd.service")
 
 
 if __name__ == "__main__":

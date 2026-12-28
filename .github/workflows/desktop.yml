@@ -15,7 +15,7 @@ jobs:
   desktop:
     needs: which
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 130
     strategy: { fail-fast: false, matrix: { name: "${{ fromJSON(needs.which.outputs.list) }}" } }
     name: "${{ matrix.name }}"
     steps:

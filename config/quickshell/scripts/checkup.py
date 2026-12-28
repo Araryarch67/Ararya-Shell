@@ -42,7 +42,7 @@ def running(*names):
     return sorted({n for n in names if {n[:15], f".{n}-wrapped"[:15]} & all_})
 def daemon(name, *also): return system(name) == "active" if SYSTEMD else bool({n[:15] for n in (name, *also)} & set(comms()))
 # in a terminal and in the installer sudo asks, with a window pkexec
-def root(script, *a): return subprocess.run([*(os.environ.get("ARARYA_ROOT") or "pkexec").split(), "bash", "-c", script, "ararya", *a], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+def root(script, *a): return subprocess.run([*(os.environ.get("ARARYA_ROOT") or "pkexec").split(), "bash", "-c", "PATH=$PATH:/usr/sbin:/sbin:/usr/local/lib/ararya/services\n" + script, "ararya", *a], stdin=subprocess.DEVNULL, capture_output=True, text=True)
 def limit(who):
     m = re.search(r"Max realtime timeout\s+\S+\s+(\S+)", read(f"/proc/{who}/limits")); return m[1] if m else ""
 def shells(): return [p.name for p in Path("/proc").iterdir() if p.name.isdigit() and read(p / "comm").strip() in ("qs", "quickshell", ".quickshell-wra") and os.path.exists(p) and p.stat().st_uid == os.getuid()]

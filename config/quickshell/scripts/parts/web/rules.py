@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 from . import projects, versions
+from .places import near
 from .base import APACHE, CONF, DATA, DOOR, HTTP, HTTPS, LIMITS, MINE, NGINX, PMA, RUN
 
 def q(s): return json.dumps(str(s), ensure_ascii=False)
@@ -38,7 +39,7 @@ def caddyfile(c, plain):
 
 def apache(c):
     """For sites that rely on .htaccess. Caddy stays in front, with the names and HTTPS."""
-    mods = Path("/usr/lib/httpd/modules"); l = [MINE, 'ServerRoot "/etc/httpd"', f"Listen 127.0.0.1:{APACHE}", f'PidFile "{RUN}/httpd.pid"', f'DefaultRuntimeDir "{RUN}"', f'ErrorLog "{DATA}/apache.log"', "LogLevel warn", "ServerName localhost", "TypesConfig /etc/httpd/conf/mime.types", "EnableSendfile on"]
+    mods = near(("httpd", "modules"), "/usr/lib/httpd/modules", "/usr/lib64/httpd/modules", "/usr/lib/apache2/modules", "/usr/lib64/apache2", "/usr/libexec/apache2"); types = near(("httpd", "conf/mime.types"), "/etc/httpd/conf/mime.types", "/etc/mime.types", "/etc/apache2/mime.types"); l = [MINE, f'ServerRoot "{DATA}"', f"Listen 127.0.0.1:{APACHE}", f'PidFile "{RUN}/httpd.pid"', f'DefaultRuntimeDir "{RUN}"', f'ErrorLog "{DATA}/apache.log"', "LogLevel warn", "ServerName localhost", f"TypesConfig {types}", "EnableSendfile on"]
     for m in ("mpm_event", "unixd", "authn_core", "authn_file", "authz_core", "authz_host", "authz_user", "auth_basic", "access_compat", "dir", "autoindex", "mime", "rewrite", "headers", "expires", "filter", "deflate", "alias", "env", "setenvif", "proxy", "proxy_fcgi", "negotiation"):
         if (mods / f"mod_{m}.so").exists(): l.append(f"LoadModule {m}_module {mods}/mod_{m}.so")
     l += ["SetEnvIf X-Forwarded-Proto https HTTPS=on", "DirectoryIndex index.php index.html", '<Directory "/">', "Require all denied", "</Directory>", '<FilesMatch "^\\.(ht|env|git)">', "Require all denied", "</FilesMatch>", '<LocationMatch "/\\.(?!well-known/)">', "Require all denied", "</LocationMatch>",
@@ -51,11 +52,11 @@ def apache(c):
     return "\n".join(l) + "\n"
 
 def nginx(c):
-    t = RUN / "nginx"; l = [MINE, f"pid {RUN}/nginx.pid;", "error_log stderr warn;", "daemon off;", "events {}", "http {", "include /etc/nginx/mime.types;", "default_type application/octet-stream;", "access_log off;", "types_hash_max_size 4096;", "server_names_hash_bucket_size 128;", f"client_max_body_size {(LIMITS | c['limits'])['upload_max_filesize'].replace('-1', '0')};",
+    t = RUN / "nginx"; etc = near(("nginx", "conf"), "/etc/nginx"); l = [MINE, f"pid {RUN}/nginx.pid;", "error_log stderr warn;", "daemon off;", "events {}", "http {", f"include {etc}/mime.types;", "default_type application/octet-stream;", "access_log off;", "types_hash_max_size 4096;", "server_names_hash_bucket_size 128;", f"client_max_body_size {(LIMITS | c['limits'])['upload_max_filesize'].replace('-1', '0')};",
         *[f"{k}_temp_path {t}/{k};" for k in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi")], 'map $http_x_forwarded_proto $ararya_https { https on; default ""; }', f"server {{ listen 127.0.0.1:{NGINX} default_server; return 404; }}"]
     for s in projects.found(c).values():
         if s["server"] != "nginx" or s["off"] or s["app"] or s["proxy"]: continue
         n = s["name"] + ".localhost"; own = CONF / "ararya/dev/nginx" / (s["name"] + ".conf")
         l += ["server {", f"listen 127.0.0.1:{NGINX};", *([f"listen 127.0.0.1:{s['share'] + DOOR} default_server;"] if s["share"] and "share" in s["wants"] else []), f"server_name {n} *.{n};", f"root {q(s['root'])};", "index index.php index.html;", *([f"include {q(own)};"] if own.is_file() else []), "location / { try_files $uri $uri/ /index.php?$query_string; }", "location ~ /\\.(?!well-known) { return 404; }",
-            f"location ~ \\.php$ {{ try_files $uri =404; include /etc/nginx/fastcgi_params; fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name; fastcgi_param HTTPS $ararya_https if_not_empty; fastcgi_pass unix:{RUN}/php-{s['php']}.sock; }}", "}"]
+            f"location ~ \\.php$ {{ try_files $uri =404; include {etc}/fastcgi_params; fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name; fastcgi_param HTTPS $ararya_https if_not_empty; fastcgi_pass unix:{RUN}/php-{s['php']}.sock; }}", "}"]
     return "\n".join(l) + "\n}\n"

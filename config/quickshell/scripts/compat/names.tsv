@@ -1,5 +1,5 @@
-# What a package of Arch is called elsewhere. = the same name, - not needed or part of another one, a,b two packages, a|b the one that is there
-arch fedora debian
+# What a package of Arch is called elsewhere. = the same name, - not needed or part of another one, a,b two packages, a|b the one that is there. The column nix is for what comes from Nix where the distribution lacks it: the attribute, and after : what it is called once it is there
+arch fedora debian nix
 hyprland = hyprland,hyprland-guiutils
 quickshell = quickshell
 matugen = -
@@ -67,16 +67,16 @@ firefox firefox firefox-esr|firefox
 gsettings-desktop-schemas = =
 glib2 glib2 libglib2.0-bin
 cage = =
-qemu-system-x86 qemu-system-x86-core qemu-system-x86
-qemu-ui-gtk qemu-ui-gtk qemu-system-gui
-qemu-ui-opengl qemu-ui-opengl qemu-system-modules-opengl
-qemu-audio-pipewire qemu-audio-pipewire -
-qemu-hw-display-virtio-vga qemu-device-display-virtio-vga -
-qemu-hw-display-virtio-vga-gl qemu-device-display-virtio-vga-gl -
-qemu-hw-display-virtio-gpu qemu-device-display-virtio-gpu -
-qemu-hw-display-virtio-gpu-gl qemu-device-display-virtio-gpu-gl -
-qemu-hw-usb-host qemu-device-usb-host -
-edk2-ovmf edk2-ovmf ovmf
+qemu-system-x86 qemu-system-x86-core qemu-system-x86 qemu_kvm
+qemu-ui-gtk qemu-ui-gtk qemu-system-gui qemu_kvm
+qemu-ui-opengl qemu-ui-opengl qemu-system-modules-opengl qemu_kvm
+qemu-audio-pipewire qemu-audio-pipewire - qemu_kvm
+qemu-hw-display-virtio-vga qemu-device-display-virtio-vga - qemu_kvm
+qemu-hw-display-virtio-vga-gl qemu-device-display-virtio-vga-gl - qemu_kvm
+qemu-hw-display-virtio-gpu qemu-device-display-virtio-gpu - qemu_kvm
+qemu-hw-display-virtio-gpu-gl qemu-device-display-virtio-gpu-gl - qemu_kvm
+qemu-hw-usb-host qemu-device-usb-host - qemu_kvm
+edk2-ovmf edk2-ovmf ovmf qemu_kvm
 virt-manager = =
 libvirt libvirt-daemon-kvm libvirt-daemon-system
 dnsmasq dnsmasq dnsmasq-base
@@ -88,15 +88,27 @@ steam = steam-installer
 lib32-mangohud - -
 cups cups cups
 samba samba samba
-php-sqlite php-pdo php-sqlite3
-php-pgsql php-pgsql php-pgsql
-composer composer composer
-postgresql postgresql-server postgresql
-mariadb mariadb-server mariadb-server
-apache httpd apache2
-valkey valkey valkey
+php-sqlite php-pdo php-sqlite3 php
+php-pgsql php-pgsql php-pgsql php
+composer composer composer phpPackages.composer:composer
+postgresql postgresql-server postgresql postgresql
+mariadb mariadb-server mariadb-server mariadb
+apache httpd apache2 apacheHttpd:apache-httpd
+valkey valkey valkey valkey
 github-cli gh gh
 docker moby-engine docker.io
 flatpak = =
 gnome-keyring gnome-keyring gnome-keyring,libpam-gnome-keyring
 sddm = sddm,xserver-xorg
+swtpm swtpm,swtpm-tools swtpm,swtpm-tools swtpm
+php php-cli,php-mbstring,php-xml,php-intl,php-bcmath,php-mysqlnd,php-process,php-pecl-zip php-cli,php-mbstring,php-xml,php-curl,php-zip,php-intl,php-bcmath,php-mysql php
+php-fpm = = php
+php-gd = = php
+caddy = = caddy
+nss nss-tools libnss3-tools nss.tools:nss
+memcached = = memcached
+meilisearch = = meilisearch
+rabbitmq rabbitmq-server rabbitmq-server rabbitmq-server
+nginx = = nginx
+mise = = mise
+cloudflared = = cloudflared

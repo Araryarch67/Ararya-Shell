@@ -36,7 +36,7 @@ def apply(c, start=False):
         u = f"ararya-dev-{name}.service"
         if not any(s["server"] == name and not s["off"] and not s["app"] for s in projects.found(c).values()): systemd.user("stop", u) if systemd.active(u) else None; continue
         if not (BIN / app).exists(): raise Stop(f"{name.capitalize()} is not installed yet")
-        a = put(conf, make(c)); b = put(UNITS / u, systemd.service(name.capitalize(), systemd.sd(BIN / app, *(["-f", conf, "-D", "FOREGROUND"] if name == "apache" else ["-p", RUN, "-c", conf])), "KillSignal=SIGTERM" if name == "apache" else f"ExecStartPre=/usr/bin/mkdir -p {RUN}/nginx"))
+        a = put(conf, make(c)); b = put(UNITS / u, systemd.service(name.capitalize(), systemd.sd(BIN / app, *(["-f", conf, "-D", "FOREGROUND"] if name == "apache" else ["-p", RUN, "-c", conf])), "KillSignal=SIGTERM" if name == "apache" else f"ExecStartPre={BIN / 'mkdir'} -p {RUN}/nginx"))
         fresh |= b; back.append((u, a or b))
     new = put(DATA / "Caddyfile", rules.caddyfile(c, projects.ports80()))
     fresh |= put(UNITS / WEB, systemd.service("web server", systemd.sd(BIN / "caddy", "run", "--adapter", "caddyfile", "--config", DATA / "Caddyfile"), f"ExecReload={systemd.sd(BIN / 'caddy', 'reload', '--force', '--address', f'unix/{RUN}/caddy.sock', '--adapter', 'caddyfile', '--config', DATA / 'Caddyfile')}"))

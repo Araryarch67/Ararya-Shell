@@ -1,0 +1,413 @@
+#!/usr/bin/env python3
+"""Answers like systemctl, systemd-run, journalctl and their family where there is no systemd: Void, Alpine, Slackware, Guix System, Gentoo with OpenRC.
+Services of the system are handed to the tool that this distribution has. The shell's own ones, such as those of Ararya Dev and the equalizer, are run from
+here: a service that fails starts again, a timer fires when it should, and all of them end with your session.
+The installer puts it in /usr/local/lib/ararya/services, one name for each program. That folder is on the PATH of the shell only, so nothing else thinks that systemd is here."""
+import ctypes, datetime, fcntl, json, os, pwd, re, shlex, shutil, signal, socket, subprocess, sys, threading, time
+from pathlib import Path
+
+NAME, ME = os.path.basename(sys.argv[0]), os.path.abspath(sys.argv[0])
+os.environ["PATH"] = ":".join(dict.fromkeys([*filter(None, os.environ.get("PATH", "").split(":")), "/usr/local/bin", "/usr/bin", "/usr/sbin", "/bin", "/sbin", "/run/current-system/profile/bin", "/run/current-system/profile/sbin"]))
+CONF = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "systemd/user"
+SHARE = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+ETC = Path(os.environ.get("ARARYA_DEV_ETC") or "/etc/systemd/system")
+# service here: (its process, what the distributions call it)
+KNOWN = {"cups": ("cupsd", "cups cupsd"), "avahi-daemon": ("avahi-daemon", "avahi-daemon avahidaemon avahi"), "smb": ("smbd", "smbd samba smb"), "smbd": ("smbd", "smbd samba smb"), "wsdd": ("wsdd", "wsdd"), "libvirtd": ("libvirtd", "libvirtd libvirt"),
+    "bluetooth": ("bluetoothd", "bluetooth bluetoothd"), "NetworkManager": ("NetworkManager", "NetworkManager networkmanager network-manager"), "sshd": ("sshd", "sshd ssh openssh ssh-daemon"), "docker": ("dockerd", "docker dockerd"),
+    "power-profiles-daemon": ("power-profiles-daemon", "power-profiles-daemon"), "ntp": ("chronyd", "chronyd chrony ntpd openntpd ntp")}
+
+
+def read(p):
+    try: return Path(p).read_text(errors="replace")
+    except OSError: return ""
+def call(*a): return subprocess.run(a).returncode
+def bare(u): return re.sub(r"\.(service|socket|timer|target)$", "", u)
+def full(u): return u if re.search(r"\.(service|socket|timer|target)$", u) else u + ".service"
+def comms():
+    got = set()
+    for d in Path("/proc").glob("[0-9]*"):
+        n = read(d / "comm").strip(); got.add(re.sub(r"^\.(.+?)-wra?p?p?e?d?$", r"\1", n))
+    return got
+def runs(n): return n[:15] in {c[:15] for c in comms()}
+def rooted():
+    """the rest needs an administrator: the same words again, with a password"""
+    if os.geteuid(): sys.exit(call("pkexec", ME, *sys.argv[1:]))
+
+
+class Units:
+    """Unit files and what became of them. A lock that is held means: it runs."""
+    def __init__(s, user):
+        s.user = user; s.at = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "ararya-units" if user else Path("/run/ararya-units")
+        s.home = CONF if user else ETC
+        s.dirs = [CONF, Path("/etc/systemd/user"), Path("/usr/lib/systemd/user"), SHARE / "ararya/desktop/share/systemd/user", SHARE / "ararya/desktop/lib/systemd/user"] if user else [ETC]
+    def file(s, u): return next((d / u for d in s.dirs if (d / u).is_file()), None)
+    def get(s, u):
+        """{Key: [values]} of all sections"""
+        got = {}
+        for l in re.sub(r"\\\n", " ", read(s.file(u) or "/nowhere")).splitlines():
+            k, eq, v = l.strip().partition("=")
+            if eq and k[:1].isalpha(): got.setdefault(k.strip(), []).append(v.strip())
+        return got
+    def state(s, u):
+        try: return json.loads(read(s.at / (u + ".json")) or "{}")
+        except ValueError: return {}
+    def alive(s, u):
+        try:
+            with open(s.at / (u + ".lock")) as f: fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB); return False
+        except BlockingIOError: return True
+        except OSError: return False
+    def active(s, u):
+        if s.alive(u): return s.state(u).get("state", "active")
+        if s.user and bare(u) in ("pipewire", "wireplumber", "pipewire-pulse", "xdg-desktop-portal", "xdg-desktop-portal-hyprland", "xdg-desktop-portal-gtk", "hyprpolkitagent") and runs(bare(u)): return "active"
+        return "failed" if s.state(u).get("state") == "failed" else "inactive"
+    def links(s, u): return [p for p in s.home.glob(f"*.wants/{u}") if p.is_symlink()]
+    def enable(s, u):
+        f = s.file(u)
+        if not f: return 1
+        for w in " ".join(s.get(u).get("WantedBy", ["default.target"])).split():
+            d = s.home / f"{w}.wants"; d.mkdir(parents=True, exist_ok=True); (d / u).unlink(missing_ok=True); (d / u).symlink_to(f)
+        return 0
+    def disable(s, u): [p.unlink(missing_ok=True) for p in s.links(u)]
+    def start(s, u, given=None):
+        if s.alive(u): return 0
+        k = given or s.get(u)
+        if not k: print(f"Unit {u} not found.", file=sys.stderr); return 5
+        s.at.mkdir(mode=0o700 if s.user else 0o755, exist_ok=True); r, w = os.pipe()
+        if not os.fork():
+            os.setsid()
+            if os.fork(): os._exit(0)
+            os.close(r); os.umask(0o022)
+            try: Keeper(s, u, k, w).run()
+            except BaseException as e: s.log(u, f"{type(e).__name__}: {e}")
+            os._exit(0)
+        os.close(w); os.wait(); said = b""
+        with os.fdopen(r, "rb") as f: said = f.read(200)          # until it is up, or over
+        if said.strip(): print(f"{u}: {said.decode(errors='replace').strip()}", file=sys.stderr); return 1
+        return 0
+    def stop(s, u):
+        if not s.alive(u):
+            if s.user and s.active(u) == "active": return call("pkill", "-u", str(os.getuid()), "-f", f"(^|/)[.]?{re.escape(bare(u))}(-wrapped)?( |$)")
+            (s.at / (u + ".json")).unlink(missing_ok=True); return 0
+        if p := s.state(u).get("keeper"):
+            try: os.kill(p, signal.SIGTERM)
+            except OSError: pass
+        for _ in range(1000):
+            if not s.alive(u): return 0
+            time.sleep(.1)
+        return 1
+    def reload(s, u):
+        k, p = s.get(u).get("ExecReload"), s.state(u).get("pid")
+        if not k: return 1
+        with open(s.at / (u + ".log"), "a") as f: return subprocess.run([x.replace("$MAINPID", str(p)) for x in words(k[0])], stdout=f, stderr=f, stdin=subprocess.DEVNULL).returncode
+    def log(s, u, t):
+        try:
+            with open(s.at / (u + ".log"), "a") as f: f.write(t.rstrip() + "\n")
+        except OSError: pass
+
+
+def words(l): return [x.replace("%%", "%").replace("$$", "$").replace("%h", str(Path.home())).replace("%t", os.environ.get("XDG_RUNTIME_DIR", "/run")) for x in shlex.split(l.lstrip("-@+!:"))]
+def seconds(t, d):
+    m = re.fullmatch(r"(\d+)\s*(ms|s|sec|min|m|h|d)?", str(t)); return int(m[1]) * {"ms": .001, "min": 60, "m": 60, "h": 3600, "d": 86400}.get(m[2], 1) if m else d
+def slot(rule, now, ahead):
+    """the next time a timer fires after now, or the last one before it"""
+    now = now.replace(second=0, microsecond=0); one = datetime.timedelta(minutes=1); m = re.search(r":0?0?/(\d+):", rule)
+    fits = lambda t: {"hourly": t.minute == 0, "daily": t.hour == t.minute == 0, "weekly": t.weekday() == t.hour == t.minute == 0}.get(rule, t.minute % int(m[1]) == 0 if m else True)
+    t = now + one if ahead else now
+    while not fits(t): t += one if ahead else -one
+    return t
+
+
+class Keeper:
+    """The process that stays with one unit."""
+    def __init__(s, units, u, k, ready): s.units, s.u, s.k, s.ready, s.child, s.over, s.looked = units, u, k, ready, None, False, 0
+    def one(s, key, d=""): return (s.k.get(key) or [d])[-1]
+    def put(s, state, **more): t = s.units.at / (s.u + ".new"); t.write_text(json.dumps({"keeper": os.getpid(), "pid": s.child.pid if s.child else 0, "state": state, "since": time.time(), **more})); t.replace(s.units.at / (s.u + ".json"))
+    def up(s, bad=""):
+        if s.ready is not None: os.write(s.ready, bad.encode()); os.close(s.ready); s.ready = None
+    def run(s):
+        lock = open(s.units.at / (s.u + ".lock"), "a+"); fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        f = s.units.at / (s.u + ".log")
+        if f.exists() and f.stat().st_size > 2_000_000: f.replace(f.with_suffix(".log.old"))
+        null, out = os.open(os.devnull, os.O_RDWR), os.open(f, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600 if s.units.user else 0o644); os.dup2(null, 0); os.dup2(out, 1); os.dup2(out, 2)
+        os.set_inheritable(s.ready, False); os.set_inheritable(lock.fileno(), False)
+        try: ctypes.CDLL(None).prctl(36, 1, 0, 0, 0)          # what a service leaves behind becomes ours, and ends with it
+        except (OSError, AttributeError): pass
+        def end(*_): s.over = True
+        for x in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(x, end)
+        s.put("active"); s.timer() if s.u.endswith(".timer") else s.door() if s.u.endswith(".socket") else s.service()
+    def gone(s):
+        """the session is over: Hyprland ended"""
+        sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+        if not s.units.user or not sig: return False
+        pid = (read(Path(os.environ.get("XDG_RUNTIME_DIR", "/run")) / "hypr" / sig / "hyprland.lock").split() or [""])[0]
+        return not pid.isdigit() or not os.path.exists(f"/proc/{pid}")
+    def wait(s, sec):
+        t = time.monotonic() + sec
+        while not s.over and time.monotonic() < t:
+            time.sleep(min(.2 if sec < 1 else 1, max(.01, t - time.monotonic())))
+            if time.monotonic() - s.looked > 5: s.looked = time.monotonic(); s.over |= s.gone()
+    def family(s):
+        kids = {}
+        for d in Path("/proc").glob("[0-9]*"):
+            f = read(d / "stat").rpartition(")")[2].split()
+            if len(f) > 1 and f[0] != "Z": kids.setdefault(int(f[1]), []).append(int(d.name))
+        got, todo = [], [os.getpid()]
+        while todo: l = kids.get(todo.pop(), []); got += l; todo += l
+        return got
+    def finish(s):
+        how = getattr(signal, s.one("KillSignal", "SIGTERM"), signal.SIGTERM); t = time.monotonic() + seconds(s.one("TimeoutStopSec"), 30)
+        def hit(l, x):
+            for p in l:
+                try: os.kill(p, x)
+                except OSError: pass
+        hit(s.family() if s.one("KillMode") != "mixed" else [s.child.pid] if s.child and s.child.poll() is None else [], how)
+        while s.family() and time.monotonic() < t:
+            if s.one("KillMode") == "mixed" and (not s.child or s.child.poll() is not None): break
+            s.reap(); time.sleep(.05)
+        hit(s.family(), signal.SIGKILL); s.reap()
+    def reap(s):
+        if s.child: s.child.poll()
+        for p in s.family():
+            if s.child and p == s.child.pid: continue
+            try: os.waitpid(p, os.WNOHANG)
+            except OSError: pass
+    def service(s):
+        e = dict(os.environ, **dict(x.split("=", 1) for l in s.k.get("Environment", []) for x in words(l) if "=" in x)); cwd = s.one("WorkingDirectory", str(Path.home())).replace("%%", "%").replace("%h", str(Path.home())).lstrip("-")
+        if d := s.one("RuntimeDirectory"): (Path(os.environ.get("XDG_RUNTIME_DIR", "/run")) / d).mkdir(mode=int(s.one("RuntimeDirectoryMode", "0755"), 8), exist_ok=True)
+        go = s.k.get("argv") or words(s.one("ExecStart")); once = s.one("Type") == "oneshot"; life = seconds(s.one("RuntimeMaxSec"), 0); tries, code = [], 0
+        while not s.over:
+            t = time.monotonic()
+            try:
+                for l in s.k.get("ExecStartPre", []): subprocess.run(words(l), env=e, cwd=cwd, stdin=subprocess.DEVNULL)
+                s.child = subprocess.Popen(go, env=e, cwd=cwd, stdin=subprocess.DEVNULL, start_new_session=True, preexec_fn=lambda: [signal.signal(x, signal.SIG_DFL) for x in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)])
+            except OSError as x: print(f"{go[0]}: {x.strerror}", flush=True); s.put("failed", code=203); return s.up(x.strerror)
+            s.put("active")
+            if not once: s.up()
+            while not s.over and s.child.poll() is None:
+                s.wait(.2 if time.monotonic() - t < 5 else .5)
+                if life and time.monotonic() - t > life: s.over = True
+            code = s.child.poll() or 0; late = time.monotonic() - t; tries = [x for x in tries if t - x < 10] + [t]
+            if s.over or once or not (s.one("Restart") == "always" or s.one("Restart") == "on-failure" and code) or late < 1 or len(tries) > 5: break
+            s.put("activating"); s.finish(); s.wait(seconds(s.one("RestartSec"), .1))
+        s.finish(); bad = code and not s.over; s.put("failed" if bad else "inactive", code=code)
+        if s.ready is not None: s.up("it ended with " + str(code) if bad else "")
+    def timer(s):
+        rule, u = s.one("OnCalendar"), s.one("Unit") or bare(s.u) + ".service"; stamp = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "ararya/timers" / s.u if s.units.user else Path("/var/lib/ararya/timers") / s.u; stamp.parent.mkdir(parents=True, exist_ok=True)
+        s.up(); after = s.k.get("OnActiveSec")
+        def fire(): stamp.touch(); subprocess.run([ME if NAME == "systemctl" else str(Path(ME).with_name("systemctl")), *(["--user"] if s.units.user else []), "start", u], stdin=subprocess.DEVNULL)
+        if after: s.wait(seconds(after[0], 1)); s.over or fire(); return
+        if s.one("Persistent") == "true":
+            if stamp.exists() and datetime.datetime.fromtimestamp(stamp.stat().st_mtime) < slot(rule, datetime.datetime.now(), False): fire()
+            elif not stamp.exists(): stamp.touch()
+        while not s.over:
+            # in small steps: a computer that slept wakes up to another time
+            t = slot(rule, datetime.datetime.now(), True)
+            while not s.over and (left := (t - datetime.datetime.now()).total_seconds()) > 0: s.wait(min(left, 20))
+            if not s.over: fire()
+    def door(s):
+        """A port of the system, handed on to one of yours, like systemd-socket-proxyd. Once the port is open it gives up being root."""
+        to = words((s.units.get(bare(s.u) + ".service").get("ExecStart") or [""])[0]); host, _, port = to[-1].rpartition(":") if to else ("", "", ""); open_ = []
+        for a in s.k.get("ListenStream", []):
+            at, _, n = a.rpartition(":"); six = at.startswith("["); l = socket.socket(socket.AF_INET6 if six else socket.AF_INET); l.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            if six: l.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+            try: l.bind((at.strip("[]"), int(n))); l.listen(64); open_.append(l)
+            except OSError as x: print(f"{a}: {x.strerror}", flush=True)
+        if not open_: s.put("failed"); return s.up("the port is in use")
+        if not os.geteuid(): p = pwd.getpwnam("nobody"); os.setgroups([]); os.setgid(p.pw_gid); os.setuid(p.pw_uid)
+        def pour(a, b):
+            try:
+                while d := a.recv(65536): b.sendall(d)
+            except OSError: pass
+            try: b.shutdown(socket.SHUT_WR)
+            except OSError: pass
+        def guest(c):
+            with c:
+                try: t = socket.create_connection((host, int(port)), 5)
+                except OSError: return
+                with t: t.settimeout(None); x = threading.Thread(target=pour, args=(t, c), daemon=True); x.start(); pour(c, t); x.join()
+        def host_(l):
+            while True:
+                try: threading.Thread(target=guest, args=(l.accept()[0],), daemon=True).start()
+                except OSError: time.sleep(.1)
+        for l in open_: threading.Thread(target=host_, args=(l,), daemon=True).start()
+        s.up()
+        while not s.over: s.wait(5)
+
+
+class System:
+    """Services of the distribution, by its own tool."""
+    def __init__(s, u): s.u = bare(u); s.proc, l = KNOWN.get(s.u, (s.u, s.u)); s.names = l.split()
+    def find(s):
+        """(tool, what it is called there)"""
+        if shutil.which("herd") and Path("/run/current-system/profile").exists():
+            l = subprocess.run(["herd", "status"], capture_output=True, text=True).stdout; return next((("herd", n) for n in s.names if re.search(rf"^ [+*-]? ?{re.escape(n)}$", l, re.M)), None)
+        for kind, d, pre in (("runit", "/etc/sv", ""), ("openrc", "/etc/init.d", "") if shutil.which("rc-service") else ("sysv", "/etc/init.d", ""), ("slack", "/etc/rc.d", "rc."), ("sysv", "/etc/rc.d/init.d", "")):
+            for n in s.names:
+                for x in (n, n.lower()):
+                    if (Path(d) / (pre + x)).exists() and (kind != "runit" or shutil.which("sv")): return kind, x
+    def active(s): return "active" if runs(s.proc) else "inactive"
+    def enabled(s):
+        k = s.find()
+        if not k: return False
+        k, n = k
+        if k == "runit": return any((Path(d) / n).exists() for d in ("/var/service", "/etc/runit/runsvdir/default"))
+        if k == "openrc": return any(Path("/etc/runlevels").glob(f"*/{n}"))
+        if k == "slack": return os.access(f"/etc/rc.d/rc.{n}", os.X_OK)
+        if k == "sysv": return any(Path("/etc").glob(f"rc*.d/S[0-9][0-9]{n}")) or any(Path("/etc/rc.d").glob(f"rc*.d/S[0-9][0-9]{n}"))
+        return s.active() == "active"
+    def do(s, w):
+        """on, off, start, stop, restart, reload"""
+        k = s.find()
+        if not k:
+            print(f"There is no service called {s.u} here. " + ("Guix System starts what is in the services of its config.scm" if Path("/run/current-system/profile").exists() else "Install it with the package manager of your distribution, then try again"), file=sys.stderr); return 5
+        k, n = k; f = f"/etc/rc.d/rc.{n}"
+        if k == "runit":
+            to = Path("/var/service") if Path("/var/service").exists() else Path("/etc/runit/runsvdir/default"); l = to / n
+            if w == "on": return 0 if l.exists() else (l.symlink_to(f"/etc/sv/{n}"), 0)[1]
+            if w == "off": call("sv", "down", n); l.unlink(missing_ok=True); return 0
+            if w == "start" and not l.exists(): l.symlink_to(f"/etc/sv/{n}")
+            for _ in range(60):          # runsv looks for new ones every five seconds
+                if Path(f"/etc/sv/{n}/supervise/ok").exists() or (l / "supervise/ok").exists(): break
+                time.sleep(.2)
+            return call("sv", {"start": "up", "stop": "down"}.get(w, w), n)
+        if k == "openrc": return call("rc-update", "add" if w == "on" else "del", n, "default") if w in ("on", "off") else call("rc-service", *(["--ifstopped"] if w == "start" else []), n, w)
+        if k == "slack":
+            if w in ("on", "start"): os.chmod(f, 0o755)
+            code = 0 if w == "on" or w == "start" and s.active() == "active" else call("sh", f, "stop" if w == "off" else w)
+            if w == "off": os.chmod(f, 0o644)
+            return code
+        if k == "sysv": return (call("update-rc.d", n, "defaults" if w == "on" else "remove") if shutil.which("update-rc.d") else 0) if w in ("on", "off") else call(str(Path("/etc/init.d" if Path(f"/etc/init.d/{n}").exists() else "/etc/rc.d/init.d") / n), w)
+        return call("herd", {"on": "enable", "off": "disable"}.get(w, w), n)
+
+
+def power(w, more):
+    if shutil.which("loginctl") and (not call("sh", "-c", "loginctl list-sessions >/dev/null 2>&1")): sys.exit(call("loginctl", w, *more))
+    if w not in ("poweroff", "reboot"): sys.exit("This computer can not do that here: elogind is missing")
+    rooted(); sys.exit(call("shutdown", "-h" if w == "poweroff" else "-r", "now") if shutil.which("shutdown") else call(w))
+
+
+def systemctl(a):
+    user = "--user" in a; quiet = {"-q", "--quiet"} & set(a); now = "--now" in a
+    if "--failed" in a or a and a[0] == "list-units": return 0
+    val, rest, it = {}, [], iter(a)
+    for x in it:
+        if x in ("-p", "-n", "-o", "-t", "-P"): val[x] = next(it, "")
+        elif not x.startswith("-"): rest.append(x)
+    if not rest: return 0
+    w, us = rest[0], [full(x) for x in rest[1:]]
+    if w in ("poweroff", "reboot", "suspend", "hibernate"): power(w, [x for x in a if x == "--firmware-setup"])
+    if w == "show-environment": [print(f"{k}={v}") for k, v in os.environ.items()]; return 0
+    if w == "get-default": print("graphical.target"); return 0
+    units = Units(user)
+    if w == "default":          # at the login, or at the start of the computer: what is turned on
+        for l in sorted([*units.home.glob("default.target.wants/ararya-*"), *units.home.glob("timers.target.wants/ararya-*"), *units.home.glob("sockets.target.wants/ararya-*")]): units.start(l.name) if units.file(l.name) else l.unlink(missing_ok=True)
+        return 0
+    ours = lambda u: user or units.file(u) or units.alive(u)
+    if w == "is-active":
+        l = [units.active(u) if ours(u) else System(u).active() for u in us]
+        if not quiet: print("\n".join(l))
+        return 0 if "active" in l else 3
+    if w == "is-enabled":
+        l = [bool(units.links(u)) if ours(u) else System(u).enabled() for u in us]
+        if not quiet: print("\n".join("enabled" if x else "disabled" for x in l))
+        return 0 if any(l) else 1
+    if w == "is-failed": return 0 if any(ours(u) and units.active(u) == "failed" for u in us) else 1
+    if w == "status":
+        for u in us: print(f"{u}: {units.active(u) if ours(u) else System(u).active()}")
+        return 0
+    if w not in ("start", "stop", "restart", "try-restart", "reload", "reload-or-restart", "enable", "disable", "reset-failed"): return 0          # daemon-reload and the like: files are read when they are needed
+    if not user: rooted()
+    code = 0
+    for u in us:
+        if ours(u):
+            if w == "enable": code |= units.enable(u) or (units.start(u) if now else 0)
+            elif w == "disable": units.disable(u); code |= units.stop(u) if now else 0
+            elif w == "start": code |= units.start(u)
+            elif w == "stop": code |= units.stop(u)
+            elif w == "reload": code |= units.reload(u)
+            elif w == "reset-failed": units.alive(u) or (units.at / (u + ".json")).unlink(missing_ok=True)
+            elif w != "try-restart" or units.alive(u): units.stop(u); code |= units.start(u)
+        elif w != "reset-failed":
+            x = System(u)
+            if w == "disable" and not x.find(): continue
+            code |= x.do({"enable": "on", "disable": "off", "try-restart": "restart", "reload-or-restart": "restart"}.get(w, w)) or (x.do("start") if w == "enable" and now else 0)
+    return code
+
+
+def systemd_run(a):
+    k, u, on, it = {}, f"run-{os.getpid()}-{time.time_ns() % 10**6}.service", "", iter(a)
+    env = {}; rest = []
+    for x in it:
+        key, eq, v = x.partition("=")
+        if x == "--": rest = list(it); break
+        if key in ("--unit", "-u", "--working-directory", "-p", "--property", "--setenv", "-E", "--description", "--slice", "--on-active", "--timer-property") and not eq: v = next(it, "")
+        if key in ("--unit", "-u"): u = full(v)
+        elif key == "--working-directory": k["WorkingDirectory"] = [v]
+        elif key in ("-p", "--property"): n, _, z = v.partition("="); k.setdefault(n, []).append(z)
+        elif key in ("--setenv", "-E"): n, e, z = v.partition("="); env[n] = z if e else os.environ.get(n, "")
+        elif key == "--on-active": on = v
+        elif not x.startswith("-"): rest = [x, *it]; break
+    os.environ.update(env); units = Units("--user" in a)
+    if not units.user: rooted()
+    k["argv"] = [shutil.which(rest[0]) or rest[0], *rest[1:]] if rest else sys.exit("What should run?")
+    if on:
+        if os.fork(): return 0
+        os.setsid(); time.sleep(seconds(on, 1))
+    return units.start(u, k)
+
+
+def journalctl(a):
+    u = next((full(a[i + 1]) for i, x in enumerate(a[:-1]) if x == "-u"), ""); n = next((int(a[i + 1]) for i, x in enumerate(a[:-1]) if x == "-n" and a[i + 1].isdigit()), 400); g = next((a[i + 1] for i, x in enumerate(a[:-1]) if x == "-g"), "")
+    if any(x.startswith(("--rotate", "--vacuum", "--disk-usage")) for x in a): return 0
+    if u: t = read(Units("--user" in a).at / (u + ".log")) or ("" if "--user" in a else "\n".join(l for l in system_log().splitlines() if bare(u) in l))
+    elif "-k" in a: t = subprocess.run(["dmesg"], capture_output=True, text=True, errors="replace").stdout
+    else: t = "" if "--user" in a or "-1" in a else system_log()
+    print("\n".join([l for l in t.splitlines() if not g or re.search(g, l)][-n:])); return 0
+def system_log(): return next((t for p in ("/var/log/messages", "/var/log/syslog", "/var/log/everything/current", "/var/log/socklog/everything/current") if (t := read(p))), "")
+
+
+def inhibit(a):
+    for p in ("elogind-inhibit",):
+        if shutil.which(p): os.execvp(p, [p, *a])
+    i = next((i for i, x in enumerate(a) if not x.startswith("-")), len(a)); os.execvp(a[i], a[i:]) if i < len(a) else sys.exit(0)
+
+
+def ac(_):
+    l = [read(p / "online").strip() for p in Path("/sys/class/power_supply").glob("*") if read(p / "type").strip() in ("Mains", "USB")]; return 0 if "1" in l or not l else 1
+
+
+def timedatectl(a):
+    w = [x for x in a if not x.startswith("-")]; zones = Path("/usr/share/zoneinfo"); zones = zones if zones.is_dir() else Path("/run/current-system/profile/share/zoneinfo")
+    if w[:1] == ["show"]:
+        p = w[1] if len(w) > 1 else ""
+        if p == "Timezone": l = os.path.realpath("/etc/localtime"); print(l.split("zoneinfo/", 1)[1] if "zoneinfo/" in l else read("/etc/timezone").strip() or "UTC")
+        else: print("yes" if {"chronyd", "ntpd", "openntpd"} & comms() else "no")
+        return 0
+    if w[:1] == ["list-timezones"]:
+        l = {x.split()[2] for n in ("tzdata.zi", "zone1970.tab", "zone.tab") for x in read(zones / n).splitlines() if n != "tzdata.zi" and x[:1] not in "#" and len(x.split()) > 2}; print("\n".join(sorted(l | {"UTC"}))); return 0
+    rooted()
+    if w[:1] == ["set-timezone"] and len(w) > 1:
+        if not re.fullmatch(r"[\w+-]+(/[\w+-]+)*", w[1]) or not (zones / w[1]).is_file(): sys.exit("There is no such time zone")
+        t = Path("/etc/localtime.new"); t.unlink(missing_ok=True); t.symlink_to(zones / w[1]); t.replace("/etc/localtime"); Path("/etc/timezone").write_text(w[1] + "\n"); return 0
+    if w[:1] == ["set-ntp"] and len(w) > 1: s = System("ntp"); return s.do("on") or s.do("start") if w[1] in ("true", "yes", "1") else s.do("stop") or s.do("off")
+    return 0
+
+
+def hostnamectl(a):
+    w = [x for x in a if not x.startswith("-")]
+    if w[:1] in (["hostname"], []) and len(w) < 2: print(socket.gethostname()); return 0
+    if w[0] == "chassis": n = read("/sys/class/dmi/id/chassis_type").strip(); print("laptop" if n in ("8", "9", "10", "14") else "convertible" if n == "31" else "tablet" if n == "30" else "desktop"); return 0
+    if w[0] in ("set-hostname", "hostname"):
+        if not re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?", w[1]): sys.exit("That can not be a name")
+        rooted(); old = socket.gethostname(); socket.sethostname(w[1])
+        for p in ("/etc/hostname", "/etc/HOSTNAME"):
+            if p == "/etc/hostname" or os.path.exists(p): Path(p).write_text(w[1] + "\n")
+        if h := read("/etc/hosts"): Path("/etc/hosts").write_text(re.sub(rf"(?<![\w.-]){re.escape(old)}(?![\w.-])", w[1], h) if old not in ("", "localhost") else h)
+    return 0
+
+
+DOES = {"systemctl": systemctl, "systemd-run": systemd_run, "journalctl": journalctl, "systemd-inhibit": inhibit, "systemd-ac-power": ac, "timedatectl": timedatectl, "hostnamectl": hostnamectl}
+if __name__ == "__main__":
+    if NAME not in DOES: sys.exit(__doc__)
+    try: sys.exit(DOES[NAME](sys.argv[1:]))
+    except KeyboardInterrupt: sys.exit(130)
