@@ -55,7 +55,7 @@ copr() {
 }
 
 # ---- what the distributions with Hyprland do not have
-fetch() { mkdir -p "$(dirname "$2")"; if curl -fsSL --connect-timeout 15 --retry 3 -o "$2.part" "$1"; then mv "$2.part" "$2"; else rm -f "$2.part"; echo "   Could not download ${1##*/}. Run this again later."; return 1; fi; }
+fetch() { mkdir -p "$(dirname "$2")"; if curl -fsSL --connect-timeout 15 --retry 3 --retry-all-errors -o "$2.part" "$1"; then mv "$2.part" "$2"; else rm -f "$2.part"; echo "   Could not download ${1##*/}. Run this again later."; return 1; fi; }
 extras() {
     local t; t=$(mktemp -d)
     if ! have matugen; then

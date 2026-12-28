@@ -22,7 +22,7 @@ jobs:
           - { name: Rocky Linux, image: "rockylinux/rockylinux:10", way: nix, prepare: "dnf install -y sudo git python3 xz tar systemd systemd-udev dbus-daemon findutils" }
           - { name: Void, image: "ghcr.io/void-linux/void-glibc-full", way: nix, prepare: "xbps-install -Syu xbps; xbps-install -Syu; xbps-install -y sudo git curl python3 xz tar bash shadow" }
           - { name: Alpine, image: "alpine", way: nix, prepare: "apk add bash sudo git curl python3 xz tar shadow coreutils findutils gcompat openrc" }
-          - { name: Gentoo, image: "gentoo/stage3", way: nix, prepare: "emerge-webrsync -q; getuto; emerge -qg app-admin/sudo dev-vcs/git sys-auth/elogind" }
+          - { name: Gentoo, image: "gentoo/stage3", way: nix, prepare: "emerge-webrsync -q; getuto; echo EMERGE_DEFAULT_OPTS=--getbinpkg >> /etc/portage/make.conf; emerge -q app-admin/sudo dev-vcs/git sys-auth/elogind" }
     name: "${{ matrix.name }}"
     steps:
       - uses: actions/checkout@v5
@@ -34,7 +34,9 @@ jobs:
           set -e
           useradd -m rara 2>/dev/null || adduser -D rara
           mkdir -p /etc/sudoers.d; echo "rara ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/rara; chmod 440 /etc/sudoers.d/rara
-          [ ! -e /etc/sudoers ] || grep -q sudoers.d /etc/sudoers || echo "@includedir /etc/sudoers.d" >> /etc/sudoers
+          # openSUSE keeps its rules in /usr/etc, and they ask for the password of root
+          [ -e /etc/sudoers ] || { echo "root ALL=(ALL) ALL" > /etc/sudoers; chmod 440 /etc/sudoers; }
+          grep -q sudoers.d /etc/sudoers || echo "@includedir /etc/sudoers.d" >> /etc/sudoers
           cp -r /repo /home/rara/Ararya-Shell; chown -R rara /home/rara/Ararya-Shell
           sudo -iu rara env USER=rara bash /home/rara/Ararya-Shell/install.sh --yes --no-apps
           sudo -iu rara env WAY="$WAY" bash /home/rara/Ararya-Shell/tests/programs.sh

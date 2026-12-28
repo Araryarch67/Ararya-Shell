@@ -7,8 +7,8 @@
 - **A login screen**: a computer that has none gets SDDM, with a night city in pixels. More themes are in Settings, Lock and login. Another login screen, or Hyprland started from the console, stays as it is.
 - **The installer in the terminal** asks what the window asks. `--yes` asks nothing but your password, and `--theme`, `--no-apps`, `--plain-firefox`, `--nvim` and `--no-nvim` choose without questions.
 
-- **Other distributions**: Fedora, Debian, Ubuntu and NixOS in preview, and openSUSE, RHEL, Void, Alpine, Gentoo, Solus, Slackware, Guix System and Linux From Scratch as an experiment. The installer uses their own packages where Hyprland is new enough, a module on NixOS, and Nix everywhere else. They were tested with simulated package tools, not yet on real systems. Store and Updates work with the package tool that is there.
-- **A guide for each distribution** in the README.
+- **Other distributions**: Fedora, Debian, Ubuntu, NixOS, Rocky Linux, Void and Alpine, where an automatic test installs the real packages and starts the programs, and openSUSE, Gentoo, Solus, Slackware, Guix System and Linux From Scratch, which are not tested yet. The installer uses their own packages where Hyprland is new enough, a module on NixOS, and Nix everywhere else. Store and Updates work with the package tool that is there.
+- **The README** explains the installation in three steps, with notes for each system.
 
 ### Fixed
 - A long download no longer asks for your password again, and an outdated package list no longer stops the installer.

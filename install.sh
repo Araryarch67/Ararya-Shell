@@ -308,7 +308,8 @@ for f in "$conf/dolphinrc" "$conf/qt6ct/qt6ct.conf" "$conf/qt5ct/qt5ct.conf" "$d
 done
 step 78 Building the Qt style
 say "Building the Qt style"
-"$here/qtstyle/build.sh" || echo "   That did not work; Qt apps use Breeze instead."
+if [ "$way" != arch ] && ! pkg-config --exists Qt6Widgets 2>/dev/null; then echo "   Qt cannot be built against here; Qt apps use Breeze instead."
+else "$here/qtstyle/build.sh" || echo "   That did not work; Qt apps use Breeze instead."; fi
 python3 -I "$conf/quickshell/scripts/icons.py" >/dev/null || true
 python3 -W ignore "$here/tools/qt-look.py" "$HOME"
 state=${XDG_STATE_HOME:-$HOME/.local/state}/dolphinstaterc      # which panels Dolphin shows

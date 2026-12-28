@@ -12,7 +12,7 @@ real=$HOME; export ARARYA_OS_RELEASE=$T/os ARARYA_LOCAL=$T/local ARARYA_ETC=$T/e
 unset HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY DISPLAY; mkdir -p "$T/run"
 f() { printf '#!/bin/bash\n%s\n' "$2" > "$T/bin/$1"; chmod +x "$T/bin/$1"; }
 f sudo 'echo "sudo $*" >> "$T/log"; while [[ ${1:-} = -* ]]; do [ "$1" != -v ] || exit 0; shift; done
-case "$1 ${2:-}" in "usermod "*|"addgroup "*|"xbps-install "*|"ln -s /etc/sv"*) exit 0;; "tee "*|"mkdir "*|"cp "*|"install "*|"ln "*|"sed "*|"mv "*|"rm "*|"chmod "*) for x in "${@:2}"; do case $x in /etc/*|/usr/*|/run/*) exit 0;; esac; done;; */lib/ararya/boot*) exit 0;; esac; exec "$@"'
+case "$1 ${2:-}" in "usermod "*|"addgroup "*|"xbps-install "*|"ln -s /etc/sv"*) exit 0;; "tee "*|"mkdir "*|"cp "*|"install "*|"ln "*|"sed "*|"mv "*|"rm "*|"chmod "*) case "${@: -1}" in /etc/*|/usr/*|/run/*) exit 0;; esac;; */lib/ararya/boot*) exit 0;; esac; exec "$@"'
 for c in systemctl fc-list fc-cache pgrep hyprctl notify-send busctl gsettings pw-dump timedatectl; do f $c 'exit 1'; done
 # a download is an empty file, except for what is looked at
 f curl 'o=""; while [ $# -gt 0 ]; do case $1 in -o) o=$2; shift;; http*) u=$1;; esac; shift; done; echo "$u" >> "$T/web"; [ -z "$o" ] || echo "[copr]" > "$o"; case $u in *qylock*|*matugen*|*Tela*|*adw-gtk3*) exit 22;; esac'
