@@ -69,4 +69,19 @@ app() { in_ "bash -c '$hy hyprctl dispatch \"hl.dsp.focus({ workspace = $2 })\";
 app 5-dolphin 2 dolphin; app 6-vlc 3 "vlc --no-qt-privacy-ask > /tmp/vlc.log 2>&1"; app 7-firefox 4 firefox 20
 in_ "bash -c '$hy hyprctl clients | grep -E \"class:|title:\"; ls ~/.local/lib/qt6/plugins/styles; gsettings get org.gnome.desktop.interface color-scheme; gsettings get org.gnome.desktop.interface font-name; busctl --user status org.freedesktop.portal.Desktop 2>&1 | head -3; systemctl --user status xdg-desktop-portal --no-pager 2>&1 | tail -12; ls -la ~/.config/systemd/user; pgrep hypridle || { timeout 15 hypridle > /tmp/idle.log 2>&1; echo \"hypridle ended with \$?\"; tail -25 /tmp/idle.log; loginctl; ls -la /proc/self/exe /bin/login; grep -r . /etc/pam.d/login /etc/pam.d/base-session; ls -la /run/user; }; tail -25 /tmp/vlc.log; coredumpctl info vlc 2>/dev/null | tail -40; grep -h ^style ~/.config/qt?ct/qt?ct.conf; ls ~/.mozilla/firefox ~/.config/mozilla/firefox ~/snap/firefox/common/.mozilla/firefox'" >> apps.log 2>&1 || true; cat apps.log
 for w in org.kde.dolphin vlc firefox; do grep -qi "class:.*$w" apps.log && echo "ok   $w opens" || { echo "FAIL $w opens"; bad=1; }; done
+if [ "$name" = Slackware ]; then
+cat > why.sh <<'W'
+d=~/.local/share/ararya/desktop; p=$(pgrep -f 'bin/.?Hyprland' | head -1); ps ax | grep -i hypr | head; echo "pid $p"
+while IFS= read -r -d '' x; do case $x in [A-Za-z_]*=*) export "$x";; esac; done < /proc/$p/environ
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}; export WAYLAND_DISPLAY=$(ls $XDG_RUNTIME_DIR | grep -m1 -xE 'wayland-[0-9]+'); export PATH=$d/bin:$PATH
+echo "== env"; env | sort | cut -c1-300; echo "== nodes"; ls -la /dev/dri /run/opengl-driver /run/opengl-driver/ /run/opengl-driver/lib/gbm $XDG_RUNTIME_DIR; id; uname -r; ulimit -a; mount | grep -E ' /(run|dev|tmp|proc)'; ls -la /usr/share/glvnd/egl_vendor.d /etc/glvnd/egl_vendor.d /usr/share/egl/egl_external_platform.d /etc/egl /etc/drirc /usr/share/drirc.d; cat /etc/ld.so.preload
+export EGL_LOG_LEVEL=debug LIBGL_DEBUG=verbose MESA_DEBUG=1
+echo "== eglinfo"; timeout 20 eglinfo -B 2>&1 | head -80
+echo "== wayland"; WAYLAND_DEBUG=1 timeout 20 eglinfo -B -p wayland 2>&1 | head -150
+echo "== software"; LIBGL_ALWAYS_SOFTWARE=1 timeout 20 eglinfo -B -p wayland 2>&1 | head -30
+echo "== without the vendors of the system"; __EGL_VENDOR_LIBRARY_DIRS=/run/opengl-driver/share/glvnd/egl_vendor.d timeout 20 eglinfo -B -p wayland 2>&1 | head -30
+echo "== clean env"; env -i HOME=$HOME PATH=$PATH XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR WAYLAND_DISPLAY=$WAYLAND_DISPLAY timeout 20 eglinfo -B -p wayland 2>&1 | head -30
+echo "== strace"; timeout 30 strace -f -o /tmp/st eglinfo -B -p wayland >/dev/null 2>&1; grep -nvE 'mprotect|munmap|rt_sig|brk\(' /tmp/st | tail -400
+W
+in_ bash -s < why.sh > why.log 2>&1 || true; fi
 exit $bad
