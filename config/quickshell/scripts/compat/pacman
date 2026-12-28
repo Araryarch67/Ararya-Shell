@@ -338,6 +338,11 @@ def names(key):
     if key not in rows[0]: return {}
     at = rows[0].index(key)
     return {r[0]: [] if r[at] == "-" else [r[0]] if r[at] == "=" else r[at].split(",") for r in rows[1:] if len(r) > at}
+# the few names that matter elsewhere: services, which have to come from the distribution itself
+LOCAL = {"suse": {"libvirt": ["libvirt-daemon-qemu", "libvirt-daemon-config-network"], "qemu-desktop": ["qemu-x86", "qemu-ui-gtk", "qemu-ui-opengl"], "openbsd-netcat": ["netcat-openbsd"], "networkmanager": ["NetworkManager"]},
+    "void": {"qemu-desktop": ["qemu"], "networkmanager": ["NetworkManager"]},
+    "alpine": {"libvirt": ["libvirt-daemon"], "qemu-desktop": ["qemu-system-x86_64", "qemu-ui-gtk", "qemu-hw-display-virtio-vga", "qemu-img"], "openbsd-netcat": ["netcat-openbsd"]},
+    "gentoo": {"qemu-desktop": ["qemu"]}, "solus": {"qemu-desktop": ["qemu"], "openbsd-netcat": ["netcat-openbsd"]}}
 def called(n): return n.split(":")[-1].split(".")[-1]          # phpPackages.composer:composer -> composer
 
 
@@ -359,7 +364,7 @@ def given():
 
 
 def main(prog, args):
-    o = family(); book = {} if o.key == "nix" else names(o.key)
+    o = family(); book = {} if o.key == "nix" else names(o.key) or dict(LOCAL.get(o.key, {}))
     # what a distribution lacks, or calls by a name that is not known here, can come from Nix, when the installer brought that
     also = names("nix"); more = (o if o.key == "nix" else Nix(True)) if set(also) & set(args) else None
     if more and not more.there: more = None
@@ -411,7 +416,7 @@ def main(prog, args):
         if "u" in sub:
             if (code := o.upgrade(sure)) or not rest: return code
         got = given(); rest = [a for a in rest if a not in got]
-        away = [a for a in rest if more and a in also and (a not in book or not book[a])]; rest = [a for a in rest if a not in away]; want = here(rest)
+        away = [a for a in rest if more and a in also and a not in book]; rest = [a for a in rest if a not in away]; want = here(rest)
         if "p" in sub or show: [fill(n, s) for n, s in o.fetch(want)]; return 0
         have = o.installed(); want = [n for n in want if n not in have]
         can = {p["Name"] for p in o.offered(want)} if want else set()

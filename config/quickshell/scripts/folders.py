@@ -83,7 +83,7 @@ def shut_out(ip):
 def everything():
     have = {l.split()[0] for l in run("pacman", "-Q", *PACKS)[1].splitlines() if l}
     mine = [{"name": s["name"], "path": s.get("path", ""), "write": s.get("read only", "yes").lower() == "no", "gone": not os.path.isdir(s.get("path", ""))} for s in sections(read(OURS))]
-    return {"missing": [p for p in PACKS if p not in have], "on": active(SMB), "seen": active("wsdd.service"), "folders": mine,
+    return {"missing": [p for p in PACKS if p not in have] if Path("/etc/pacman.conf").exists() else run("pacman", "-T", "--offered", *PACKS)[1].split(), "on": active(SMB), "seen": active("wsdd.service"), "folders": mine,
         "others": [{"name": s["name"], "path": s.get("path", "")} for s in sections(read(MAIN))], "places": places(), "host": socket.gethostname(), "ip": (ip := here()), "only": shut_out(ip), "user": pwd.getpwuid(os.getuid()).pw_name, "password": f"{MADE}, password set" in read(OURS)}
 
 

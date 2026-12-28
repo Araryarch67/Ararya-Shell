@@ -17,7 +17,7 @@ URIS = ["qemu:///system", "qemu:///session"]
 def run(*a, t=15):
     try: r = subprocess.run(a, capture_output=True, text=True, timeout=t, stdin=subprocess.DEVNULL, env=dict(os.environ, LC_ALL="C")); return r.returncode, r.stdout.strip()
     except (OSError, subprocess.TimeoutExpired): return 1, ""
-def missing(p): return run("pacman", "-T", *p)[1].split()
+def missing(p): return run("pacman", "-T", *([] if os.path.exists("/etc/pacman.conf") else ["--offered"]), *p)[1].split()
 def member():
     try: return getpass.getuser() in grp.getgrnam("libvirt").gr_mem
     except KeyError: return False

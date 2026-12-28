@@ -21,7 +21,11 @@ def run(*a, t=25):
 
 
 def active(unit): return run("systemctl", "is-active", unit)[1].strip() == "active"
-def missing(): have = run("pacman", "-Q", *PACKS)[1]; got = {l.split()[0] for l in have.splitlines() if l}; return [p for p in PACKS if p not in got]
+def missing():
+    # another distribution may lack one of them, or have it inside another
+    if not Path("/etc/pacman.conf").exists(): return run("pacman", "-T", "--offered", *PACKS)[1].split()
+    have = run("pacman", "-Q", *PACKS)[1]
+    got = {l.split()[0] for l in have.splitlines() if l}; return [p for p in PACKS if p not in got]
 def mdns(): return bool(re.search(r"^hosts:.*\bmdns", NAMES.read_text(), re.M)) if NAMES.exists() else True
 
 

@@ -80,10 +80,10 @@ edk2-ovmf edk2-ovmf ovmf qemu_kvm
 virt-manager = =
 libvirt libvirt-daemon-kvm libvirt-daemon-system
 dnsmasq dnsmasq dnsmasq-base
-wine = =
+wine = = wineWowPackages.stable:wine-wow
 wine-mono wine-mono -
 wine-gecko - -
-umu-launcher = -
+umu-launcher = = umu-launcher
 steam = steam-installer
 lib32-mangohud - -
 cups cups cups
@@ -112,3 +112,12 @@ rabbitmq rabbitmq-server rabbitmq-server rabbitmq-server
 nginx = = nginx
 mise = = mise
 cloudflared = = cloudflared
+cups-filters = =
+avahi avahi,avahi-tools avahi-daemon,avahi-utils
+nss-mdns nss-mdns libnss-mdns
+ipp-usb = =
+wsdd = =
+qemu-desktop qemu-kvm,qemu-ui-gtk qemu-system-x86,qemu-system-gui
+openbsd-netcat netcat netcat-openbsd
+nftables = =
+winetricks = = winetricks
