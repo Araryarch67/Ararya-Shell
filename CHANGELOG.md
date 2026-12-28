@@ -1,5 +1,19 @@
 # Changes
 
+## Next
+
+### New
+- **The apps on other distributions**: a test now installs the shell on whole machines with 14 systems, opens every window, and uses the apps: installs and removes a package, makes a partition, backs up a file and gives it back, runs a PHP site with a database, sets up printing and shared folders, and restarts.
+- **Systems without systemd** (Void, Alpine, Slackware, Guix System, Gentoo with OpenRC): the shell brings a small stand-in, which only the shell sees. Restart and shut down, Backup, Disks, the equalizer, and the servers and timers of Ararya Dev need it.
+- **Ararya Dev and Ararya Emulator**: what a distribution lacks comes from Nix, where the installer brought that.
+- The README is short. Details moved to `docs/install.md` and `docs/manual.md`.
+
+### Fixed
+- Ararya Dev finds PHP, Apache, nginx, PostgreSQL and phpMyAdmin where other distributions put them, and gives its certificate to systems like Debian.
+- Ararya Emulator finds the UEFI of other distributions, or uses the one of QEMU.
+- Shared folders start on Debian and Ubuntu, where the service has another name.
+- What only Arch has says so elsewhere, in place of a button that fails: snapshots, 32-bit packages, Darling, and keys for Secure Boot.
+
 ## 1.14.1
 
 ### New

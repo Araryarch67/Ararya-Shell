@@ -73,6 +73,7 @@ jobs:
         timeout-minutes: 12
         run: |
           pacman -S --noconfirm --needed php php-fpm php-sqlite php-gd php-pgsql composer caddy apache nginx mariadb postgresql valkey memcached nss > /dev/null
+          sudo -iu rara bash /tmp/tests/services.sh
           sudo -iu rara bash /tmp/tests/web.sh laravel
       - name: Accounts of the assistant
         if: ${{ !cancelled() }}
