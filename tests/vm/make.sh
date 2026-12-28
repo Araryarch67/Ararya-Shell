@@ -45,7 +45,7 @@ case $name in
         wc -l list; xargs -P 16 -I{} curl -fsSL --retry 5 --retry-all-errors -o "pk/{}" --create-dirs "$m/slackware64/{}" < list; du -sh pk
         container vbatts/slackware:15.0 "for s in a ap l n x xap d; do installpkg --terse /pk/\$s/*.t?z; done
             echo 'http://mirrors.kernel.org/slackware/slackware64-15.0/' > /etc/slackpkg/mirrors; sed -i 's/^\(CHECKGPG\|BATCH\|DEFAULT_ANSWER\)=.*//' /etc/slackpkg/slackpkg.conf; printf 'CHECKGPG=off\nBATCH=on\nDEFAULT_ANSWER=y\nDIALOG=off\nPOSTINST=off\n' >> /etc/slackpkg/slackpkg.conf
-            $person; chmod +x /etc/rc.d/rc.sshd /etc/rc.d/rc.inet1; echo 'USE_DHCP[0]=\"yes\"' >> /etc/rc.d/rc.inet1.conf; ls /boot; ldconfig"
+            $person; chmod +x /etc/rc.d/rc.sshd /etc/rc.d/rc.inet1; echo 'USE_DHCP[0]=\"yes\"' >> /etc/rc.d/rc.inet1.conf; ls /boot; ldconfig; update-ca-certificates --fresh; curl -fsSI https://github.com > /dev/null"
         rm -rf pk
         boot 'vmlinuz-huge-*' "" "rootfstype=ext4"; disk;;
     Solus)
