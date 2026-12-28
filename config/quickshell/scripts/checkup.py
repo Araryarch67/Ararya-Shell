@@ -4,7 +4,7 @@
   checkup.py fix ID      repairs one of them; asks for the password with pkexec where the system is changed
   checkup.py needs       packages this computer lacks, for the installer
   checkup.py care        what "ready" would turn on, one per line
-  checkup.py ready       turns on what a new installation still lacks: clock, Bluetooth, power modes, memory, SSD care, folders
+  checkup.py ready       turns on what a new installation still lacks: login screen, clock, Bluetooth, power modes, memory, SSD care, folders
   checkup.py report      the checks as text, for the installer
 Nothing is changed by looking, and "fix" only ever does what its button says."""
 import datetime, json, os, re, resource, shutil, subprocess, sys, time
@@ -41,7 +41,7 @@ def running(*names):
 def root(script, *a): return subprocess.run([*(os.environ.get("ARARYA_ROOT") or "pkexec").split(), "bash", "-c", script, "ararya", *a], stdin=subprocess.DEVNULL, capture_output=True, text=True)
 def limit(who):
     m = re.search(r"Max realtime timeout\s+\S+\s+(\S+)", read(f"/proc/{who}/limits")); return m[1] if m else ""
-def shells(): return [p.name for p in Path("/proc").iterdir() if p.name.isdigit() and read(p / "comm").strip() in ("qs", "quickshell") and os.path.exists(p) and p.stat().st_uid == os.getuid()]
+def shells(): return [p.name for p in Path("/proc").iterdir() if p.name.isdigit() and read(p / "comm").strip() in ("qs", "quickshell", ".quickshell-wra") and os.path.exists(p) and p.stat().st_uid == os.getuid()]
 def chassis(): return run("hostnamectl", "chassis")[1].strip() in ("laptop", "convertible", "tablet") or bool(list(Path("/sys/class/power_supply").glob("BAT*")))
 
 
@@ -73,8 +73,8 @@ def portals():
 
 @check("Desktop", "Password questions")
 def polkit():
-    on = running("hyprpolkitagent", "polkit-gnome-au", "polkit-kde-auth", "polkit-mate-aut", "lxqt-policykit-", "quickshell", "qs")
-    return (True, "Answered by " + ("the shell" if {"qs", "quickshell"} & set(on) else on[0])) if on else (False, "Nothing asks for passwords, so apps that need one fail quietly")
+    on = running("hyprpolkitagent", "polkit-gnome-au", "polkit-kde-auth", "polkit-mate-aut", "lxqt-policykit-", "quickshell", "qs", ".quickshell-wra")
+    return (True, "Answered by " + ("the shell" if {"qs", "quickshell", ".quickshell-wra"} & set(on) else on[0])) if on else (False, "Nothing asks for passwords, so apps that need one fail quietly")
 
 @check("Desktop", "Notifications")
 def notes():
@@ -267,6 +267,24 @@ def network():
 def fix_network(): return root("""systemctl enable --now NetworkManager
 for u in dhcpcd connman systemd-networkd; do systemctl is-active -q $u && systemctl disable --now $u; [ $u != systemd-networkd ] || systemctl disable --now systemd-networkd.socket 2>/dev/null; done; exit 0""").returncode == 0
 
+# whatever shows a login screen, or starts Hyprland from the console, stays
+GREETERS = ("display-manager", "sddm", "greetd", "gdm", "lightdm", "ly", "ly@tty1", "ly@tty2", "lemurs", "plasmalogin", "cosmic-greeter")
+def by_hand():
+    files = [HOME / n for n in (".bash_profile", ".bash_login", ".profile", ".zprofile", ".zlogin", ".bashrc", ".zshrc")] + [CONF / "fish/config.fish"]
+    return any(re.search(r"^[^#\n]*\b(start-hyprland|Hyprland|hyprland\.desktop|uwsm start)\b", read(f), re.M) for f in files)
+@check("System", "Login screen")
+def login():
+    if any(system(u, "is-enabled") in ("enabled", "alias") for u in GREETERS): return True, "It opens when the computer starts"
+    if by_hand(): return True, "Hyprland starts from the console"
+    note = "The computer starts with a console. There Hyprland starts with: start-hyprland"
+    return (None, note) if has("sddm") else (None, note, "sddm")
+# only for the next start: now it would take the screen away from who is working on it
+@fix("Turn on")
+def fix_login():
+    if not has("sddm") or root("systemctl enable sddm && systemctl set-default graphical.target").returncode: return False
+    if subprocess.run(["python3", "-I", str(Path(__file__).with_name("qylock.py")), "first"], stdin=subprocess.DEVNULL, capture_output=True).returncode: print("   The login screen has its plain look for now. Themes are in Settings, Lock and login", flush=True)
+    return True
+
 @check("Network", "Clock")
 def clock():
     on = run("timedatectl", "show", "-P", "NTP")[1].strip() == "yes"
@@ -345,7 +363,7 @@ def fix_copies(): return subprocess.run(["qs", "ipc", "call", "hub", "open", "ba
 
 @check("System", "Kernel")
 def kernel():
-    ok = os.path.isdir(f"/usr/lib/modules/{REL}/kernel")
+    ok = os.path.isdir(f"/usr/lib/modules/{REL}/kernel") or os.path.isdir(f"/lib/modules/{REL}/kernel") or os.path.isdir(f"/run/booted-system/kernel-modules/lib/modules/{REL}")
     return ok, REL if ok else "It was updated. Until you restart, USB sticks and VPNs may not work"
 
 @check("System", "Free space")
@@ -385,7 +403,7 @@ def failed():
         return [u for u in l if run("systemctl", *who, "show", u, "-p", "Transient", "--value")[1].strip() != "yes"]
     l = broken() + broken("--user")
     # only the reserve: the shell asks for passwords itself
-    if running("quickshell", "qs"): l = [u for u in l if u != "hyprpolkitagent.service"]
+    if running("quickshell", "qs", ".quickshell-wra"): l = [u for u in l if u != "hyprpolkitagent.service"]
     return (True, "None") if not l else (None, ", ".join(l[:4]) + (f" and {len(l) - 4} more" if len(l) > 4 else ""))
 
 @check("System", "Settings files that wait after updates")
@@ -450,7 +468,7 @@ def answer(i):
     try: return globals()[i]() or (True, "")
     except Exception: return True, ""
 def booted(): return os.path.isdir("/run/systemd/system")
-CARE = {"clock": "the clock from the internet", "network": "NetworkManager", "blue": "Bluetooth", "power": "power modes", "swap": "compressed memory (zram)", "trim": "weekly SSD care", "folders": "your folders"}
+CARE = {"login": "the login screen (SDDM)", "clock": "the clock from the internet", "network": "NetworkManager", "blue": "Bluetooth", "power": "power modes", "swap": "compressed memory (zram)", "trim": "weekly SSD care", "folders": "your folders"}
 def care():
     if not booted(): return ["folders"] if answer("folders")[0] is not True else []
     out = [i for i in CARE if answer(i)[0] is not True]
@@ -461,7 +479,7 @@ def care():
     return out
 def needs():
     out = []
-    for i in ("microcode", "keyring", "letters", "rtkit", "country", "blue", "power"):
+    for i in ("microcode", "keyring", "letters", "rtkit", "country", "blue", "power", *(["login"] if booted() else [])):
         r = answer(i)
         if r[0] is not True and len(r) > 2: out += r[2].split()
     if booted() and answer("swap")[0] is not True: out.append("zram-generator")
@@ -471,7 +489,7 @@ def needs():
 def ready():
     for i in care():
         # without its package there is nothing to turn on
-        if i in ("blue", "power") and len(answer(i)) > 2: print(f"   Not installed: {CARE[i]}. Later: ararya doctor fix", flush=True); continue
+        if i in ("login", "blue", "power") and len(answer(i)) > 2: print(f"   Not installed: {CARE[i]}. Later: ararya doctor fix", flush=True); continue
         try: ok = FIXES[i][1]()
         except Exception: ok = False
         print(f"   {'Turned on' if i != 'folders' else 'Made'}: {CARE[i]}" if ok else f"   Did not work: {CARE[i]}. Later: ararya doctor fix", flush=True)

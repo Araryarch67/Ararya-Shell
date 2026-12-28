@@ -5,9 +5,10 @@ mode=${ARARYA_MODE:-dark}
 s=org.gnome.desktop.interface
 base=adw-gtk3; [ "$mode" = dark ] && base=adw-gtk3-dark
 next=Ararya; [ "$(gsettings get $s gtk-theme)" = "'Ararya'" ] && next=Ararya-2
+for from in /usr/share/themes /run/current-system/sw/share/themes "${XDG_DATA_HOME:-$HOME/.local/share}/ararya/desktop/share/themes" "${XDG_DATA_HOME:-$HOME/.local/share}/themes"; do [ ! -d "$from/$base" ] || break; done
 dir="${XDG_DATA_HOME:-$HOME/.local/share}/themes/$next"
 mkdir -p "$dir/gtk-3.0"
-{ echo "@import url(\"file:///usr/share/themes/$base/gtk-3.0/gtk.css\");"; cat "${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/colors.css"; } > "$dir/gtk-3.0/gtk.css"
+{ echo "@import url(\"file://$from/$base/gtk-3.0/gtk.css\");"; cat "${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/colors.css"; } > "$dir/gtk-3.0/gtk.css"
 printf '[Desktop Entry]\nType=X-GNOME-Metatheme\nName=%s\n' "$next" > "$dir/index.theme"
 gsettings set $s color-scheme "prefer-$mode"
 gsettings set $s gtk-theme "$next"

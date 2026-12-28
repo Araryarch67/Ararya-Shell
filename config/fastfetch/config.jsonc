@@ -48,7 +48,7 @@
       "type": "command",
       "key": "{#90}│\u001b7\u001b[47C│\u001b8 {#34}󰊠 {#0;37}shell ui ",
       "keyColor": "default",
-      "text": "pgrep -x qs >/dev/null && echo Ararya Shell || echo none"
+      "text": "pgrep -x 'qs|[.]quickshell-wra' >/dev/null && echo Ararya Shell || echo none"
     },
     {
       "type": "packages",

@@ -1,5 +1,18 @@
 # Changes
 
+## Next
+
+### New
+- **From an empty Arch to the desktop with one command**: `bash <(curl -fsSL https://raw.githubusercontent.com/Araryarch67/Ararya-Shell/main/install.sh)` gets the newest release by itself, also without git.
+- **A login screen**: a computer that has none gets SDDM, with a night city in pixels. More themes are in Settings, Lock and login. Another login screen, or Hyprland started from the console, stays as it is.
+- **The installer in the terminal** asks what the window asks. `--yes` asks nothing but your password, and `--theme`, `--no-apps`, `--plain-firefox`, `--nvim` and `--no-nvim` choose without questions.
+
+- **Other distributions**: Fedora, Debian, Ubuntu and NixOS in preview, and openSUSE, RHEL, Void, Alpine, Gentoo, Solus, Slackware, Guix System and Linux From Scratch as an experiment. The installer uses their own packages where Hyprland is new enough, a module on NixOS, and Nix everywhere else. They were tested with simulated package tools, not yet on real systems. Store and Updates work with the package tool that is there.
+- **A guide for each distribution** in the README.
+
+### Fixed
+- A long download no longer asks for your password again, and an outdated package list no longer stops the installer.
+
 ## 1.13.1
 
 ### Fixed

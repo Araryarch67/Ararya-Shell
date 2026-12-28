@@ -17,6 +17,7 @@ SRC = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share").parent / "s
 AUR = os.environ.get("ARARYA_AUR", "https://aur.archlinux.org/rpc/v5/info")
 # in your own folder: /tmp is open to everybody, and is memory
 os.environ.setdefault("CHECKUPDATES_DB", str(Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "ararya-shell/checkup-db"))
+ARCH = Path("/var/lib/pacman/local").is_dir()      # the AUR and the news of Arch are of no use elsewhere
 JOB = "ARARYA_JOB" in os.environ         # in Ararya Updates, not in a terminal
 class Stop(Exception): pass
 
@@ -25,7 +26,7 @@ def run(*cmd, t=120, **k):
     try: return subprocess.run([str(c) for c in cmd], capture_output=True, text=True, errors="replace", timeout=t, stdin=subprocess.DEVNULL, env=dict(os.environ, LC_ALL="C", NO_COLOR="1", GIT_TERMINAL_PROMPT="0"), **k)
     except (OSError, subprocess.TimeoutExpired): return None
 def helper(): return next((h for h in ("yay", "paru") if shutil.which(h)), "")
-out = {"error": "", "updates": [], "news": [], "download": 0, "restart": not Path("/usr/lib/modules", os.uname().release).is_dir(), "last": 0, "version": "0.0.0", "releases": [], "shellError": "", "checked": int(time.time()),
+out = {"error": "", "updates": [], "news": [], "download": 0, "restart": not any(Path(d, os.uname().release).is_dir() for d in ("/usr/lib/modules", "/lib/modules", "/run/booted-system/kernel-modules/lib/modules")), "last": 0, "version": "0.0.0", "releases": [], "shellError": "", "checked": int(time.time()),
        "trouble": {}, "helper": helper(), "flatpak": bool(shutil.which("flatpak")), "firmware": bool(shutil.which("fwupdmgr")), "sources": [], "free": 0, "waiting": []}
 def item(of, name, old, new, size=0, **k): return {"from": of, "name": name, "old": old, "new": new, "size": size, "repo": "", "id": name, "note": ""} | k
 
@@ -54,6 +55,7 @@ def left():
     out["free"] = shutil.disk_usage("/").free
     r = run("find", "/etc", "-name", "*.pacnew", "-type", "f", t=15); out["waiting"] = sorted((r.stdout if r else "").splitlines()); return []
 def aur():
+    if not ARCH: return []
     q = run("pacman", "-Qm"); mine = dict(x.split()[:2] for x in (q.stdout if q else "").splitlines() if len(x.split()) >= 2)
     if not mine: return []
     if h := helper():          # it also knows whether a -git package has new commits
@@ -144,6 +146,7 @@ def change(name, **k):
 
 # ---- news, and the shell itself
 def news():
+    if not ARCH: return []
     try:
         for l in Path("/var/log/pacman.log").read_text(errors="replace").splitlines():
             if "starting full system upgrade" in l: when = l[1:].split("]")[0]

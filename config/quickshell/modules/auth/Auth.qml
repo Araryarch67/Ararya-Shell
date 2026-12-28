@@ -20,7 +20,7 @@ Scope {
     Process {
         running: true
         stdinEnabled: true
-        command: ["setsid", "sh", "-c", "trap '' TERM HUP INT; systemctl --user stop hyprpolkitagent; for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -u \"$(id -u)\" -x hyprpolkitagent >/dev/null || break; sleep 0.3; done; sleep 0.4; echo free; cat >/dev/null; sleep 2; pgrep -u \"$(id -u)\" -x 'qs|quickshell' >/dev/null || systemctl --user start hyprpolkitagent"]
+        command: ["setsid", "sh", "-c", "trap '' TERM HUP INT; systemctl --user stop hyprpolkitagent; for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -u \"$(id -u)\" -x hyprpolkitagent >/dev/null || break; sleep 0.3; done; sleep 0.4; echo free; cat >/dev/null; sleep 2; pgrep -u \"$(id -u)\" -x 'qs|quickshell|[.]quickshell-wra' >/dev/null || systemctl --user start hyprpolkitagent"]
         stdout: SplitParser { onRead: if (!root.agent) { root.agent = maker.createObject(root); ask.start(); } }
     }
     // One try only, and what was refused stays: Quickshell crashes when a refused agent is destroyed

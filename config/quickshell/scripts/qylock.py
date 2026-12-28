@@ -3,6 +3,7 @@
   qylock.py list          every theme, with its size, preview and state (JSON)
   qylock.py use NAME      download a theme if needed and lock with it; "" for the built-in look
   qylock.py greet NAME    download a theme if needed and use it for the login screen (SDDM); "" for the plain one
+  qylock.py first        a theme for a login screen that has none yet
   qylock.py login NAME    the part of greet that needs an administrator (pkexec)
   qylock.py fetch NAME    only download it
   qylock.py remove NAME   delete a downloaded theme
@@ -21,7 +22,7 @@ def home():
     return Path(pwd.getpwuid(int(os.environ["PKEXEC_UID"])).pw_dir) if "PKEXEC_UID" in os.environ else Path.home()
 
 
-ROOT = (home() / ".local/share" if "PKEXEC_UID" in os.environ else Path(os.environ.get("XDG_DATA_HOME") or home() / ".local/share")) / "ararya/qylock"
+ROOT = Path(os.environ["ARARYA_QYLOCK"]) if "ARARYA_QYLOCK" in os.environ else (home() / ".local/share" if "PKEXEC_UID" in os.environ else Path(os.environ.get("XDG_DATA_HOME") or home() / ".local/share")) / "ararya/qylock"
 CHOICE = Path(os.environ.get("XDG_CONFIG_HOME") or home() / ".config") / "ararya-lock/theme"
 
 
@@ -127,10 +128,11 @@ def name_it(f, name):
 
 
 LACKS = {"QtMultimedia": ("QtMultimedia", "qt6-multimedia"), "Qt5Compat.GraphicalEffects": ("Qt5Compat/GraphicalEffects", "qt6-5compat"), "QtQuick.VirtualKeyboard": ("QtQuick/VirtualKeyboard", "qt6-virtualkeyboard")}
+QML = [d for d in map(Path, ("/usr/lib/qt6/qml", "/usr/lib64/qt6/qml", "/usr/lib/x86_64-linux-gnu/qt6/qml", "/usr/lib/aarch64-linux-gnu/qt6/qml")) if d.is_dir()]
 def lacks(name):
     """packages the login screen needs to draw a theme"""
     text = "".join(f.read_text(errors="replace") for f in (ROOT / "themes" / name).rglob("*.qml"))
-    return [p for k, (d, p) in LACKS.items() if re.search(rf"^\s*import\s+{re.escape(k)}\b", text, re.M) and not (Path("/usr/lib/qt6/qml") / d).is_dir()]
+    return [p for k, (d, p) in LACKS.items() if re.search(rf"^\s*import\s+{re.escape(k)}\b", text, re.M) and QML and not any((q / d).is_dir() for q in QML)]
 
 
 def greet(name):
@@ -138,7 +140,15 @@ def greet(name):
     if name:
         fetched(name)
         if miss := lacks(name): sys.exit("This theme needs " + " and ".join(miss) + ". Install it from Ararya Store first")
-    sys.exit(subprocess.run([*(os.environ.get("ARARYA_ROOT") or "pkexec").split(), "python3", "-I", str(Path(__file__).resolve()), "login", name]).returncode)
+    how = (os.environ.get("ARARYA_ROOT") or "pkexec").split()
+    # pkexec tells who asked, with sudo the home folder would be the one of root
+    if how[0] == "sudo": how += ["env", f"ARARYA_QYLOCK={ROOT}"]
+    sys.exit(subprocess.run([*how, "python3", "-I", str(Path(__file__).resolve()), "login", name]).returncode)
+
+
+FIRST = "pixel-dusk-city"      # small, dark, and an arcade could be around the corner
+def first():
+    if not any(name for _, name in said()): greet(FIRST)
 
 
 def login(name):
@@ -177,6 +187,7 @@ def remove(name):
 
 try:
     if sys.argv[1:] == ["list"]: listing()
+    elif sys.argv[1:] == ["first"]: first()
     elif len(sys.argv) == 3 and sys.argv[1] in ("use", "greet", "login", "fetch", "remove"): {"use": use, "greet": greet, "login": login, "fetch": fetched, "remove": remove}[sys.argv[1]](sys.argv[2])
     else: sys.exit(__doc__)
 except (OSError, ValueError) as e: sys.exit(f"{type(e).__name__}: {e}")

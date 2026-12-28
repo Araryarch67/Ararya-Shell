@@ -18,12 +18,12 @@ AppWindow {
     pages: [
         { name: "Updates", icon: "deployed_code_update", badge: Updates.count, body: updates },
         { name: "Restore", icon: "history", body: restore, title: "Ararya Restore" },
-        { name: "News", icon: "newspaper", badge: Updates.fresh.length, body: news, title: "Arch news" },
+        { name: "News", icon: "newspaper", badge: Updates.fresh.length, body: news, title: Updates.arch ? "Arch news" : "News" },
         { name: "This shell", icon: "auto_awesome", badge: Updates.next ? 1 : 0, body: own, title: "Ararya Shell" },
         { name: "Sources", icon: "hub", body: from, title: "Where updates come from" }
     ]
     mood: Updates.busy || Restore.busy ? "work" : Restore.error || Updates.data.error ? "worry" : page === 1 && Restore.data.pending ? "happy" : page === 0 && Updates.data.checked && !Updates.count ? "sleep" : "idle"
-    says: page === 4 ? "Arch, the AUR, Flatpak and what you build yourself. I look at all of them."
+    says: page === 4 ? (Updates.arch ? "Arch, the AUR" : Updates.distro) + ", Flatpak and what you build yourself. I look at all of them."
         : page === 1 ? (Restore.data.why ? "I can not save this one. It needs a different kind of disk." : Restore.data.pending ? "Continue? Press restart and we are back at that save point." : Restore.busy ? "Hold on, saving the game" : Restore.data.on ? "I save the game before every update. If one goes wrong, we continue from there." : "Want me to save the game before every update?")
         : page === 3 ? (Updates.next ? "A new version of the arcade! I will keep your settings, and what you changed yourself." : "This is the newest arcade there is.")
         : page === 2 ? (Updates.fresh.length ? "Something on the notice board is new since your last update." : "Nothing new on the notice board.")

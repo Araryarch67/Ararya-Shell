@@ -1,0 +1,66 @@
+name: Distributions
+# The real packages of other distributions: does the installer get everything, and do the programs start?
+# There is no screen and no login here, so this does not show that a desktop appears. A release does not wait for it.
+on:
+  push: { branches: [main], paths: ["install.sh", "tools/**", "config/quickshell/scripts/compat/**", ".github/workflows/distros.yml"] }
+  schedule: [{ cron: "0 4 * * 1" }]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "distros-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Fedora, image: "fedora:45", way: native, prepare: "dnf install -y sudo git python3 systemd" }
+          - { name: Debian, image: "debian:forky", way: native, prepare: "apt-get update && apt-get install -y sudo git curl python3 xz-utils systemd" }
+          - { name: Ubuntu, image: "ubuntu:27.04", way: native, prepare: "apt-get update && apt-get install -y sudo git curl python3 xz-utils systemd" }
+          - { name: openSUSE Tumbleweed, image: "opensuse/tumbleweed", way: nix, prepare: "zypper -n install sudo git curl python3 xz tar gzip systemd udev pam dbus-1 shadow findutils" }
+          - { name: Rocky Linux, image: "rockylinux/rockylinux:10", way: nix, prepare: "dnf install -y sudo git python3 xz tar systemd systemd-udev dbus-daemon findutils" }
+          - { name: Void, image: "ghcr.io/void-linux/void-glibc-full", way: nix, prepare: "xbps-install -Syu xbps; xbps-install -Syu; xbps-install -y sudo git curl python3 xz tar bash shadow" }
+          - { name: Alpine, image: "alpine", way: nix, prepare: "apk add bash sudo git curl python3 xz tar shadow coreutils findutils gcompat openrc" }
+          - { name: Gentoo, image: "gentoo/stage3", way: nix, prepare: "emerge-webrsync -q; getuto; emerge -qg app-admin/sudo dev-vcs/git sys-auth/elogind" }
+    name: "${{ matrix.name }}"
+    steps:
+      - uses: actions/checkout@v5
+      - name: Make room
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+      - name: Install it for a new user
+        run: |
+          cat > inside.sh <<'S'
+          set -e
+          useradd -m rara 2>/dev/null || adduser -D rara
+          mkdir -p /etc/sudoers.d; echo "rara ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/rara; chmod 440 /etc/sudoers.d/rara
+          grep -q sudoers.d /etc/sudoers || echo "@includedir /etc/sudoers.d" >> /etc/sudoers
+          cp -r /repo /home/rara/Ararya-Shell; chown -R rara /home/rara/Ararya-Shell
+          sudo -iu rara env USER=rara bash /home/rara/Ararya-Shell/install.sh --yes --no-apps
+          sudo -iu rara env WAY="$WAY" bash /home/rara/Ararya-Shell/tests/programs.sh
+          S
+          docker run --rm -e WAY=${{ matrix.way }} -v "$PWD:/repo:ro" ${{ matrix.image }} sh -c '${{ matrix.prepare }}; bash /repo/inside.sh'
+  nixos:
+    name: NixOS
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { channel: [nixos-26.11, nixos-unstable] } }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Make room
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+      - name: Build a system with the module
+        run: |
+          mkdir -p etc/ararya; cp tools/nix/packages.nix etc/ararya/; cp tools/nix/module.nix etc/ararya/default.nix; cp -r config/quickshell/scripts/compat etc/ararya/compat
+          cat > etc/configuration.nix <<'S'
+          { ... }: {
+            imports = [ ./ararya ];
+            boot.loader.grub.device = "nodev"; fileSystems."/" = { device = "none"; fsType = "tmpfs"; };
+            nixpkgs.hostPlatform = "x86_64-linux"; system.stateVersion = "26.11";
+            users.users.rara = { isNormalUser = true; extraGroups = [ "wheel" ]; };
+          }
+          S
+          docker run --rm -v "$PWD/etc:/c:ro" nixos/nix sh -ec '
+            nix-build "<nixpkgs/nixos>" -I nixpkgs=https://channels.nixos.org/${{ matrix.channel }}/nixexprs.tar.xz -I nixos-config=/c/configuration.nix -A system -o /s
+            for p in Hyprland qs kitty matugen hyprlock pacman; do test -e /s/sw/bin/$p || { echo "no $p"; exit 1; }; done
+            /s/sw/bin/qs --version; /s/sw/bin/Hyprland --version; test -e /s/etc/systemd/system/display-manager.service'

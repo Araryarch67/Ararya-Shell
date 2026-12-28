@@ -81,7 +81,7 @@ Item {
                 text: Quickshell.env("USER"); bold: true
                 font { pixelSize: Theme.px(20); capitalization: Font.Capitalize }
             }
-            Label { text: "Arch Linux, Hyprland"; color: Theme.variant }
+            Label { text: Updates.distro + " Linux, Hyprland"; color: Theme.variant }
             Label { text: "Up " + Sys.uptime; color: Theme.dim; font.pixelSize: Theme.px(12) }
         }
     }

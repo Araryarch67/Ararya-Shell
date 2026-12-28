@@ -13,7 +13,7 @@ OURS = Path(__file__).resolve().parent.parent / "assets/firefox"
 ROOTS = [Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "mozilla/firefox", HOME / ".mozilla/firefox", HOME / ".var/app/org.mozilla.firefox/.mozilla/firefox", HOME / ".var/app/org.mozilla.firefox/config/mozilla/firefox"]
 OPEN, CLOSE = "// Ararya Shell: lets Firefox read chrome/userChrome.css", "// Ararya Shell: end"
 LOOK = {"toolkit.legacyUserProfileCustomizations.stylesheets": (True, False)}
-ADDON, FIREFOX = "browser/extensions/gemini@ararya.shell.xpi", Path("/usr/lib/firefox")
+ADDON, FIREFOX = "browser/extensions/gemini@ararya.shell.xpi", next((p for p in map(Path, ("/usr/lib/firefox", "/usr/lib64/firefox", "/usr/lib/firefox-esr")) if p.is_dir()), Path("/usr/lib/firefox"))
 # with our own AI chat, Firefox's chatbot goes. The first one makes Firefox look for add-ons in its folder at every start, not only after an update
 OWN = {"extensions.startupScanScopes": (4, 0), "browser.ml.chat.enabled": (False, True), "browser.ml.chat.menu": (False, True), "browser.ml.chat.shortcuts": (False, True), "browser.ml.chat.page": (False, True), "browser.ai.control.sidebarChatbot": ("blocked", "available")}
 N, U = "browser.newtabpage.activity-stream.", "browser.urlbar."

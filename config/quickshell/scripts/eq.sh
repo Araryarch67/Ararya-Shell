@@ -72,7 +72,7 @@ start)
     mkdir -p "$HOME/.config/pipewire" "$HOME/.config/systemd/user"
     conf "$@" > "$HOME/.config/pipewire/ararya-eq.conf"
     if [ ! -f "$HOME/.config/systemd/user/$unit" ]; then
-        printf '[Unit]\nDescription=Ararya Shell equalizer\nAfter=pipewire.service wireplumber.service\nBindsTo=pipewire.service\n\n[Service]\nExecStart=/usr/bin/pipewire -c ararya-eq.conf\nRestart=on-failure\nSlice=session.slice\n' > "$HOME/.config/systemd/user/$unit"
+        printf '[Unit]\nDescription=Ararya Shell equalizer\nAfter=pipewire.service wireplumber.service\nBindsTo=pipewire.service\n\n[Service]\nExecStart=%s -c ararya-eq.conf\nRestart=on-failure\nSlice=session.slice\n' "$(command -v pipewire)" > "$HOME/.config/systemd/user/$unit"
         systemctl --user daemon-reload
     fi
     if systemctl --user -q is-active $unit; then exec "$0" set "$@"; fi

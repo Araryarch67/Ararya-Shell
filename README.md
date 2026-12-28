@@ -8,7 +8,7 @@
 [![Fresh install](https://img.shields.io/github/actions/workflow/status/Araryarch67/Ararya-Shell/install.yml?branch=main&style=flat-square&label=fresh%20install&labelColor=121318)](https://github.com/Araryarch67/Ararya-Shell/actions/workflows/install.yml)
 [![License](https://img.shields.io/github/license/Araryarch67/Ararya-Shell?style=flat-square&color=bac3ff&labelColor=121318)](LICENSE)
 
-[Features](#features) · [Apps](#apps) · [Installation](#installation) · [Shortcuts](#shortcuts) · [Privacy](#privacy-and-security) · [Changelog](CHANGELOG.md)
+[Installation](#installation) · [Distributions](#supported-distributions) · [Features](#features) · [Apps](#apps) · [Shortcuts](#shortcuts) · [Privacy](#privacy-and-security) · [Help](#help) · [Changelog](CHANGELOG.md)
 
 
 
@@ -21,6 +21,8 @@ https://github.com/user-attachments/assets/d70d96c6-5804-436a-a400-bb5a565accf0
 Ararya Shell turns Hyprland into a full desktop. It has a bar, a launcher, a dashboard and a lock screen, settings for the whole computer,
 and fourteen apps for the things you would otherwise do in a terminal. Everything shares one look, which follows your wallpaper or a fixed theme, also in
 Dolphin, Firefox, VLC, kitty, Neovim, btop, htop, and GTK and Qt apps.
+
+It is made on Arch Linux. Fedora, Debian, Ubuntu and NixOS are in preview, and [more distributions](#supported-distributions) are experimental.
 
 The theme behind it is an arcade after closing time: Pac-Man shows your workspaces, and Rara, a small ghost, looks after the place.
 
@@ -83,8 +85,8 @@ The theme behind it is an arcade after closing time: Pac-Man shows your workspac
 | App | What it does |
 | --- | --- |
 | **Settings** | Everything about the computer and the shell without editing files: Wi-Fi, Bluetooth, sound, screens, drivers, colors, mouse cursor, shortcuts, and a Check-up that repairs common problems. |
-| **Store** (`Super+Shift+U`) | Find, install and remove apps from Arch, Flathub and the AUR in one place, by name or by what they are for. One app is one result, and you choose where it comes from. Shows pictures, sizes and what a Flatpak app may use, names what to use instead of Photoshop or Office, and tells you what leaves with an app before you remove it. |
-| **Updates** (`Super+U`) | Updates from Arch, the AUR, Flatpak, programs you build from Git, and firmware, without a terminal, new versions of the shell, and Arch news to read first. |
+| **Store** (`Super+Shift+U`) | Find, install and remove apps from your distribution, Flathub and, on Arch, the AUR in one place, by name or by what they are for. One app is one result, and you choose where it comes from. Shows pictures, sizes and what a Flatpak app may use, names what to use instead of Photoshop or Office, and tells you what leaves with an app before you remove it. |
+| **Updates** (`Super+U`) | Updates of your distribution, Flatpak, programs you build from Git, and firmware, without a terminal, and new versions of the shell. On Arch also the AUR, and the news to read first. |
 | **Monitor** (`Ctrl+Shift+Esc`) | Every processor core, memory, graphics card, disk, network and sensor. Shows which app uses them and can stop it. |
 | **Disks** | Create, format, merge and grow partitions, and see how healthy a disk is. Mount partitions, also those of Windows on the same computer: once, or at every start. Changes wait in a plan and only run after you confirm. Clean up empties caches and removes old packages and crash reports with one button. |
 | **Fonts** (`Super+Shift+F`) | See, install and remove fonts, and choose the ones for the desktop and the terminal. |
@@ -139,35 +141,264 @@ Dolphin has its own folders and line icons, Firefox comes without ads and widget
 
 ## Installation
 
-### Requirements
-
-- Arch Linux or a distribution based on it
-- Hyprland 0.57 or newer (the config is written in Lua)
-
-### Install
+One command installs everything: Hyprland, sound, network, Bluetooth, fonts and the shell. It also works on a system that has nothing but a console.
+Run it as your normal user, not as root. The user needs `sudo`.
 
 ```bash
-git clone https://github.com/Araryarch67/Ararya-Shell
-cd Ararya-Shell
-./install.sh
+bash <(curl -fsSL https://raw.githubusercontent.com/Araryarch67/Ararya-Shell/main/install.sh)
 ```
 
-A window asks which extra apps, colors and wallpapers you want. pacman asks for your password in the terminal first.
+Restart afterwards, or log out if you had a desktop already, and log in to Hyprland.
+
+[Supported distributions](#supported-distributions) · [Guide for each distribution](#guide-for-each-distribution) · [Options](#options) · [What the installer changes](#what-the-installer-changes) · [Updating](#updating)
+
+### Supported distributions
+
+Ararya Shell is developed on Arch Linux and needs Hyprland 0.57 or newer. Elsewhere the installer finds out what the distribution has and picks one of these ways:
+
+| Way | How the programs get there | Distributions |
+| --- | --- | --- |
+| **Packages** | The package tool of the distribution. What it lacks, such as an icon font, is downloaded from its makers | Arch Linux, Fedora 44+, Debian 14+, Ubuntu 27.04+ |
+| **NixOS module** | A module in `/etc/nixos/ararya`, built into the system | NixOS |
+| **Nix** | [Nix](https://nixos.org) puts them in `/nix`, next to your own packages. Needs about 10 GB on the disk | openSUSE, RHEL, Void, Alpine, Gentoo, Solus, Slackware, Guix System, Linux From Scratch, and older Debian, Ubuntu and Fedora |
+
+How far each one is tested:
+
+| Status | Distributions | What that means |
+| --- | --- | --- |
+| **Supported** | Arch Linux | In daily use, and every release is installed on an empty Arch first |
+| **Preview** | Fedora, Debian, Ubuntu, NixOS | Every step of the installer is written and tested with simulated package tools, **not yet on a real system** |
+| **Experimental** | openSUSE, RHEL, Void, Alpine, Gentoo, Solus, Slackware, Guix System, Linux From Scratch | As above, and more depends on how your system is set up |
+| **Not possible** | Fedora Silverblue, Bazzite, SteamOS, openSUSE MicroOS; Clear Linux | The first four are read only, and the installer stops before it changes anything. Clear Linux is discontinued |
+
+Distributions made from these go the same way: EndeavourOS, CachyOS and Manjaro like Arch, Linux Mint, Pop!_OS, Zorin and Kali like Debian or Ubuntu, Nobara like Fedora, Rocky and AlmaLinux like RHEL.
+If their Hyprland is too old, the programs come from Nix. On Arch without systemd (Artix), services have to be turned on by hand.
+
+Outside of Arch, back up what matters before you install, and please [report](https://github.com/Araryarch67/Ararya-Shell/issues) how it went, also when it worked.
+
+### Guide for each distribution
+
+First get what the command itself needs, then run the command from above.
+
+<details>
+<summary><b>Arch Linux</b>, EndeavourOS, CachyOS, Manjaro</summary>
+
+Nothing to prepare. On a new Arch without a user of your own, make one as root first:
+
+```bash
+useradd -mG wheel yourname && passwd yourname
+```
+
+```bash
+pacman -Syu --needed sudo && echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/wheel
+```
+
+Log in as that user and run the command. A computer without a login screen gets SDDM with a theme.
+With an NVIDIA card, `~/.local/bin/ararya install drivers` adds its driver afterwards.
+
+</details>
+
+<details>
+<summary><b>Fedora</b> 44 and newer, Nobara</summary>
+
+```bash
+sudo dnf install -y curl git
+```
+
+Fedora has no Hyprland of its own. The installer asks, then adds the COPR [lionheartp/Hyprland](https://copr.fedorainfracloud.org/coprs/lionheartp/Hyprland/), which is kept by a volunteer and not by Fedora.
+For NVIDIA, install the driver from [RPM Fusion](https://rpmfusion.org/Howto/NVIDIA).
+
+</details>
+
+<details>
+<summary><b>Debian</b> 14 and newer, <b>Ubuntu</b> 27.04 and newer, Linux Mint, Pop!_OS, Zorin, Kali</summary>
+
+```bash
+sudo apt update && sudo apt install -y curl git
+```
+
+On Debian your user may not be allowed to use `sudo` yet. As root:
+
+```bash
+apt install -y sudo && /usr/sbin/usermod -aG sudo yourname
+```
+
+Then log out and in again. An older version, such as Debian 13 or Ubuntu 26.04, has no Hyprland that is new enough: the programs then come from Nix, which happens by itself.
+For NVIDIA, install the driver of the distribution first.
+
+</details>
+
+<details>
+<summary><b>NixOS</b></summary>
+
+Nothing to prepare. The installer
+
+1. puts the module in `/etc/nixos/ararya`,
+2. adds `./ararya` to the `imports` of `/etc/nixos/configuration.nix`, and keeps the old file as `configuration.nix.before-ararya`,
+3. rebuilds the system. If that fails, your configuration goes back to what it was,
+4. puts the settings in your home folder.
+
+Everything in the module is a default: what you set yourself counts.
+
+**With a flake**, the installer copies the folder and stops. Add it to your modules, and `git add` it if the folder is a repository:
+
+```nix
+modules = [ ./configuration.nix ./ararya ];
+```
+
+Rebuild, and run the installer again with `--no-packages`.
+
+</details>
+
+<details>
+<summary><b>openSUSE</b> Tumbleweed</summary>
+
+```bash
+sudo zypper install curl git
+```
+
+openSUSE has Hyprland but not Quickshell, so both come from Nix. Choose **Ararya Shell** on the login screen.
+
+</details>
+
+<details>
+<summary><b>RHEL</b>, Rocky Linux, AlmaLinux, CentOS Stream</summary>
+
+```bash
+sudo dnf install -y curl git tar xz
+```
+
+The programs come from Nix. Choose **Ararya Shell** on the login screen, or start `ararya-session` from a console.
+
+</details>
+
+<details>
+<summary><b>Void Linux</b></summary>
+
+```bash
+sudo xbps-install -Syu curl git bash xz
+```
+
+The programs come from Nix. The installer also turns on D-Bus, elogind, polkit, NetworkManager and Bluetooth in runit.
+Log in on a console and start `ararya-session`.
+
+</details>
+
+<details>
+<summary><b>Alpine Linux</b>, postmarketOS</summary>
+
+As root, with your user in the group `wheel`:
+
+```bash
+apk add bash curl git sudo shadow && echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/wheel
+```
+
+Then, as your user, start `bash` and run the command: the shell of Alpine does not understand it.
+The programs come from Nix, which has its own C library, so nothing is mixed with musl. Alpine needs the `community` repository for elogind and NetworkManager.
+Start the desktop with `ararya-session`.
+
+</details>
+
+<details>
+<summary><b>Gentoo</b>, Funtoo</summary>
+
+```bash
+sudo emerge --noreplace net-misc/curl dev-vcs/git
+```
+
+The programs come from Nix, so nothing of the desktop is compiled. D-Bus, polkit, NetworkManager, BlueZ and, with OpenRC, elogind are built by Portage.
+If Portage wants changed USE flags, it says so: accept them with `dispatch-conf` and run the installer again. Start the desktop with `ararya-session`.
+
+</details>
+
+<details>
+<summary><b>Solus</b></summary>
+
+```bash
+sudo eopkg install curl git
+```
+
+The programs come from Nix. Choose **Ararya Shell** on the login screen.
+
+</details>
+
+<details>
+<summary><b>Slackware</b></summary>
+
+Use Slackware 15.0 or newer with a full installation, which has everything the desktop stands on. The programs come from Nix.
+The installer adds a line to `/etc/rc.d/rc.local`. Start the desktop with `ararya-session`.
+
+</details>
+
+<details>
+<summary><b>Guix System</b></summary>
+
+Your system is described in `config.scm`, which the installer does not change. Add these to its services, next to `%desktop-services`:
+
+```scheme
+(service nix-service-type)
+(service bluetooth-service-type)
+```
+
+Run `sudo guix system reconfigure` with your file, then the installer. At its end it names one script that has to run at every start. Start the desktop with `ararya-session`.
+
+</details>
+
+<details>
+<summary><b>Linux From Scratch</b>, and distributions that are not listed</summary>
+
+No package tool is needed, because the programs come from Nix. What they stand on has to be there already, on LFS from the BLFS book:
+
+| Needed | Better with |
+| --- | --- |
+| sudo, curl, tar, xz, Python 3 | NetworkManager (the Wi-Fi list) |
+| Linux-PAM with `/etc/pam.d/login` | BlueZ (Bluetooth) |
+| D-Bus and udev | UPower (battery) |
+| systemd-logind, elogind or seatd | polkit (password questions in the desktop) |
+| A kernel with the driver of your graphics card (DRM) | |
+
+The installer checks this first and names what is missing. Start the desktop with `ararya-session`.
+
+</details>
+
+**Good to know when the programs come from Nix**
+
+- The first download is about 3 GB.
+- Graphics work with Intel and AMD, and with NVIDIA through the open driver (nouveau). The driver from NVIDIA is not set up there.
+- Ararya Store and Updates use the package tool of your distribution. Programs from Nix are updated together with the shell.
+
+### Options
+
+A window asks which extra apps, colors and wallpapers you want. Without a screen, and on distributions other than Arch, the questions come in the terminal.
+Put these behind the command, or behind `./install.sh` in a copy of this repository:
 
 | Option | What it does |
 | --- | --- |
-| `./install.sh --text` | Asks in the terminal instead of a window |
-| `./install.sh --emulator` | Also installs QEMU for Ararya Emulator |
+| `--text` | Asks in the terminal |
+| `--yes` | Asks nothing but your password and takes the defaults |
+| `--theme NAME` | The colors. `--theme list` shows the names |
+| `--no-apps` | Without Firefox and VLC |
+| `--emulator` | Also installs QEMU for Ararya Emulator |
+| `--plain-firefox` | Firefox keeps its own look |
+| `--nvim`, `--no-nvim` | The Neovim setup instead of yours, or not at all |
+| `--no-packages` | Only the settings in your home folder |
 
-Log out afterwards and choose Hyprland.
+For example, with the theme Nord and without any questions:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/Araryarch67/Ararya-Shell/main/install.sh) --yes --theme nord
+```
+
+`--help` lists the rest.
 
 ![The installer](docs/installer.jpg)
 
 ### What the installer changes
 
 - Files it replaces, including your Hyprland config, are kept in `~/.local/share/ararya/backup-<time>`.
-- It turns on what a new Arch still lacks, such as Bluetooth, network time, power modes, compressed memory and weekly SSD care, and installs processor fixes and missing fonts. You can switch this off.
-- Your keyboard layout is taken over from the system.
+- It turns on what a new system still lacks, such as a login screen, Bluetooth, network time, power modes, compressed memory and weekly SSD care, and installs processor fixes and missing fonts. You can switch this off.
+- Your keyboard layout is taken over from the system. A login screen that is already there stays.
+- Outside of Arch it adds the commands `pacman` and `checkupdates` to `/usr/local/bin`. They pass on what the shell asks to the package tool of your distribution.
 - At the end it runs the check-up and shows what is left.
 
 ### Updating
@@ -243,6 +474,7 @@ With a free Gemini key, Google may use what you send to improve its products.
 
 ## Known limits
 
+- **Other distributions than Arch** are new. The [table](#supported-distributions) says how far each one is tested.
 - **Disks** can not shrink partitions, and disks with an old MBR table can only be formatted. It refuses to erase partitions in use and saves the old partition table in `/var/backups/ararya-disks`. Still, back up what matters first.
 - **Restore** needs btrfs with the system in its own subvolume. Your home folder is never changed, so it is not a backup of your files.
 - **Emulator**: setting a graphics card aside counts from the next restart, and needs two cards and IOMMU. It was tested with an emulated card; laptops differ. Add `ararya_nogpu` to the kernel line at start-up to skip it once.
@@ -255,7 +487,9 @@ With a free Gemini key, Google may use what you send to improve its products.
 
 1. Open Settings, then **Check-up**, or run `ararya doctor`.
 2. Ask the **Assistant** (`Super + /`).
-3. Still stuck? [Open an issue](https://github.com/Araryarch67/Ararya-Shell/issues) with your version and what you did.
+3. Still stuck? [Open an issue](https://github.com/Araryarch67/Ararya-Shell/issues) with your distribution, your version and what you did.
+
+If the installer stopped, read its last lines and run the same command again: it goes on where it was, and does nothing twice.
 
 If a lock screen theme misbehaves, press `F12` for the built-in one. To take the tour again, search for "Welcome" in the launcher.
 
@@ -268,7 +502,11 @@ If a lock screen theme misbehaves, press `F12` for the built-in one. To take the
 | `config/matugen` | Color templates, used by wallpaper colors and fixed themes |
 | `config/ararya-lock` | Lock screen |
 | `qtstyle` | The Qt style |
+| `install.sh`, `tools/distro.sh` | The installer, and what it does on other distributions |
+| `tools/nix` | The NixOS module, and the programs for distributions that lack them |
+| `config/quickshell/scripts/compat` | Passes package questions on to dnf, apt, Nix and others |
 | `packaging` | Files for an AUR package |
+| `tests` | Tests, run for every change |
 
 ## Credits
 

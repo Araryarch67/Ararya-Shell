@@ -8,7 +8,7 @@
 
 -- The shell shows mistakes in this config (modules/dialogs/ConfigErrors.qml). When it does not run, Hyprland does it.
 do
-    local p = io.popen("pgrep -u $(id -u) -x 'qs|quickshell'")
+    local p = io.popen("pgrep -u $(id -u) -x 'qs|quickshell|[.]quickshell-wra'")
     local on = p and p:read("l")
     if p then p:close() end
     hl.config({ debug = { suppress_errors = on ~= nil } })

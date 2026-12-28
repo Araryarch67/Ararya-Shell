@@ -21,6 +21,7 @@ def read(p):
 def link(p): return os.path.basename(os.path.realpath(p)) if os.path.exists(p) else ""
 
 _have = None
+def modules(): return any(os.path.isdir(f"{d}/{REL}") for d in ("/usr/lib/modules", "/lib/modules", "/run/booted-system/kernel-modules/lib/modules"))
 def have(p=None):
     global _have
     if _have is None: _have = dict(l.split(" ", 1) for l in run("pacman", "-Q")[1].splitlines() if " " in l)
@@ -110,7 +111,7 @@ def test():
         print(json.dumps({"group": group, "name": name, "ok": ok, "note": note, "fix": fix}), flush=True)
     cs = cards()
     G = "System"
-    say(G, "Kernel and its modules", os.path.isdir(f"/usr/lib/modules/{REL}/kernel"), REL if os.path.isdir(f"/usr/lib/modules/{REL}/kernel") else "The kernel was updated, the new one starts after a restart", "restart")
+    say(G, "Kernel and its modules", modules(), REL if modules() else "The kernel was updated, the new one starts after a restart", "restart")
     miss = missing()
     say(G, "Driver packages", not miss, "Nothing is missing" if not miss else "Missing: " + ", ".join(miss), "packages" if miss else "")
     code, vk = run("vulkaninfo", "--summary", t=25)

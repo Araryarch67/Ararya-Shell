@@ -8,6 +8,10 @@ import qs.config
 Singleton {
     id: root
     property var data: ({ updates: [], news: [], download: 0, restart: false, last: 0, checked: 0, error: "", version: "", releases: [], shellError: "", trouble: {}, sources: [], free: 0, waiting: [], helper: "", flatpak: false, firmware: false })
+    // what this computer runs, for the names on the pages
+    readonly property string distro: (os.text().match(/^NAME="?([^"\n]+)/m)?.[1] ?? "Arch").replace(/ (GNU\/)?Linux.*/, "")
+    readonly property bool arch: /^ID(_LIKE)?=.*\barch/m.test(os.text())
+    FileView { id: os; path: "/etc/os-release"; blockLoading: true }
     readonly property int count: data.updates.length
     readonly property bool busy: ask.running
     // the shell itself
@@ -36,7 +40,7 @@ Singleton {
     property bool twice: false
     function check() { if (ask.running) twice = true; else ask.running = true; }
     // where they come from; firmware is never part of "all", because it restarts the computer
-    readonly property var kinds: [{ id: "arch", name: "Arch" }, { id: "aur", name: "AUR" }, { id: "flatpak", name: "Flatpak" }, { id: "git", name: "Git" }, { id: "firmware", name: "Firmware" }]
+    readonly property var kinds: [{ id: "arch", name: distro }, { id: "aur", name: "AUR" }, { id: "flatpak", name: "Flatpak" }, { id: "git", name: "Git" }, { id: "firmware", name: "Firmware" }]
     readonly property var here: kinds.filter(k => data.updates.some(u => u.from === k.id))
     readonly property string script: Quickshell.shellPath("scripts/updates.py")
     // what you build from Git is a job of its own: its command may want more than pacman

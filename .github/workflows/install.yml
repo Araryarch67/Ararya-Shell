@@ -48,6 +48,9 @@ jobs:
       - name: The setup on a new computer, and doctor fix
         timeout-minutes: 4
         run: sudo -iu rara bash /tmp/tests/setup.sh
+      - name: Other distributions, with stand-ins for their package tools
+        timeout-minutes: 4
+        run: sudo -iu rara bash /tmp/tests/distros.sh
       - name: Updates from everywhere, and the apps for an AI
         if: ${{ !cancelled() }}
         timeout-minutes: 3

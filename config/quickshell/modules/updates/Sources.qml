@@ -20,7 +20,7 @@ Flickable {
         id: col
         width: root.width; spacing: 14
         Group {
-            SetRow { title: "Arch"; note: Updates.data.error || root.many("arch") }
+            SetRow { title: Updates.distro; note: Updates.data.error || root.many("arch") }
             SetRow { title: "AUR"; note: root.d.helper ? `${root.many("aur")}. Built with ${root.d.helper}, which shows you what it is about to run` : "Needs yay or paru to build packages" }
             SetRow { title: "Flatpak"; note: root.d.flatpak ? root.many("flatpak") : "Apps from Flathub, apart from the system"
                 Btn { visible: Updates.data.checked > 0 && !root.d.flatpak; icon: "download"; word: "Install Flatpak"; onClicked: Jobs.install("Flatpak", ["flatpak"]) } }

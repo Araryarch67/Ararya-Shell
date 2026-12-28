@@ -1,14 +1,66 @@
 #!/usr/bin/env bash
-# Installs Ararya Shell on Arch Linux for the user who runs it.
+# Installs Ararya Shell for the user who runs it: on Arch Linux, and through tools/distro.sh on other distributions.
 #   ./install.sh                 opens a window that asks what you want. On a console it can open one too
-#   ./install.sh --text          the same without a window: packages, files, first colors
-#   ./install.sh --emulator      as text, with QEMU for Ararya Emulator
-#   ./install.sh --no-packages   only files and colors
-#   ./install.sh --ready         as text, and turns on what the check-up would miss (Bluetooth, clock, memory, ...) without asking
+#   ./install.sh --text          asks in the terminal instead
+#   ./install.sh --yes           asks nothing: packages, files, colors, and what a new computer lacks
+# It also works without a copy of this repository: it fetches the newest release itself.
+#   bash <(curl -fsSL https://raw.githubusercontent.com/Araryarch67/Ararya-Shell/main/install.sh)
+# ./install.sh --help lists the rest.
 # Files it replaces are moved to ~/.local/share/ararya/backup-<time> first. It remembers what it installed: the next time,
 # a config file that you changed stays yours, and a new version of it is put next to it as <name>.new.
 set -euo pipefail
-here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+usage() { cat <<'U'
+Installs Ararya Shell for the user who runs it. Made on Arch Linux; other distributions get what they need in their own way.
+
+  ./install.sh                 opens a window that asks what you want
+  ./install.sh --text          asks in the terminal instead
+  ./install.sh --yes           asks nothing: takes the defaults and turns on what a new computer lacks
+
+What you want, for the terminal. With one of these it opens no window:
+  --theme NAME                 the colors. "--theme list" shows the names
+  --no-apps                    without Firefox and VLC
+  --emulator                   with QEMU for Ararya Emulator, about 150 MB
+  --plain-firefox              Firefox keeps its own look
+  --nvim, --no-nvim            our Neovim setup instead of yours, or not at all
+  --ready                      turns on what the check-up would miss, such as Bluetooth and network time
+  --no-packages                only files and colors
+
+Files it replaces are kept in ~/.local/share/ararya/backup-<time>.
+U
+}
+asroot() { cat <<'U'
+Run this as your normal user, not as root. No user yet? As root, with your own name for NAME:
+
+  pacman -S --needed sudo
+  useradd -m -G wheel NAME && passwd NAME
+  echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/wheel
+
+Then log out with "exit", log in as NAME, and run this again.
+U
+}
+self=${BASH_SOURCE[0]:-}; here=""
+[ ! -f "$self" ] || here=$(cd "$(dirname "$self")" && pwd)
+# only this file, such as from curl: get the rest, and go on from there
+if [ -z "$here" ] || [ ! -e "$here/config/quickshell/shell.qml" ]; then
+    case " $* " in *" --help "*|*" -h "*) usage; exit 0;; esac
+    [ "$EUID" -ne 0 ] || { asroot; exit 1; }
+    command -v sudo >/dev/null || { echo "This needs sudo. As root, install it with the package tool of your distribution and allow your user to use it."; exit 1; }
+    for c in curl tar gzip; do command -v $c >/dev/null || { echo "This needs $c. Install it with the package tool of your distribution."; exit 1; }; done
+    repo=${ARARYA_REPO:-https://github.com/Araryarch67/Ararya-Shell}
+    if command -v git >/dev/null; then ref=${ARARYA_REF:-$(git ls-remote --tags --refs --sort=-v:refname "$repo" 'v*' | sed -n '1s#.*refs/tags/##p')}
+    else ref=${ARARYA_REF:-$(curl -fsSIL -o /dev/null -w '%{url_effective}' "$repo/releases/latest" | sed -n 's#.*/tag/##p')}; fi
+    [ -n "$ref" ] || { echo "$repo did not answer. Is the internet working? Nothing was changed."; exit 1; }
+    work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+    echo ":: Getting Ararya Shell ${ref#v}"
+    if command -v git >/dev/null; then git -c advice.detachedHead=false clone -q --depth 1 --branch "$ref" "$repo" "$work/Ararya-Shell"
+    else mkdir "$work/Ararya-Shell"; curl -fsSL "$repo/archive/$ref.tar.gz" | tar -xz --strip-components=1 -C "$work/Ararya-Shell"; fi || { echo "It could not be downloaded. Is the internet working? Nothing was changed."; exit 1; }
+    # after "curl | bash" the keyboard is still there, only not on this end
+    code=0
+    if [ ! -t 0 ] && [ -t 1 ] && { : < /dev/tty; } 2>/dev/null; then bash "$work/Ararya-Shell/install.sh" "$@" < /dev/tty || code=$?
+    elif [ -t 0 ]; then bash "$work/Ararya-Shell/install.sh" "$@" || code=$?
+    else bash "$work/Ararya-Shell/install.sh" "$@" < /dev/null || code=$?; fi
+    exit $code
+fi
 conf=${XDG_CONFIG_HOME:-$HOME/.config} data=${XDG_DATA_HOME:-$HOME/.local/share}
 backup="$data/ararya/backup-$(date +%Y%m%d-%H%M%S)"
 say() { printf '\033[1;36m::\033[0m %s\n' "$*"; }
@@ -22,20 +74,45 @@ packages=(
     xdg-user-dirs qt6-imageformats rtkit wireless-regdb adwaita-cursors xorg-xrandr mesa-utils
     adw-gtk-theme tela-circle-icon-theme-standard ttf-material-symbols-variable ttf-iosevka-nerd ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji
 )
+# without this pacman asks which of two it should take
+if command -v pacman >/dev/null && [ -n "$(pacman -T jack)" ]; then packages+=(pipewire-jack); fi
 videos=(firefox vlc)      # the browser on Super+B, and the player
 # for Ararya Emulator; about 150 MB, so it is a choice
 machines=(qemu-system-x86 qemu-ui-gtk qemu-ui-opengl qemu-audio-pipewire qemu-hw-display-virtio-vga qemu-hw-display-virtio-vga-gl qemu-hw-display-virtio-gpu qemu-hw-display-virtio-gpu-gl qemu-hw-usb-host edk2-ovmf swtpm)
 
-[ "$EUID" -ne 0 ] || { echo "Run this as your normal user, not as root."; exit 1; }
-window="" getpkg=1 ready="" emulator="" apps=1 fox=1 vim=auto pickcolor="" walls=() room=""
+[ "$EUID" -ne 0 ] || { asroot; exit 1; }
+window="" getpkg=1 ready="" emulator="" apps=1 fox=1 vim=auto pickcolor="" walls=() room="" yes="" plain=""
 if [ $# -eq 0 ] && [ -t 0 ] && [ -t 1 ] && [ -z "${ARARYA_UPDATE:-}" ]; then window=auto; fi
-for arg in "$@"; do
+names() { sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' "$here/config/quickshell/config/palettes.json"; }      # an empty Arch has no Python yet
+palette() { python3 -Ic 'import json,sys; print(json.load(open(sys.argv[1])).get("palette", "everblush"))' "$conf/quickshell/settings.json" 2>/dev/null || echo everblush; }
+while [ $# -gt 0 ]; do
+    arg=$1; shift
     case $arg in
+        --yes|-y) yes=1 ready=yes window="";; --help|-h) usage; exit 0;;
+        --theme|--theme=*)
+            if [ "$arg" = --theme ]; then pickcolor=${1:-list}; [ $# -eq 0 ] || shift; else pickcolor=${arg#*=}; fi
+            if [ "$pickcolor" = list ]; then names; exit 0; fi
+            names | grep -qxF -- "$pickcolor" || { echo "There is no theme \"$pickcolor\". These are there:"; names | sed 's/^/   /'; exit 2; };;
+        --no-apps) apps="";; --plain-firefox) plain=1;; --nvim) vim=yes;; --no-nvim) vim=no;;
         --window) window=yes;; --text) window="";; --no-packages) getpkg="";; --emulator) emulator=1;; --ready) ready=yes;;
-        *) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 2;;
+        *) echo "Unknown: $arg"; echo; usage; exit 2;;
     esac
 done
-[ -z "$getpkg" ] || command -v pacman >/dev/null || { echo "This installer needs Arch Linux or a distribution based on it."; exit 1; }
+# the password once is enough, however long the download takes
+stay() {
+    [ -z "${awake:-}" ] || return 0
+    sudo -v || { echo "This needs sudo, and your user has to be allowed to use it."; exit 1; }
+    while sudo -n true && kill -0 $$; do sleep 50; done < /dev/null > /dev/null 2>&1 & awake=$!
+}
+
+. "$here/tools/distro.sh"
+way=arch offered=""
+if [ -n "$getpkg" ]; then distro; fi
+case $way in
+    native) window="" offered=--offered;;
+    nixos) window="" getpkg="" ready=no;;
+    nix) window="" getpkg=""; [ -n "${ARARYA_UPDATE:-}" ] || export ARARYA_SETUP=1;;
+esac
 if [ "$window" = auto ] && [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
     read -rp "Open the installer in a window? It needs the small program cage for that. [Y/n] " answer
     case $answer in [nN]*) window="";; esac
@@ -43,14 +120,33 @@ fi
 
 # TLP and power-profiles-daemon can not be there together; yours stays
 if command -v pacman >/dev/null && pacman -Qq tlp >/dev/null 2>&1; then for i in "${!packages[@]}"; do [ "${packages[i]}" != power-profiles-daemon ] || unset "packages[i]"; done; fi
+greeter() { systemctl is-enabled -q display-manager 2>/dev/null; }
+# how to get in from here
+next() {
+    if systemctl is-active -q display-manager 2>/dev/null; then echo "Log out and choose Hyprland."
+    elif greeter; then echo "Restart the computer, and log in to Hyprland."
+    elif [ "$way" = nix ]; then echo "Choose Ararya Shell on the login screen. Without one, log in on the console and start it with: ararya-session"
+    else echo "Log in on the console and start it with: start-hyprland"; fi
+}
 care() { python3 -I "$here/config/quickshell/scripts/checkup.py" "$@"; }
 
 # pacman, after the window or the person at the terminal agreed
 get() {
-    local missing; mapfile -t missing < <(pacman -T "$@")
+    local missing; mapfile -t missing < <(pacman -T $offered "$@")
     [ ${#missing[@]} -gt 0 ] || return 0
+    stay
     if [ -n "$room" ]; then sudo pacman -S --needed --noconfirm --noprogressbar "${missing[@]}"
-    else say "Installing what is missing. pacman shows the list and asks first."; sudo pacman -S --needed "${missing[@]}"; fi
+    else
+        [ -n "$yes" ] && say "Installing ${#missing[@]} packages" || say "Installing what is missing. You see the list and are asked first."
+        # a list of packages that is too old names files that are gone. Arch wants the whole system new then, not a part of it
+        if ! sudo pacman -S --needed ${yes:+--noconfirm} "${missing[@]}"; then
+            if [ -z "$yes" ]; then
+                local again=n; [ ! -t 0 ] || read -rp "That did not work. Try once more, and bring the whole system up to date with it? [Y/n] " again
+                case $again in [nN]*) echo "Nothing else was changed."; exit 1;; esac
+            else say "That did not work. Once more, with the system up to date"; fi
+            sudo pacman -Syu --needed ${yes:+--noconfirm} "${missing[@]}" || { echo "The packages could not be installed. Read the lines above. Nothing else was changed."; exit 1; }
+        fi
+    fi
     # a portal from before rtkit tells apps that they may not play sound with priority, and the kernel then stops them
     case " ${missing[*]} " in *" rtkit "*) systemctl --user try-restart xdg-desktop-portal 2>/dev/null || true;; esac
 }
@@ -82,15 +178,14 @@ if [ -n "$window" ]; then
     printf '{"missing":%s,"down":%s,"emulator":%s,"nvim":"%s","again":%s,"hypr":%s,"free":%s,"care":%s}\n' "$count" "$down" "$extra" "$own" "$again" "$hypr" "$(df -B1 --output=avail "$HOME" | tail -1)" "$soon" > "$room/info.json"
     if [ $((count + extra)) -gt 0 ] || [[ $soon == *'"'* ]]; then
         say "The installer needs your password once, here. The window opens after that."
-        sudo -v
-        while sudo -n true 2>/dev/null && kill -0 $$ 2>/dev/null; do sleep 50; done & awake=$!
+        stay
     fi
     ARARYA_INSTALLER=$room QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland;xcb}" "${show[@]}" quickshell -p "$room/shell/installer.qml" > "$room/window.log" 2>&1 & shown=$!
     ended() {
         local code=$?
         trap - EXIT
         exec 1>&3 2>&4
-        if [ $code -eq 0 ]; then echo "@done" >> "$room/progress"; say "Done. Log out and choose Hyprland."
+        if [ $code -eq 0 ]; then echo "@done" >> "$room/progress"; say "Done. $(next)"
         else echo "@fail It stopped before it was done" >> "$room/progress"; cp "$room/progress" "$HOME/ararya-install.log" 2>/dev/null; say "It stopped. What happened is in $HOME/ararya-install.log"; fi
         wait "$shown" 2>/dev/null || true
         [ -z "${awake:-}" ] || kill "$awake" 2>/dev/null || true
@@ -113,6 +208,19 @@ print(b("nvim","yes","no"), b("apps",1,0), b("firefox",1,0), b("emulator",1,0), 
     say "Installing. The window shows how far it is."
     exec >> "$room/progress" 2>&1
 fi
+# the same questions as in the window. Enter takes what stands in the brackets
+if [ -z "$room$yes${ARARYA_UPDATE:-}${ARARYA_SETUP:-}" ] && [ -t 0 ] && [ -t 1 ] && [ -n "$getpkg" ]; then
+    yesno() { local a; read -rp "$1 " a; case ${a:-$2} in [yYjJ]*) return 0;; *) return 1;; esac; }
+    if [ -z "$pickcolor" ] && [ ! -e "$conf/quickshell/settings.json" ]; then
+        say "Colors:"; names | paste -sd' ' | fold -sw 72 | sed 's/^/   /'
+        while :; do read -rp "Which one? [everblush] " pickcolor; pickcolor=${pickcolor:-everblush}; ! names | grep -qxF -- "$pickcolor" || break; echo "   There is no theme with that name."; done
+    fi
+    if [ -n "$apps" ] && [ -n "$(pacman -T "${videos[@]}")" ]; then yesno "Firefox and VLC too? [Y/n]" y || apps=""; fi
+    if [ -z "$emulator" ] && [ -n "$(pacman -T "${machines[@]}")" ] && yesno "Virtual machines with Ararya Emulator? About 150 MB. [y/N]" n; then emulator=1; fi
+    if [ "$vim" = auto ] && [ -e "$conf/nvim/init.lua" ] && ! grep -qF " $conf/nvim/init.lua" "${XDG_STATE_HOME:-$HOME/.local/state}/ararya/installed" 2>/dev/null && yesno "You have your own Neovim setup. Use ours? Yours goes to the backup. [y/N]" n; then vim=yes; fi
+fi
+# these stand in one place, so the other keeps what it is
+if [ -z "$room" ] && [ -n "$plain" ]; then fox=0; pickcolor=${pickcolor:-$(palette)}; fi
 step() { [ -z "$room" ] || echo "@step $*"; }
 if [ "$apps" = 0 ]; then apps=""; fi; if [ "$fox" = 0 ]; then fox=""; fi; if [ "$emulator" = 0 ]; then emulator=""; fi
 if [ -n "$getpkg" ]; then
@@ -120,6 +228,10 @@ if [ -n "$getpkg" ]; then
     [ -z "$apps" ] || packages+=("${videos[@]}")
     [ -z "$emulator" ] || packages+=("${machines[@]}")
     get "${packages[@]}"
+    if [ "$way" = native ]; then extras; fi
+fi
+if [ "$way" != arch ]; then
+    for c in "Hyprland hyprland" "qs quickshell" kitty python3; do command -v ${c% *} >/dev/null || command -v ${c#* } >/dev/null || { echo "${c% *} is still missing, so the desktop would not start. Read the lines above."; exit 1; }; done
 fi
 # a computer that was only just set up: the clock, Bluetooth and so on are installed, but nobody turned them on
 if { [ -n "$getpkg${ARARYA_SETUP:-}" ] || [ "$ready" = yes ]; } && [ "$ready" != no ] && [ -z "${ARARYA_UPDATE:-}" ]; then
@@ -206,7 +318,7 @@ font="$data/fonts/SpaceGrotesk[wght].ttf"
 if [ ! -e "$font" ]; then
     say "Getting the Space Grotesk font (SIL Open Font License)"
     mkdir -p "$data/fonts"
-    if curl -fsSL -o "$font.part" "https://raw.githubusercontent.com/google/fonts/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf"; then mv "$font.part" "$font"; fc-cache -f "$data/fonts" || true
+    if curl -fsSL --connect-timeout 15 --max-time 120 -o "$font.part" "https://raw.githubusercontent.com/google/fonts/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf"; then mv "$font.part" "$font"; fc-cache -f "$data/fonts" || true
     else rm -f "$font.part"; echo "   Could not download it. The shell works without it; run this again later."; fi
 fi
 
@@ -278,5 +390,12 @@ fi
 [ -z "${ARARYA_UPDATE:-}" ] || exit 0
 step 99 Looking whether everything works
 say "Check-up"
+# without a desktop its portal could not start, which says nothing about the computer
+[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || systemctl --user reset-failed 'xdg-desktop-portal*' 2>/dev/null || true
 care report ${room:+--marks} || true
-say "Done. Log out and choose Hyprland. Rara is waiting to show you around."
+if [ -z "$room" ] && grep -qx 0x10de /sys/bus/pci/devices/*/vendor 2>/dev/null && [ "$way" = arch ] && ! pacman -Qq nvidia-utils >/dev/null 2>&1; then say "There is an NVIDIA card here. Its driver: ~/.local/bin/ararya install drivers"; fi
+say "Done. $(next) Rara is waiting to show you around."
+# from a console the way in is the login screen, and that opens at the next start
+if [ -z "$room$yes${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && [ -t 0 ] && [ -t 1 ] && greeter && ! systemctl is-active -q display-manager; then
+    read -rp "Restart the computer now? [Y/n] " answer; case $answer in [nN]*) ;; *) sudo systemctl reboot;; esac
+fi

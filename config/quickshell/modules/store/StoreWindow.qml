@@ -32,7 +32,7 @@ AppWindow {
     property string trouble: ""
     readonly property var src: app?.sources[at] ?? null
     readonly property var kinds: [{ name: "Popular", value: "" }, { name: "Games", value: "game" }, { name: "Internet", value: "network" }, { name: "Music and video", value: "audiovideo" }, { name: "Pictures", value: "graphics" }, { name: "Office", value: "office" }, { name: "Development", value: "development" }, { name: "Learning", value: "education" }, { name: "Science", value: "science" }, { name: "Health", value: "healthfitness" }, { name: "Tools", value: "utility" }, { name: "System", value: "system" }]
-    readonly property var from: ({ arch: "Arch", aur: "AUR", flatpak: "Flatpak", own: "GitHub" })
+    readonly property var from: ({ arch: Updates.distro, aur: "AUR", flatpak: "Flatpak", own: "GitHub" })
     readonly property int menu: DesktopEntries.applications.values.length      // the menu is read when somebody asks, so ask early
     readonly property bool working: Jobs.has("store")
     pages: [{ name: "Discover", icon: "storefront", body: discover }, { name: "Installed", icon: "inventory_2", body: installed }]
@@ -128,7 +128,7 @@ AppWindow {
                 Icon { id: sign; visible: !!tile.modelData.here; x: nm.width + 6; anchors.verticalCenter: parent.verticalCenter; text: "check_circle"; filled: true; size: 15; color: Theme.accent }
             }
             Label { width: parent.width; elide: Text.ElideRight; maximumLineCount: 1; color: Theme.variant; font.pixelSize: Theme.px(12); text: tile.modelData.note }
-            Label { width: parent.width; elide: Text.ElideRight; color: Theme.dim; font.pixelSize: Theme.px(11); text: tile.modelData.own ? "From the maker of Ararya Shell" : [["arch", "Arch"], ["flat", "Flatpak"], ["aur", "AUR"]].filter(x => tile.modelData[x[0]]).map(x => x[1]).join(", ") }
+            Label { width: parent.width; elide: Text.ElideRight; color: Theme.dim; font.pixelSize: Theme.px(11); text: tile.modelData.own ? "From the maker of Ararya Shell" : [["arch", Updates.distro], ["flat", "Flatpak"], ["aur", "AUR"]].filter(x => tile.modelData[x[0]]).map(x => x[1]).join(", ") }
         }
         StateLayer { onClicked: win.show(tile.modelData) }
     }

@@ -51,7 +51,8 @@ def fetch(url, ask=None, t=12):
     q = urllib.request.Request(url, json.dumps(ask).encode() if ask is not None else None, {"User-Agent": "Ararya-Shell", "Content-Type": "application/json"})
     with urllib.request.urlopen(q, timeout=t) as f: return json.loads(f.read(8_000_000))
 def hub(path, ask=None): return fetch(f"{HUB}/{path}", ask)
-def aur(kind, names): return fetch(f"{AUR}/info?" + urllib.parse.urlencode([("arg[]", n) for n in names]) if kind == "info" else f"{AUR}/search/{urllib.parse.quote(names, safe='')}?by=name-desc").get("results") or []
+ARCH = Path("/var/lib/pacman/local").is_dir()
+def aur(kind, names): return [] if not ARCH else fetch(f"{AUR}/info?" + urllib.parse.urlencode([("arg[]", n) for n in names]) if kind == "info" else f"{AUR}/search/{urllib.parse.quote(names, safe='')}?by=name-desc").get("results") or []
 def soft(f, *a, other=None):
     try: return f(*a)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, Stop): return other

@@ -1,0 +1,415 @@
+#!/usr/bin/env python3
+"""Not pacman. Ararya Shell asks for packages the way Arch does; on another distribution this answers with the
+package tool that is there: dnf, apt, zypper, nix, xbps, apk, emerge, eopkg, slackpkg, guix or swupd.
+install.sh puts it in /usr/local/bin where there is no real pacman. It knows only what the shell uses:
+  -Q[q] [NAME...]  -Qi NAME...  -Qo[q] FILE...  -Qe[q]  -Qm[q]  -Qtdq  -T NAME...
+  -S [--needed] [--noconfirm] NAME...   -S --print | -Sp [--print-format F] NAME...   -Si NAME...   -Ss WORD...   -Slq   -Syu   -Sup
+  -Rs [--noconfirm | --print] NAME...
+Called as checkupdates it lists what is newer. Names of Arch are translated with names.tsv, all others are taken as they are."""
+import json, os, re, shutil, subprocess, sys, time
+from pathlib import Path
+
+HERE = Path(os.path.realpath(__file__)).parent
+os.environ["LC_ALL"] = "C.UTF-8"
+
+
+def out(*a, err=False):
+    try: r = subprocess.run(a, capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL)
+    except OSError: return ""
+    return r.stdout + (r.stderr if err else "")
+def call(*a): return subprocess.run(a).returncode
+def root(*a): return call(*([] if os.geteuid() == 0 else ["sudo"]), *a)
+def batches(l, n=400): return (l[i:i + n] for i in range(0, len(l), n))
+def split(text): return [l.split("\t") for l in text.splitlines()]
+
+
+# every family answers the same questions. A package is a dict with the fields that pacman -Si prints
+class Fedora:
+    key = "fedora"
+    COLUMNS = "%{name}\t%{version}-%{release}\t%{repoid}\t%{downloadsize}\t%{installsize}\t%{url}\t%{license}\t%{summary}\n"
+    def installed(self): return {x[0]: x[1] for x in split(out("rpm", "-qa", "--qf", "%{NAME}\t%{VERSION}-%{RELEASE}\n")) if x[0] != "gpg-pubkey"}
+    def about(self, names):
+        f = "%{NAME}\t%{VERSION}-%{RELEASE}\t%{SIZE}\t%{INSTALLTIME}\t%{URL}\t%{LICENSE}\t%{SUMMARY}\n"
+        return [{"Name": x[0], "Version": x[1], "Description": x[6], "URL": x[4], "Licenses": x[5], "size": int(x[2]), "time": int(x[3])} for b in batches(names) for x in split(out("rpm", "-q", "--qf", f, "--", *b)) if len(x) == 7]
+    def owners(self, files):
+        got = []
+        for b in batches(files):
+            l = out("rpm", "-qf", "--qf", "%{NAME} %{VERSION}\n", "--", *b).splitlines()
+            if len(l) != len(b): l = [(out("rpm", "-qf", "--qf", "%{NAME} %{VERSION}\n", "--", f).splitlines() or [""])[0] for f in b]
+            got += [(f, *x.split(" ")) for f, x in zip(b, l) if x.count(" ") == 1]
+        return got
+    def wanted(self): return out("dnf", "-q", "repoquery", "--userinstalled", "--qf", "%{name}\n").split()
+    def lone(self): return out("dnf", "-q", "repoquery", "--unneeded", "--qf", "%{name}\n").split()
+    def query(self, *a):
+        return [{"Repository": x[2], "Name": x[0], "Version": x[1], "Description": x[7], "URL": x[5], "Licenses": x[6], "down": int(x[3] or 0), "size": int(x[4] or 0)} for x in split(out("dnf", "-q", "repoquery", "--latest-limit=1", "--arch=x86_64,noarch", "--qf", self.COLUMNS, *a)) if len(x) == 8]
+    def offered(self, names): return self.query(*names) if names else []
+    def every(self): return sorted({x["Name"] for x in self.query()})
+    def search(self, words): return [p for p in self.query() if all(re.search(w, p["Name"] + " " + p["Description"], re.I) for w in words)]
+    def fetch(self, names): return [(p["Name"], p["down"]) for p in self.offered(names)]
+    def install(self, names, sure): return root("dnf", "install", *(["-y"] if sure else []), "--", *names)
+    def stops(self, names): return sorted(set(re.findall(r"is needed by \(installed\) (.+?)-[^-\s]+-[^-\s]+$", out("rpm", "-e", "--test", "--", *names, err=True), re.M)))
+    def goes(self, names): return names
+    def remove(self, names, sure): return root("dnf", "remove", *(["-y"] if sure else []), "--", *names)
+    def upgrade(self, sure): return root("dnf", "upgrade", "--refresh", *(["-y"] if sure else []))
+    def newer(self): h = self.installed(); return [(p["Name"], h.get(p["Name"], "?"), p["Version"], p["down"], p["Repository"]) for p in self.query("--upgrades")]
+
+
+class Debian:
+    key = "debian"
+    def installed(self): return {x[1]: x[2] for x in split(out("dpkg-query", "-W", "-f", "${db:Status-Status}\t${Package}\t${Version}\n")) if x[0] == "installed"}
+    def about(self, names):
+        f = "${Package}\t${Version}\t${Installed-Size}\t${Homepage}\t${binary:Summary}\n"
+        def when(n):
+            for p in (f"/var/lib/dpkg/info/{n}.list", f"/var/lib/dpkg/info/{n}:amd64.list"):
+                if os.path.exists(p): return int(os.path.getmtime(p))
+            return 0
+        return [{"Name": x[0], "Version": x[1], "Description": x[4], "URL": x[3], "Licenses": "", "size": int(x[2] or 0) * 1024, "time": when(x[0])} for b in batches(names) for x in split(out("dpkg-query", "-W", "-f", f, "--", *b)) if len(x) == 5]
+    def owners(self, files):
+        have, got = self.installed(), []
+        for b in batches(files):
+            for l in out("dpkg-query", "-S", "--", *b).splitlines():
+                m = re.match(r"([^\s:,]+)[^/]*: (/.+)$", l)
+                if m and m[2] in b: got.append((m[2], m[1], have.get(m[1], "?")))
+        return got
+    def wanted(self): return out("apt-mark", "showmanual").split()
+    def lone(self): return re.findall(r"^Remv (\S+)", out("apt-get", "-s", "autoremove"), re.M)
+    def offered(self, names):
+        got = []
+        for b in batches(names):
+            for block in out("apt-cache", "show", "--no-all-versions", "--", *b).split("\n\n"):
+                d = dict(re.findall(r"^([\w-]+): (.*)$", block, re.M))
+                if "Package" in d: got.append({"Repository": "debian", "Name": d["Package"], "Version": d.get("Version", ""), "Description": d.get("Description", d.get("Description-en", "")), "URL": d.get("Homepage", ""), "Licenses": "", "down": int(d.get("Size", 0)), "size": int(d.get("Installed-Size", 0)) * 1024})
+        return got
+    def every(self): return sorted(out("apt-cache", "pkgnames").split())
+    def search(self, words):
+        l = [x.split(" - ", 1) for x in out("apt-cache", "search", "--", *words).splitlines() if " - " in x]
+        l = sorted(l, key=lambda x: not all(re.search(w, x[0], re.I) for w in words))[:300]; more = {p["Name"]: p for p in self.offered([x[0] for x in l])}
+        return [more[n] for n, _ in l if n in more]
+    def fetch(self, names):
+        l = re.findall(r"^Inst (\S+)", out("apt-get", "-s", "install", "--", *names), re.M) if names else []
+        return [(p["Name"], p["down"]) for p in self.offered(l)]
+    def install(self, names, sure): return root("env", *(["DEBIAN_FRONTEND=noninteractive"] if sure else []), "apt-get", "install", *(["-y"] if sure else []), "--", *names)
+    def stops(self, names): return sorted(set(re.findall(r"^Remv (\S+)", out("apt-get", "-s", "remove", "--", *names), re.M)) - set(names))
+    def goes(self, names): return re.findall(r"^Remv (\S+)", out("apt-get", "-s", "remove", "--autoremove", "--", *names), re.M)
+    def remove(self, names, sure): return root("apt-get", "remove", "--autoremove", *(["-y"] if sure else []), "--", *names)
+    def upgrade(self, sure): return root("apt-get", "update") or root("apt-get", "full-upgrade", *(["-y"] if sure else []))
+    def newer(self):
+        l = re.findall(r"^Inst (\S+) \[(\S+)\] \((\S+)", out("apt-get", "-s", "full-upgrade"), re.M); size = {p["Name"]: p["down"] for p in self.offered([x[0] for x in l])}
+        return [(n, a, b, size.get(n, 0), "debian") for n, a, b in l]
+
+
+class Nix:
+    """The system itself comes from its configuration. What is added here goes to your own profile."""
+    key = "nix"
+    NIX = ("nix", "--extra-experimental-features", "nix-command flakes")
+    def me(self):
+        # sudo and the shell's helper say who asked: a profile belongs to a person
+        u = os.environ.get("SUDO_UID") or ""
+        if os.geteuid() or not u.isdigit() or u == "0": return []
+        import pwd; p = pwd.getpwuid(int(u)); return ["runuser", "-u", p.pw_name, "--", "env", f"HOME={p.pw_dir}"]
+    def profile(self):
+        try: d = json.loads(out(*self.me(), *self.NIX, "profile", "list", "--json") or "{}").get("elements", {})
+        except ValueError: return {}
+        return {k: (e.get("storePaths") or [""])[0] for k, e in d.items()} if isinstance(d, dict) else {}
+    def paths(self):
+        got = {}
+        for p in [*out("nix-store", "-q", "--references", "/run/current-system/sw").split(), *self.profile().values()]:
+            m = re.match(r"/nix/store/[a-z0-9]{32}-(.+?)-(\d[^-]*(?:-\d[^-]*)*)(?:-(?:bin|out|dev|man|lib))?$", p)
+            if m: got[m[1]] = (m[2], p)
+        return got
+    def installed(self):
+        got = {n: v for n, (v, _) in self.paths().items()} | {n: "1" for n in self.profile() if n}
+        return got
+    def about(self, names): p = self.paths(); return [{"Name": n, "Version": p[n][0], "Description": "", "URL": "", "Licenses": "", "size": 0, "time": 0} for n in names if n in p]
+    def owners(self, files):
+        got = []
+        for f in files:
+            m = re.match(r"/nix/store/[a-z0-9]{32}-(.+?)-(\d[^/]*)/", os.path.realpath(f))
+            if m: got.append((f, m[1], m[2]))
+        return got
+    def wanted(self): return list(self.profile())
+    def lone(self): return []
+    def search(self, words):
+        try: d = json.loads(out(*self.me(), *self.NIX, "search", "nixpkgs", *words, "--json") or "{}")
+        except ValueError: return []
+        return [{"Repository": "nixpkgs", "Name": k.split(".", 2)[-1], "Version": v.get("version", ""), "Description": v.get("description", ""), "URL": "", "Licenses": "", "down": 0, "size": 0} for k, v in d.items()][:300]
+    def offered(self, names):
+        got = []
+        for n in names:
+            if not re.fullmatch(r"[\w.+-]+", n): continue
+            try: m = json.loads(out(*self.me(), *self.NIX, "eval", "--json", "nixpkgs#" + n, "--apply", 'p: { v = p.version or ""; d = p.meta.description or ""; u = p.meta.homepage or ""; }'))
+            except ValueError: continue
+            got.append({"Repository": "nixpkgs", "Name": n, "Version": m["v"], "Description": m["d"], "URL": m["u"] if isinstance(m["u"], str) else "", "Licenses": "", "down": 0, "size": 0})
+        return got
+    def every(self): return []
+    def fetch(self, names): return [(n, 0) for n in names]
+    def install(self, names, sure): return call(*self.me(), "env", "NIXPKGS_ALLOW_UNFREE=1", *self.NIX, "profile", "add", "--impure", *("nixpkgs#" + n for n in names))
+    def stops(self, names): return []
+    def goes(self, names): return names
+    def remove(self, names, sure):
+        there = [n for n in names if n in self.profile()]
+        if len(there) < len(names): print("This belongs to the configuration of the system: /etc/nixos"); return 1
+        return call(*self.me(), *self.NIX, "profile", "remove", *there)
+    def upgrade(self, sure): return call(*self.me(), *self.NIX, "profile", "upgrade", "--all", "--impure") or (root("nixos-rebuild", "switch", "--upgrade") if shutil.which("nixos-rebuild") else 0)
+    def newer(self): return []
+
+
+class Suse(Fedora):
+    key = "suse"
+    def wanted(self): return [l.split("|")[1].strip() for l in out("zypper", "-q", "se", "-i", "--type", "package").splitlines() if l.startswith("i+")]
+    def lone(self): return [x[2].strip() for x in (l.split("|") for l in out("zypper", "-q", "packages", "--unneeded").splitlines()) if len(x) > 4 and x[0].strip().startswith("i")]
+    def table(self, *a):
+        # S | Name | Type | Version | Arch | Repository
+        got = {}
+        for x in ([y.strip() for y in l.split("|")] for l in out("zypper", "-q", "--no-refresh", "se", "-s", "--type", "package", *a).splitlines()):
+            if len(x) >= 6 and x[1] != "Name" and x[4] in ("x86_64", "noarch") and x[1] not in got: got[x[1]] = {"Repository": re.sub(r"\W+", "-", x[5]), "Name": x[1], "Version": x[3], "Description": "", "URL": "", "Licenses": "", "down": 0, "size": 0}
+        return list(got.values())
+    def offered(self, names): return self.table("--match-exact", *names) if names else []
+    def every(self): return [p["Name"] for p in self.table()]
+    def search(self, words): return self.table("--match-all", *words)
+    def install(self, names, sure): return root("zypper", *(["-n"] if sure else []), "install", "--", *names)
+    def remove(self, names, sure): return root("zypper", *(["-n"] if sure else []), "remove", "--clean-deps", "--", *names)
+    # Tumbleweed wants dup, Leap update
+    def upgrade(self, sure): return root("zypper", *(["-n"] if sure else []), "dup" if "tumbleweed" in Path("/etc/os-release").read_text().lower() else "update")
+    def newer(self): return [(x[2], x[3], x[4], 0, "opensuse") for x in ([y.strip() for y in l.split("|")] for l in out("zypper", "-q", "lu").splitlines()) if len(x) >= 6 and x[2] != "Name"]
+
+
+class Plain:
+    """For the package tools that say little: a family gives here(), shelf(words) and the commands; {} stands for the names."""
+    INSTALL = REMOVE = UPGRADE = (); SURE = (); person = False
+    def here(self): return {}                 # name: (version, description)
+    def shelf(self, words): return []         # (name, version, description) of what can be installed
+    def installed(self): return {n: v for n, (v, _) in self.here().items()}
+    def about(self, names): h = self.here(); return [{"Name": n, "Version": h[n][0], "Description": h[n][1], "URL": "", "Licenses": "", "size": 0, "time": 0} for n in names if n in h]
+    def owner(self, f): return ""
+    def owners(self, files): h = self.installed(); return [(f, n, h[n]) for f in files for n in [self.owner(f)] if n in h]
+    def wanted(self): return list(self.installed())
+    def lone(self): return []
+    def search(self, words): return [{"Repository": self.key, "Name": n, "Version": v, "Description": d, "URL": "", "Licenses": "", "down": 0, "size": 0} for n, v, d in self.shelf(words) if all(re.search(w, n + " " + d, re.I) for w in words)]
+    def offered(self, names): return [p for n in names for p in self.search(["^" + re.escape(n) + "( |$)"]) if p["Name"] == n]
+    def every(self): return [p["Name"] for p in self.search([])]
+    def fetch(self, names): return [(n, 0) for n in names]
+    def stops(self, names): return []
+    def goes(self, names): return names
+    def newer(self): return []
+    def do(self, lines, names, sure):
+        for l in lines:
+            a = [x for w in l for x in (names if w == "{}" else self.SURE if w == "{sure}" and sure else [] if w == "{sure}" else [w])]
+            if code := (call if self.person else root)(*a): return code
+        return 0
+    def install(self, names, sure): return self.do(self.INSTALL, names, sure)
+    def remove(self, names, sure): return self.do(self.REMOVE, names, sure)
+    def upgrade(self, sure): return self.do(self.UPGRADE, [], sure)
+def cut(full):
+    """name-1.2_3 -> name, 1.2_3"""
+    m = re.match(r"(.+)-(\d[^-]*(?:-r\d+)?)$", full); return (m[1], m[2]) if m else (full, "")
+
+
+class Void(Plain):
+    key, SURE = "void", ("-y",)
+    INSTALL, REMOVE, UPGRADE = [("xbps-install", "-S", "{sure}", "{}")], [("xbps-remove", "-R", "{sure}", "{}")], [("xbps-install", "-Su", "{sure}")]
+    def rows(self, text): return [(*cut(m[1]), m[2]) for m in re.finditer(r"^(?:ii|uu|hr|\?\?|\[[-*]\]) (\S+)\s+(.*)$", text, re.M)]
+    def here(self): return {n: (v, d) for n, v, d in self.rows(out("xbps-query", "-l"))}
+    def shelf(self, words): return self.rows(out("xbps-query", "-Rs", ""))
+    def owner(self, f): return cut(out("xbps-query", "-o", f).split(":")[0].strip())[0]
+    def wanted(self): return [cut(x)[0] for x in out("xbps-query", "-m").split()]
+    def lone(self): return [cut(x)[0] for x in out("xbps-query", "-O").split()]
+    def stops(self, names): return sorted({cut(x)[0] for n in names for x in out("xbps-query", "-X", n).split()} - set(names))
+    def newer(self): h = self.installed(); return [(n, h.get(n, "?"), v, int(x[5]) if len(x) > 5 and x[5].isdigit() else 0, "void") for x in (l.split() for l in out("xbps-install", "-Mnu").splitlines()) if len(x) > 1 and x[1] == "update" for n, v in [cut(x[0])]]
+
+
+class Alpine(Plain):
+    key = "alpine"
+    INSTALL, REMOVE, UPGRADE = [("apk", "add", "{}")], [("apk", "del", "{}")], [("apk", "upgrade", "-U")]
+    def rows(self, text): return [(*cut(a), d) for a, _, d in (l.partition(" - ") for l in text.splitlines()) if a and " " not in a]
+    def here(self): return {n: (v, d) for n, v, d in self.rows(out("apk", "info", "-vv"))}
+    def shelf(self, words): return self.rows(out("apk", "search", "-v"))
+    def owner(self, f): m = re.search(r"is owned by (\S+)", out("apk", "info", "-W", f)); return cut(m[1])[0] if m else ""
+    def wanted(self):
+        try: return [re.split(r"[<>=~@]", x)[0] for x in Path("/etc/apk/world").read_text().split() if x[0] != "!"]
+        except OSError: return []
+    def stops(self, names): return sorted({cut(x)[0] for n in names for x in out("apk", "info", "-r", n).splitlines()[1:] if x} - set(names))
+    def newer(self): return [(*cut(m[1]), m[2], 0, "alpine") for m in re.finditer(r"^(\S+)\s+<\s+(\S+)", out("apk", "version", "-l", "<"), re.M)]
+
+
+class Gentoo(Plain):
+    """Reads the files of Portage: emerge itself takes long to answer. Packages are called without their category."""
+    key, SURE = "gentoo", ()
+    def do(self, lines, names, sure): return super().do([[w for w in l if not (sure and w == "--ask")] for l in lines], names, sure)
+    INSTALL, REMOVE, UPGRADE = [("emerge", "--ask", "--noreplace", "--autounmask-write", "--autounmask-continue", "{}")], [("emerge", "--ask", "--depclean", "{}")], [("emerge", "--sync"), ("emerge", "--ask", "-uDN", "@world")]
+    def here(self): return {n: (v, (d / "DESCRIPTION").read_text().strip() if (d / "DESCRIPTION").exists() else "") for d in Path("/var/db/pkg").glob("*/*") for n, v in [cut(d.name)]}
+    def shelf(self, words):
+        got = {}
+        for repo in Path("/var/db/repos").glob("*"):
+            for d in repo.glob("*-*/*"):
+                if not d.is_dir() or d.name in got: continue
+                v = sorted(e.stem[len(d.name) + 1:] for e in d.glob("*.ebuild") if not e.stem.endswith("9999"))
+                if not v: continue
+                m = next(iter(re.findall(r"^DESCRIPTION=(.*)$", (repo / "metadata/md5-cache" / d.parent.name / f"{d.name}-{v[-1]}").read_text(errors="replace"), re.M)), "") if (repo / "metadata/md5-cache" / d.parent.name / f"{d.name}-{v[-1]}").exists() else ""
+                got[d.name] = (d.name, v[-1], m)
+        return list(got.values())
+    def owners(self, files):
+        want, got = set(files), []
+        for c in Path("/var/db/pkg").glob("*/*/CONTENTS"):
+            for f in want & {l.split(" ")[1] for l in c.read_text(errors="replace").splitlines() if l.startswith("obj ")}: got.append((f, *cut(c.parent.name)))
+        return got
+    def wanted(self):
+        try: return [x.split("/")[-1].split(":")[0] for x in Path("/var/lib/portage/world").read_text().split()]
+        except OSError: return []
+
+
+class Solus(Plain):
+    key, SURE = "solus", ("-y",)
+    INSTALL, REMOVE, UPGRADE = [("eopkg", "install", "{sure}", "{}")], [("eopkg", "remove", "--purge", "{sure}", "{}")], [("eopkg", "upgrade", "{sure}")]
+    def rows(self, text): return {m[1]: m[2] for m in re.finditer(r"^(\S+)\s+-\s+(.*)$", re.sub(r"\x1b\[[\d;]*m", "", text), re.M)}
+    def here(self):
+        v = {m[1]: m[2] for d in Path("/var/lib/eopkg/package").glob("*") if (m := re.fullmatch(r"(.+)-(\d[^-]*)-\d+(?:-\d+-\w+)?", d.name))}
+        return {n: (v.get(n, "1"), d) for n, d in self.rows(out("eopkg", "list-installed", "-N")).items()}
+    def shelf(self, words): return [(n, "", d) for n, d in self.rows(out("eopkg", "list-available", "-N")).items()]
+    def owner(self, f): m = re.search(r"Package (\S+) has file", out("eopkg", "search-file", f)); return m[1] if m else ""
+    def newer(self): h = self.installed(); return [(n, h.get(n, "?"), "newer", 0, "solus") for n in self.rows(out("eopkg", "list-upgrades", "-N"))]
+
+
+class Slackware(Plain):
+    key, SURE = "slackware", ()
+    LIST = Path("/var/lib/slackpkg/PACKAGES.TXT")
+    def quiet(self, sure): return ["slackpkg", *(["-batch=on", "-default_answer=y"] if sure else [])]
+    def install(self, names, sure): return 0 if root(*self.quiet(sure), "install", *names) in (0, 20) else 1
+    def remove(self, names, sure): return root("removepkg", *names)
+    def upgrade(self, sure): return 0 if root(*self.quiet(sure), "update") in (0, 20) and root(*self.quiet(sure), "upgrade-all") in (0, 20, 100) else 1
+    def at(self): return next((p for p in map(Path, ("/var/lib/pkgtools/packages", "/var/log/packages")) if p.is_dir()), Path("/nowhere"))
+    def here(self): return {x[0]: (x[1], "") for d in self.at().glob("*") for x in [d.name.rsplit("-", 3)] if len(x) == 4}
+    def owners(self, files):
+        got = []
+        for d in self.at().glob("*"):
+            x = d.name.rsplit("-", 3); t = set(d.read_text(errors="replace").splitlines())
+            got += [(f, x[0], x[1]) for f in files if len(x) == 4 and f.lstrip("/") in t]
+        return got
+    def shelf(self, words):
+        try: t = self.LIST.read_text(errors="replace")
+        except OSError: return []
+        return [(x[0], x[1], m[2]) for m in re.finditer(r"^PACKAGE NAME:\s+(\S+)\.t.z$.*?^PACKAGE DESCRIPTION:\n[^:\n]+: ?([^\n]*)", t, re.M | re.S) for x in [m[1].rsplit("-", 3)] if len(x) == 4]
+
+
+class Guix(Plain):
+    """Your own profile. The system itself comes from its configuration, as on NixOS."""
+    key, person = "guix", True
+    INSTALL, REMOVE, UPGRADE = [("guix", "install", "{}")], [("guix", "remove", "{}")], [("guix", "pull"), ("guix", "upgrade")]
+    def here(self):
+        got = {}
+        for p in ("/run/current-system/profile", str(Path.home() / ".guix-profile")): got |= {x[0]: (x[1], "") for x in split(out("guix", "package", "-p", p, "-I")) if len(x) > 1}
+        return got
+    def shelf(self, words): return [(x[0], x[1], "") for x in split(out("guix", "package", "-A")) if len(x) > 1]
+    def owner(self, f): m = re.match(r"/gnu/store/[a-z0-9]{32}-(.+)", os.path.realpath(f)); return cut(m[1].split("/")[0])[0] if m else ""
+
+
+class Clear(Plain):
+    key, SURE = "clear", ("-y",)
+    INSTALL, REMOVE, UPGRADE = [("swupd", "bundle-add", "{}")], [("swupd", "bundle-remove", "{sure}", "{}")], [("swupd", "update")]
+    def here(self): return {n: ("bundle", "") for n in out("swupd", "bundle-list", "--quiet").split()}
+    def shelf(self, words): return [(n, "bundle", "") for n in out("swupd", "bundle-list", "--all", "--quiet").split()]
+
+
+FAMILIES = ((Suse, {"suse", "opensuse", "opensuse-tumbleweed", "opensuse-leap", "sles"}), (Fedora, {"fedora", "rhel", "centos"}), (Debian, {"debian", "ubuntu", "devuan"}), (Nix, {"nixos"}), (Void, {"void"}), (Alpine, {"alpine", "postmarketos"}), (Gentoo, {"gentoo"}),
+    (Solus, {"solus"}), (Slackware, {"slackware"}), (Guix, {"guix"}), (Clear, {"clear-linux-os"}))
+def family():
+    said = {}
+    for l in (Path(f).read_text().splitlines() if os.path.exists(f := os.environ.get("ARARYA_OS_RELEASE", "/etc/os-release")) else []):
+        if "=" in l: k, v = l.split("=", 1); said[k] = v.strip("\"'")
+    like = {said.get("ID", ""), *said.get("ID_LIKE", "").split()}
+    for c, ids in FAMILIES:
+        if like & ids: return c()
+    return Nix()           # Linux From Scratch and others without a package tool that is known here
+
+
+def names(key):
+    """{name on Arch: names here}. An empty list: another package has it already, or nothing here needs it"""
+    for d in (HERE, Path("/usr/local/share/ararya")):
+        if (d / "names.tsv").is_file(): rows = [l.split() for l in (d / "names.tsv").read_text().splitlines() if l and not l.startswith("#")]; break
+    else: return {}
+    if key not in rows[0]: return {}
+    at = rows[0].index(key)
+    return {r[0]: [] if r[at] == "-" else [r[0]] if r[at] == "=" else r[at].split(",") for r in rows[1:]}
+
+
+def human(n):
+    for u in ("B", "KiB", "MiB", "GiB"):
+        if n < 1024 or u == "GiB": return f"{n:.2f} {u}"
+        n /= 1024
+def card(p, here):
+    f = [("Repository", p.get("Repository"))] if not here else []
+    f += [(k, p[k]) for k in ("Name", "Version", "Description", "URL", "Licenses")]
+    f += [("Required By", "None"), ("Installed Size", human(p["size"])), ("Install Date", time.strftime("%a %b %d %H:%M:%S %Y", time.localtime(p["time"])))] if here else [("Download Size", human(p["down"])), ("Installed Size", human(p["size"]))]
+    print("\n".join(f"{k:<15} : {v}" for k, v in f) + "\n")
+
+
+def given():
+    """names on Arch of what the installer brought another way, such as from Nix"""
+    try: return set(Path("/etc/ararya/packages").read_text().split())
+    except OSError: return set()
+
+
+def main(prog, args):
+    o = family(); book = names(o.key); flags, rest, form, skip = [], [], "%n", False
+    it = iter(args); plain = False
+    for a in it:
+        if plain or not a.startswith("-"): rest.append(a)
+        elif a == "--": plain = True
+        elif a == "--print-format": form = next(it, form)
+        elif a in ("--dbpath", "--color", "--config", "--cachedir"): next(it, None)
+        else: flags.append(a)
+    here = lambda l: list(dict.fromkeys(n for a in l for n in book.get(a, [a])))
+    sure = "--noconfirm" in flags; show = "--print" in flags or "-p" in flags
+    def fill(n, s, r=""): print(form.replace("%n", n).replace("%s", str(s)).replace("%r", r).replace("%v", ""))
+    if prog == "checkupdates":
+        l = o.newer(); [print(f"{n} {a} -> {b}") for n, a, b, *_ in l]; return 0 if l else 2
+    if not flags: sys.exit(__doc__)
+    what = next((f for f in flags if re.fullmatch(r"-[QSRT]\w*", f)), ""); op, sub = what[1:2], what[2:]; quiet = "q" in sub
+    if op == "T":
+        have, got = o.installed(), given(); lack = [a for a in rest if a not in got and not all(n in have for n in book.get(a, [a]))]
+        # --offered: only what this distribution has at all
+        if "--offered" in flags and lack: can = {p["Name"] for p in o.offered(here(lack))}; lack = [a for a in lack if any(n in can for n in book.get(a, [a]))]
+        print(*lack, sep="\n", end="\n" if lack else ""); return 127 if lack else 0
+    if op == "Q":
+        if "o" in sub:
+            l = o.owners([os.path.abspath(f) for f in rest]); [print(n if quiet else f"{f} is owned by {n} {v}") for f, n, v in l]; return 0 if len(l) >= len(rest) else 1
+        if "i" in sub: l = o.about(here(rest) if rest else list(o.installed())); [card(p, True) for p in l]; return 0 if l else 1
+        have = o.installed()
+        if "t" in sub: l = {n: have.get(n, "") for n in o.lone()}
+        elif "m" in sub: l = {}
+        elif "e" in sub: l = {n: have[n] for n in o.wanted() if n in have}
+        else: l = {n: "1" for n in given()} | have | {a: have[n[0]] for a, n in book.items() if n and all(x in have for x in n)}
+        bad = [a for a in rest if a not in l]; l = {a: l[a] for a in rest if a in l} if rest else l
+        for n, v in sorted(l.items()): print(n if quiet else f"{n} {v}")
+        for a in bad: print(f"error: package '{a}' was not found", file=sys.stderr)
+        return 1 if bad or not l else 0
+    if op == "S":
+        if "l" in sub: print(*dict.fromkeys([*o.every(), *(a for a, n in book.items() if n)]), sep="\n"); return 0
+        if "s" in sub:
+            l = o.search(rest); [print(f"{p['Repository'] or o.key}/{p['Name']} {p['Version']}\n    {p['Description']}") for p in l]; return 0 if l else 1
+        if "i" in sub: l = o.offered(here(rest)); [card(p, False) for p in l]; return 0 if l else 1
+        if "u" in sub and ("p" in sub or show): [fill(n, s, r) for n, _, _, s, r in o.newer()]; return 0
+        if "u" in sub:
+            if (code := o.upgrade(sure)) or not rest: return code
+        got = given(); want = here([a for a in rest if a not in got])
+        if "p" in sub or show: [fill(n, s) for n, s in o.fetch(want)]; return 0
+        have = o.installed(); want = [n for n in want if n not in have]
+        if not want: print(" there is nothing to do"); return 0
+        can = {p["Name"] for p in o.offered(want)}; gone = [n for n in want if n not in can]
+        if gone: print("Not available for this distribution: " + " ".join(gone))
+        if not can: return 1
+        return o.install([n for n in want if n in can], sure)
+    if op == "R":
+        want = here(rest)
+        if not all(n in o.installed() for n in want): print("error: target not found", file=sys.stderr); return 1
+        if need := o.stops(want): [print(f":: removing {want[0]} breaks dependency required by {n}", file=sys.stderr) for n in need]; return 1
+        if show:
+            for p in o.about(o.goes(want)): fill(p["Name"], p["size"])
+            return 0
+        return o.remove(want, sure)
+    sys.exit(__doc__)
+
+
+try: sys.exit(main(os.path.basename(sys.argv[0]), sys.argv[1:]))
+except KeyboardInterrupt: sys.exit(130)
+except BrokenPipeError: os.dup2(os.open(os.devnull, os.O_WRONLY), 1)

@@ -27,6 +27,7 @@ optdepends=(
     'libsecret: keeps the key of Ararya Assistant in your keyring'
     'virt-manager: every setting of virtual machines'
     'libvirt: virt-manager'
+    'sddm: login screen'
     'firefox: default browser for Super+B'
     'vlc: default video player'
     'cage: installer window from a console'
