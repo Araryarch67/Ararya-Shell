@@ -12,3 +12,11 @@ mkdir -p "$dir/gtk-3.0"
 printf '[Desktop Entry]\nType=X-GNOME-Metatheme\nName=%s\n' "$next" > "$dir/index.theme"
 gsettings set $s color-scheme "prefer-$mode"
 gsettings set $s gtk-theme "$next"
+# Firefox on Ubuntu is a snap, which reads only its own folder: there it gets the whole theme, colors and font in one file
+rev=$(readlink "${ARARYA_SNAP:-/snap}/firefox/current") || exit 0
+own="$HOME/snap/firefox/$rev/.config/gtk-3.0"; mark="/* Ararya Shell */"
+[ ! -e "$own/gtk.css" ] || grep -qF "$mark" "$own/gtk.css" || exit 0
+mkdir -p "$own" && cp -r "$from/$base/gtk-3.0/assets" "$own/" && {
+    echo "$mark"; cat "$from/$base/gtk-3.0/gtk.css" "${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/colors.css"
+    gsettings get $s font-name | sed -n "s/^'\(.*\) [0-9.]*'$/* { font-family: \"\1\"; }/p"
+} > "$own/gtk.css"
