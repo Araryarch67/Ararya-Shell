@@ -1,5 +1,6 @@
 """Where each distribution keeps its servers, where the list of all of them is, and which file is good for measuring."""
 import email.utils, json, os, platform, re, time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from . import measure
 
@@ -69,7 +70,18 @@ class Ubuntu(Swap):
     def found(self, t): return [u.rstrip("/") + "/" for l in t.splitlines() if re.match(r"\s*(URIs:|deb\s)", l) for u in re.findall(r"https?://\S+", l) if "security." not in u and "ubuntu" in u]
     def now(self): return list(dict.fromkeys(self.found(read(self.file()))))
     def changed(self, old, u): was = self.now()[0].rstrip("/"); return re.sub(re.escape(was) + r"/?(?=\s|$)", u, old)
-    def others(self): return [good(u) for u in re.findall(r"^https?://\S+", measure.text(LISTS or "http://mirrors.ubuntu.com/mirrors.txt"), re.M)]
+    def others(self):
+        # what Ubuntu suggests is often only its own server, so also your country and a few that are well connected
+        zone = os.path.realpath(ROOT / "etc/localtime").partition("zoneinfo/")[2]; own = re.search(rf"^([A-Z]{{2}})[A-Z,]*\t\S+\t{re.escape(zone)}(\t|$)", read(ROOT / "usr/share/zoneinfo/zone1970.tab"), re.M) if zone else None
+        def one(n):
+            try: return re.findall(r"^https?://\S+", measure.text(f"http://mirrors.ubuntu.com/{n}.txt"), re.M)
+            except OSError: return []
+        with ThreadPoolExecutor(8) as p: l = [u for x in p.map(one, dict.fromkeys(["mirrors", *([own[1]] if own else []), "SG", "US", "DE", "JP", "GB"])) for u in x]
+        out = []
+        for u in dict.fromkeys(l):
+            try: out.append(good(u))
+            except Bad: pass
+        return out
     def sample(self, u): return u + f"dists/{system().get('VERSION_CODENAME')}/main/binary-amd64/Packages.gz"
     def stamp(self, u):
         try: return email.utils.parsedate_to_datetime(re.search(r"^Date: (.+)$", measure.text(u + f"dists/{system().get('VERSION_CODENAME')}-updates/InRelease", 4000), re.M)[1]).timestamp()

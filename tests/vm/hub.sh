@@ -97,7 +97,7 @@ if job "Dev" "pacman tee systemctl trust rm mkdir install update-ca-certificates
     p web service start mail > "$O/out" 2>&1; grep -qi done "$O/out" && ok "Dev: mail" || no "Dev: mail"
     for k in mariadb postgresql valkey; do
         job "$k" "pacman tee systemctl trust rm mkdir install update-ca-certificates" python3 -I "$S/web.py" setup $k || { sudo journalctl -q -n 10 --no-pager -o cat -u "$k*" >> "$O/out" 2>&1; no "Dev: gets $k"; continue; }
-        p web service start $k > "$O/out" 2>&1; grep -qi done "$O/out" || { { [ ! -d /etc/apparmor.d ] || grep -l "$k" /etc/apparmor.d/*; sudo dmesg | grep -i denied | tail -4; } >> "$O/out" 2>&1; no "Dev: $k starts"; continue; }
+        p web service start $k > "$O/out" 2>&1; grep -qi done "$O/out" || { { tail -12 ~/.local/share/ararya/dev/$k/setup.log; [ ! -d /etc/apparmor.d ] || grep -l "$k" /etc/apparmor.d/*; sudo dmesg | grep -i denied | tail -4; } >> "$O/out" 2>&1; no "Dev: $k starts"; continue; }
         [ $k = valkey ] || { p web db create shop --on $k > "$O/out" 2>&1; grep -qi done "$O/out" || { no "Dev: a database in $k"; continue; }; }
         ok "Dev: $k"; p web service stop $k > /dev/null 2>&1
     done
@@ -105,6 +105,7 @@ if job "Dev" "pacman tee systemctl trust rm mkdir install update-ca-certificates
 else no "Dev: set up"; fi
 
 echo "-- Network"
+finds() { python3 -Ic "import socket; socket.getaddrinfo('wikipedia.org', 443)" 2>/dev/null; }
 reads "Servers for packages" '"able" in d' mirrors state; cut -c1-200 "$O/out"
 if grep -q '"able": true' "$O/out"; then was=$(grep -o '"now": \["[^"]*' "$O/out"); p mirrors find > "$O/out" 2>&1; tail -1 "$O/out" | cut -c1-300; grep -q '"done"' "$O/out" && ok "Servers: compares them" || no "Servers: compares them"
     best=$(tail -1 "$O/out" | python3 -Ic 'import json,sys; print(json.load(sys.stdin)["done"]["best"])' 2>/dev/null); [ -z "$best" ] || { p mirrors use "$best" > "$O/out" 2>&1; grep -q '"ok": true' "$O/out" && ok "Servers: changes to $best" || no "Servers: changes"; case $1 in Ubuntu) sudo apt-get update;; Alpine) sudo apk update;; Void) sudo xbps-install -S;; *) true;; esac > "$O/out" 2>&1 && ok "Servers: packages come from there" || no "Servers: packages come from there"; }
@@ -112,10 +113,10 @@ fi
 reads "DNS" '"list" in d' dns state; can=$(grep -c '"able": true' "$O/out"); p dns test 2>&1 | tail -6 | cut -c1-120
 if [ "$can" = 1 ]; then
     p dns use cloudflare > "$O/out" 2>&1; cut -c1-160 "$O/out"
-    if grep -q '"ok": true' "$O/out"; then getent ahosts wikipedia.org >/dev/null && ok "DNS: Cloudflare$(grep -q '"safe": true' "$O/out" && echo ", encrypted")" || no "DNS: names are not found"; else { cat /etc/resolv.conf; sudo resolvectl status; sudo journalctl -q -n 12 --no-pager -o cat -u systemd-resolved; } >> "$O/out" 2>&1; no "DNS: Cloudflare"; fi
-    p dns use automatic > "$O/out" 2>&1; for _ in 1 2 3 4 5 6 7 8; do getent ahosts wikipedia.org >/dev/null && break; sleep 1; done; grep -q '"now": "automatic"' "$O/out" && getent ahosts wikipedia.org >/dev/null && ok "DNS: and back" || { cat /etc/resolv.conf >> "$O/out"; no "DNS: and back"; }
+    if grep -q '"ok": true' "$O/out"; then finds && ok "DNS: Cloudflare$(grep -q '"safe": true' "$O/out" && echo ", encrypted")" || no "DNS: names are not found"; else { cat /etc/resolv.conf; sudo resolvectl status; sudo journalctl -q -n 12 --no-pager -o cat -u systemd-resolved; } >> "$O/out" 2>&1; no "DNS: Cloudflare"; fi
+    p dns use automatic > "$O/out" 2>&1; for _ in 1 2 3 4 5 6 7 8; do finds && break; sleep 1; done; grep -q '"now": "automatic"' "$O/out" && finds && ok "DNS: and back" || { cat /etc/resolv.conf >> "$O/out"; no "DNS: and back"; }
 fi
-[ "$1" = NixOS ] || job "OpenVPN" pacman pacman -S --needed networkmanager-openvpn || { echo "none OpenVPN: the package"; say 4; }
+[ "$1" = NixOS ] || job "OpenVPN" pacman sudo pacman -S --needed networkmanager-openvpn || { echo "none OpenVPN: the package"; say 4; }
 if command -v nmcli >/dev/null && command -v openssl >/dev/null; then timeout 300 bash "$(dirname "$0")/net.sh" here > "$O/net" 2>&1 || bad=1; sed -E "s/^(ok  |FAIL) /\\1 VPN: /" "$O/net" | cut -c1-400; else echo "none VPN: no NetworkManager here"; fi
 
 echo "-- Settings"

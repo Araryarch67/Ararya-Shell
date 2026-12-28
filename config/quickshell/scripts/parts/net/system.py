@@ -1,6 +1,6 @@
 """The DNS of the whole computer. Runs as root, and puts everything back when names are not found afterwards.
 Encrypted through systemd-resolved; without that the plain way, by NetworkManager."""
-import json, os, re, shutil, subprocess, time
+import json, os, re, subprocess, sys, time
 from pathlib import Path
 
 ROOT = Path(os.environ.get("ARARYA_AT") or "/")
@@ -31,7 +31,7 @@ def finds(encrypted):
     while time.monotonic() < end:
         for n in ("example.com", "wikipedia.org", "archlinux.org"):
             if encrypted: code, text = run("resolvectl", "query", "--cache=no", n, t=8); ok = code == 0 and "encrypted transport: yes" in text
-            else: ok = run("getent", "ahosts", n, t=8)[0] == 0
+            else: ok = run(sys.executable, "-I", "-c", "import socket, sys; socket.getaddrinfo(sys.argv[1], 443)", n, t=8)[0] == 0
             if ok: return True
         time.sleep(1)
     return False

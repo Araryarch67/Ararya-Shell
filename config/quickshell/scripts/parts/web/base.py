@@ -4,6 +4,7 @@ from pathlib import Path
 from .places import Bin
 
 HOME = Path.home()
+if os.path.exists("/run/current-system/profile"): os.environ["PATH"] = os.environ.get("PATH", "") + f":{HOME}/.guix-profile/bin"          # Guix System, where that folder may be newer than the session
 SELF = Path(__file__).resolve().parents[2] / "web.py"      # what systemd starts
 PYTHON = shutil.which("python3") or sys.executable         # some systems have an old one in /usr/bin, or none
 CONF = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")

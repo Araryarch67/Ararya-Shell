@@ -3,7 +3,7 @@ import json, os, re, shutil, socket, subprocess, tempfile, time
 from pathlib import Path
 import gi
 gi.require_version("NM", "1.0")
-from gi.repository import GLib, NM
+from gi.repository import Gio, GLib, NM
 
 S, W = NM.ActiveConnectionState, NM.ActiveConnectionStateReason
 WHY = {W.LOGIN_FAILED: ("login", "The VPN did not accept the name or the password"), W.NO_SECRETS: ("login", "The VPN asks for a password"), W.CONNECT_TIMEOUT: ("timeout", "The VPN server does not answer"),
@@ -49,6 +49,11 @@ def poke(dev, to):
         except OSError: pass
 
 
+# some systems, such as Ubuntu for servers, keep all but Wi-Fi away from NetworkManager
+LET_IN = """printf '%s\\n' '# Written by Ararya Shell Settings, for VPNs' '[keyfile]' 'unmanaged-devices+=except:type:wireguard;except:type:tun' > /etc/NetworkManager/conf.d/92-ararya-vpn.conf
+nmcli general reload conf"""
+
+
 class Vpn:
     """Part of Net in net.py"""
     WAIT = 12           # seconds a WireGuard server has to answer
@@ -82,6 +87,17 @@ class Vpn:
             except GLib.Error as e: return self.trouble(e.message)
             self.do_up({"uuid": o["uuid"]})
         c.update2(n.to_dbus(NM.ConnectionSerializationFlags.ALL), NM.SettingsUpdate2Flags.TO_DISK, None, None, done)
+
+    def let_in(self, c):
+        """asks for the password once, and tries again"""
+        t = self.trying; t["let"] = True
+        if t["timer"]: GLib.source_remove(t["timer"])
+        t["timer"] = GLib.timeout_add_seconds(150, self.late)
+        def ended(p, r):
+            try: p.wait_check_finish(r)
+            except GLib.Error: return self.trying is t and self.over(False, "settings", "NetworkManager may not touch VPNs on this system, so nothing was changed")
+            GLib.timeout_add(1500, lambda: (self.trying is t and self.up(c)) and False)
+        Gio.Subprocess.new([*(os.environ.get("ARARYA_ROOT") or "pkexec").split(), "sh", "-c", LET_IN], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE).wait_check_async(None, ended)
 
     def follow_vpn(self, ac, c):
         t = self.trying; t["vpn"] = kind(c)

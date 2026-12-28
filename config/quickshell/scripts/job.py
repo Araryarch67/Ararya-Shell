@@ -160,7 +160,7 @@ class Job:
             try: awake = subprocess.Popen(["systemd-inhibit", "--what=sleep:shutdown:handle-lid-switch", "--who=Ararya Shell", "--why=" + s.s["title"], "--mode=block", "cat"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except OSError: pass
             s.master, tty = pty.openpty(); fcntl.ioctl(tty, termios.TIOCSWINSZ, struct.pack("4H", 40, 110, 0, 0))
-            env = dict(os.environ, PATH=f"{HERE / 'asroot'}:{os.environ.get('PATH', '/usr/bin')}", ARARYA_ROOT_SOCKET=str(DIR / f"{s.id}.root"), ARARYA_JOB="1", LC_ALL="C.UTF-8", NO_COLOR="1", TERM="xterm", PAGER="cat", GIT_PAGER="cat", SYSTEMD_PAGER="cat")
+            env = dict(os.environ, PATH=f"{HERE / 'asroot'}:{os.environ.get('PATH', '/usr/bin')}" + (f":{Path.home()}/.guix-profile/bin" if os.path.exists('/run/current-system/profile') else ''), ARARYA_ROOT_SOCKET=str(DIR / f"{s.id}.root"), ARARYA_JOB="1", LC_ALL="C.UTF-8", NO_COLOR="1", TERM="xterm", PAGER="cat", GIT_PAGER="cat", SYSTEMD_PAGER="cat")
             s.put(state="running", doing="Starting")
             try: s.child = subprocess.Popen([str(x) for x in s.d["cmd"]], stdin=tty, stdout=tty, stderr=tty, env=env, cwd=s.d.get("dir") or Path.home(), start_new_session=True, preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
             except OSError as e: s.lines.append(f"{s.d['cmd'][0]}: {e.strerror}"); return s.put(state="failed", doing="It could not be started", end=time.time(), code=127)

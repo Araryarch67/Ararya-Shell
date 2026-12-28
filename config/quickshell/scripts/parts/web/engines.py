@@ -38,6 +38,7 @@ def serve(k, on):
         app, base = mariadb()
         if not (d / "data/mysql").is_dir():
             code, said = run(BIN / "mariadb-install-db", "--no-defaults", *base, f"--datadir={d / 'data'}", "--auth-root-authentication-method=normal", "--skip-test-db", t=120)
+            put(d / "setup.log", said)
             if code: raise Stop("MariaDB could not be set up: " + " ".join([l.split("[ERROR]")[-1].strip() for l in said.splitlines() if "[ERROR]" in l and "Aborting" not in l][:2] or said.splitlines()[-1:])[:300])
         cmd = systemd.sd(app, "--no-defaults", *base, f"--datadir={d / 'data'}", f"--socket={RUN}/mariadb.sock", f"--port={p}", "--bind-address=127.0.0.1", f"--pid-file={RUN}/mariadb.pid"); more = "TimeoutStopSec=60"
     elif k == "postgresql":

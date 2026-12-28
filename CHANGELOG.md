@@ -1,5 +1,13 @@
 # Changes
 
+## Next
+
+### Fixed
+- VPN on Ubuntu for servers and others that keep it away from NetworkManager: asks for your password once and lets it in.
+- The fastest server on Ubuntu is also looked for in your country, not only where Ubuntu suggests.
+- Ararya Dev: sites at port 80 on openSUSE, and the setup on Guix System.
+- DNS works on systems without getent.
+
 ## 1.16.0
 
 ### New

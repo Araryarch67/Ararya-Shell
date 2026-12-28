@@ -280,7 +280,9 @@ class Net(vpn.Vpn):
     def up(self, c, ap=None):
         def done(cl, r):
             try: ac = cl.activate_connection_finish(r)
-            except GLib.Error as e: return self.over(False, "settings", e.message)
+            except GLib.Error as e:
+                if vpn.kind(c) and "unmanaged" in e.message and self.trying and not self.trying.get("let"): return self.let_in(c)
+                return self.over(False, "settings", e.message)
             if not self.trying: return
             self.follow_vpn(ac, c) if vpn.kind(c) else self.follow(ac)
         t = c.get_connection_type()
