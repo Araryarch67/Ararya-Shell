@@ -86,13 +86,13 @@ def add(name, address):
     return {"done": name}
 
 
-def admin(*a): return ["sudo", shutil.which(a[0]) or a[0], *a[1:]]          # sudo looks in fewer places than you do
+def asroot(*a): return ["sudo", shutil.which(a[0]) or a[0], *a[1:]]          # sudo looks in fewer places than you do
 def setup():
     """inside a job: sudo is the job's own, with one password"""
     lack = missing()
     if lack: subprocess.run(["sudo", "pacman", "-S", "--needed", "--noconfirm", "--", *lack], check=True)
     if not mdns(): subprocess.run(["sudo", "sed", "-i.before-printing", r"/^hosts:/s/\(resolve\|dns\)\b/mdns_minimal [NOTFOUND=return] \1/", str(NAMES)], check=True)      # finds printers by their .local name
-    subprocess.run(admin("systemctl", "enable", "--now", "cups.socket", "avahi-daemon.service"), check=True)
+    subprocess.run(asroot("systemctl", "enable", "--now", "cups.socket", "avahi-daemon.service"), check=True)
     print("==> Printing is ready")
 
 
