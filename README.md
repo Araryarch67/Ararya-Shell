@@ -398,7 +398,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/Araryarch67/Ararya-Shell/mai
 - Files it replaces, including your Hyprland config, are kept in `~/.local/share/ararya/backup-<time>`.
 - It turns on what a new system still lacks, such as a login screen, Bluetooth, network time, power modes, compressed memory and weekly SSD care, and installs processor fixes and missing fonts. You can switch this off.
 - Your keyboard layout is taken over from the system. A login screen that is already there stays.
-- Outside of Arch it adds the commands `pacman` and `checkupdates` to `/usr/local/bin`. They pass on what the shell asks to the package tool of your distribution.
+- Outside of Arch it adds the commands `pacman` and `checkupdates` to `/usr/local/bin` and `/usr/bin`. They pass on what the shell asks to the package tool of your distribution.
 - At the end it runs the check-up and shows what is left.
 
 ### Updating

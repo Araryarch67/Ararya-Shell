@@ -276,7 +276,7 @@ def by_hand():
 def login():
     if any(system(u, "is-enabled") in ("enabled", "alias") for u in GREETERS): return True, "It opens when the computer starts"
     if by_hand(): return True, "Hyprland starts from the console"
-    note = "The computer starts with a console. There Hyprland starts with: start-hyprland"
+    note = "The computer starts with a console. There Hyprland starts with: " + ("ararya-session" if os.path.exists("/usr/local/bin/ararya-session") else "start-hyprland")
     return (None, note) if has("sddm") else (None, note, "sddm")
 # only for the next start: now it would take the screen away from who is working on it
 @fix("Turn on")

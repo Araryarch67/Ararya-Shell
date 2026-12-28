@@ -30,10 +30,12 @@ basics() {
 # "pacman" for the shell: it answers with the package tool that is here
 translator() {
     [ -e "$local_/bin/pacman" ] || ! have pacman || { echo "There is another program called pacman: $(command -v pacman). Remove it first."; return 1; }
-    sudo mkdir -p "$local_/bin" "$local_/lib/ararya"
+    local c; sudo mkdir -p "$local_/bin" "$local_/lib/ararya"
     sudo install -m755 "$here/config/quickshell/scripts/compat/pacman" "$local_/lib/ararya/pacman"
     sudo install -m644 "$here/config/quickshell/scripts/compat/names.tsv" "$local_/lib/ararya/names.tsv"
     sudo ln -sfn "$local_/lib/ararya/pacman" "$local_/bin/pacman"; sudo ln -sfn "$local_/lib/ararya/pacman" "$local_/bin/checkupdates"
+    # sudo does not look in /usr/local/bin on every distribution. A pacman that is there stays
+    for c in pacman checkupdates; do [ -e "${ARARYA_USR:-/usr}/bin/$c" ] || sudo ln -sfn "$local_/lib/ararya/pacman" "${ARARYA_USR:-/usr}/bin/$c" 2>/dev/null || true; done
     case ":$PATH:" in *":$local_/bin:"*) ;; *) export PATH="$local_/bin:$PATH";; esac
     hash -r
 }
@@ -136,7 +138,7 @@ withnix() {
 ground() {
     local want=() on=() u
     case "$(osid like)" in
-        *void*) want=(dbus elogind polkit rtkit NetworkManager bluez upower udisks2 mesa-dri); on=(dbus elogind polkitd NetworkManager bluetoothd);;
+        *void*) want=(dbus eudev elogind polkit rtkit NetworkManager bluez upower udisks2 mesa-dri); on=(dbus elogind polkitd NetworkManager bluetoothd);;
         *alpine*|*postmarketos*) want=(dbus elogind polkit-elogind polkit rtkit networkmanager networkmanager-wifi networkmanager-cli bluez upower udisks2 eudev udev-init-scripts linux-pam shadow util-linux-login); on=(dbus elogind polkit networkmanager bluetooth udev udev-trigger);;
         *gentoo*) want=(sys-apps/dbus sys-auth/polkit sys-auth/rtkit net-misc/networkmanager net-wireless/bluez sys-power/upower sys-fs/udisks); [ -d /run/systemd/system ] || want+=(sys-auth/elogind); on=(dbus elogind NetworkManager bluetooth);;
         *slackware*) :;;       # a full installation has them all
@@ -157,6 +159,11 @@ ground() {
         elif have rc-update; then sudo rc-update add "$u" default >/dev/null 2>&1 && sudo rc-service "$u" start >/dev/null 2>&1
         elif [ -e "/etc/rc.d/rc.${u,,}" ]; then sudo chmod +x "/etc/rc.d/rc.${u,,}"; fi || echo "   Could not turn on $u"
     done
+    # who may use the screen and the sound without logind
+    for u in video audio seat; do [ -d /run/systemd/system ] || ! getent group $u >/dev/null || sudo usermod -aG $u "$USER" 2>/dev/null || sudo addgroup "$USER" $u 2>/dev/null || true; done
+}
+drivers() {
+    local u
     # /run is empty after every start. Programs from Nix look there for the drivers, and for the one that may check your password
     sudo mkdir -p "$local_/lib/ararya" "$local_/bin"
     sudo tee "$local_/lib/ararya/boot" >/dev/null <<B
@@ -168,6 +175,7 @@ for f in /run/privileged/bin/unix_chkpwd /usr/sbin/unix_chkpwd /sbin/unix_chkpwd
 B
     sudo chmod 755 "$local_/lib/ararya/boot"; sudo "$local_/lib/ararya/boot"
     if [ -d /run/systemd/system ]; then
+        sudo mkdir -p "$etc/systemd/system"
         printf '[Unit]\nDescription=Drivers for the programs of Ararya Shell\nBefore=display-manager.service\n[Service]\nType=oneshot\nExecStart=%s/lib/ararya/boot\n[Install]\nWantedBy=multi-user.target\n' "$local_" | sudo tee "$etc/systemd/system/ararya-boot.service" >/dev/null
         sudo systemctl daemon-reload; sudo systemctl enable ararya-boot >/dev/null 2>&1
     elif have rc-update; then sudo mkdir -p /etc/local.d; sudo ln -sfn "$local_/lib/ararya/boot" /etc/local.d/ararya.start; sudo rc-update add local default >/dev/null 2>&1 || true
@@ -177,8 +185,6 @@ B
             [ -e $u ] || continue; grep -q ararya/boot $u || echo "$local_/lib/ararya/boot" | sudo tee -a $u >/dev/null; sudo chmod +x $u; break
         done
     fi
-    # who may use the screen and the sound without logind
-    for u in video input audio seat; do [ -d /run/systemd/system ] || [ "$u" = input ] || ! getent group $u >/dev/null || sudo usermod -aG $u "$USER" 2>/dev/null || sudo addgroup "$USER" $u 2>/dev/null || true; done
 }
 # Nix brings programs, not the ground they stand on. Said by name: on Linux From Scratch everything is built by hand
 foundation() {
@@ -255,5 +261,5 @@ distro() {
     fi
     say "$(osid name) has no Hyprland 0.57 with Quickshell, so these programs come from Nix"
     if [ -z "$yes$room" ] && [ -t 0 ]; then local a; read -rp "Go on? It needs about 10 GB on the disk. [Y/n] " a; case $a in [nN]*) echo "Nothing else was changed."; exit 0;; esac; fi
-    withnix || exit 1; ground || exit 1; session; echo "$now" > "$stamp"
+    ground || exit 1; withnix || exit 1; drivers || echo "   Graphics may be slow: the drivers could not be linked. Run this again later."; session; echo "$now" > "$stamp"
 }

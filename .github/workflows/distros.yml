@@ -34,12 +34,12 @@ jobs:
           set -e
           useradd -m rara 2>/dev/null || adduser -D rara
           mkdir -p /etc/sudoers.d; echo "rara ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/rara; chmod 440 /etc/sudoers.d/rara
-          grep -q sudoers.d /etc/sudoers || echo "@includedir /etc/sudoers.d" >> /etc/sudoers
+          [ ! -e /etc/sudoers ] || grep -q sudoers.d /etc/sudoers || echo "@includedir /etc/sudoers.d" >> /etc/sudoers
           cp -r /repo /home/rara/Ararya-Shell; chown -R rara /home/rara/Ararya-Shell
           sudo -iu rara env USER=rara bash /home/rara/Ararya-Shell/install.sh --yes --no-apps
           sudo -iu rara env WAY="$WAY" bash /home/rara/Ararya-Shell/tests/programs.sh
           S
-          docker run --rm -e WAY=${{ matrix.way }} -v "$PWD:/repo:ro" ${{ matrix.image }} sh -c '${{ matrix.prepare }}; bash /repo/inside.sh'
+          docker run --rm --cap-add SYS_NICE -e WAY=${{ matrix.way }} -v "$PWD:/repo:ro" ${{ matrix.image }} sh -c '${{ matrix.prepare }}; bash /repo/inside.sh'
   nixos:
     name: NixOS
     runs-on: ubuntu-latest

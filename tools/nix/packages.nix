@@ -35,7 +35,7 @@ in rec {
     "hyprpolkitagent" "hyprsunset" "neovim" "ripgrep" "lazygit" "nodejs" "tree-sitter" "unzip" "_7zz" "fastfetch" "btop" "htop" "vim"
     "kdePackages.dolphin" "kdePackages.ark" "kdePackages.ffmpegthumbs" "kdePackages.kio-extras" "kdePackages.breeze" "kdePackages.breeze-icons"
     "kdePackages.qt6ct" "kdePackages.qtwayland" "libsForQt5.qt5ct" "pavucontrol" "networkmanagerapplet" "blueman" "brightnessctl"
-    "fd" "poppler-utils" "wf-recorder" "tesseract" "pciutils" "libnotify" "xdg-utils" "alsa-utils" "libsecret" "restic" "sshfs" "ffmpeg"
+    "fontconfig" "fd" "poppler-utils" "wf-recorder" "tesseract" "pciutils" "libnotify" "xdg-utils" "alsa-utils" "libsecret" "restic" "sshfs" "ffmpeg"
     "dosfstools" "efibootmgr" "gcc" "pkg-config" "xdg-user-dirs" "xrandr" "mesa-demos" "glib" "psmisc" "procps" "file" "sound-theme-freedesktop"
     "adwaita-icon-theme" "adw-gtk3" "tela-circle-icon-theme" "shared-mime-info" "desktop-file-utils" "hicolor-icon-theme"
   ];

@@ -28,5 +28,5 @@ import Quickshell.Hyprland
 import Quickshell.Services.Pam
 ShellRoot { Timer { running: true; interval: 200; onTriggered: { console.log("ALL-THERE"); Qt.quit(); } } }
 Q
-QT_QPA_PLATFORM=offscreen timeout 20 qs -p /tmp/imports.qml > /tmp/imports.log 2>&1; t "the parts of Qt" grep -q ALL-THERE /tmp/imports.log; grep -q ALL-THERE /tmp/imports.log || tail -8 /tmp/imports.log
+mkdir -pm700 /tmp/run-rara; XDG_RUNTIME_DIR=/tmp/run-rara QT_QPA_PLATFORM=offscreen timeout 20 qs -p /tmp/imports.qml > /tmp/imports.log 2>&1; t "the parts of Qt" grep -q ALL-THERE /tmp/imports.log; grep -q ALL-THERE /tmp/imports.log || tail -8 /tmp/imports.log
 exit $bad
