@@ -4,7 +4,7 @@
 set -euo pipefail
 name=$1; R=$PWD/root
 [ -e key ] || ssh-keygen -qt ed25519 -N "" -f key; chmod 644 key.pub
-get() { echo "Getting ${1##*/}"; curl -fsSL --retry 3 --retry-all-errors -o "$2" "$1"; }
+get() { echo "Getting ${1##*/}"; curl -fsSL --connect-timeout 20 --retry 3 --retry-all-errors -o "$2" "$1"; }
 cloud() { get "$1" disk.img; qemu-img resize -q disk.img 50G; }
 # a user, sudo, ssh and a name: the same everywhere
 person='id rara >/dev/null 2>&1 || useradd -m -s /bin/bash rara; echo "rara:guest" | chpasswd; mkdir -p /etc/sudoers.d /home/rara/.ssh; echo "rara ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/rara; chmod 440 /etc/sudoers.d/rara
@@ -102,7 +102,7 @@ N
       (service openssh-service-type (openssh-configuration (authorized-keys \`(("rara" ,(local-file "$PWD/key.pub")))))))
     (modify-services %desktop-services (delete gdm-service-type)))))
 G
-        get https://ftp.gnu.org/gnu/guix/guix-binary-1.5.0.x86_64-linux.tar.xz g.txz; mkdir g; tar -xJf g.txz -C g; mv g/gnu /; mkdir -p /var; cp -a g/var/guix /var/; rm -rf g g.txz
+        g=gnu/guix/guix-binary-1.5.0.x86_64-linux.tar.xz; get https://mirrors.kernel.org/$g g.txz || get https://ftp.gnu.org/$g g.txz; mkdir g; tar -xJf g.txz -C g; mv g/gnu /; mkdir -p /var; cp -a g/var/guix /var/; rm -rf g g.txz
         groupadd -r guixbuild; for i in $(seq 1 8); do useradd -g guixbuild -G guixbuild -d /var/empty -s /usr/sbin/nologin -r "guixbuilder$i"; done
         G=/var/guix/profiles/per-user/root/current-guix; sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0 || true
         "$G/bin/guix-daemon" --build-users-group=guixbuild > daemon.log 2>&1 & d=$!; sleep 3; cat "$G"/share/guix/{ci,bordeaux}.guix.gnu.org.pub > /dev/null; for k in ci bordeaux; do "$G/bin/guix" archive --authorize < "$G/share/guix/$k.guix.gnu.org.pub"; done
