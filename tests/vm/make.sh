@@ -39,12 +39,12 @@ case $name in
             for s in sshd dhcpcd udevd agetty-tty1; do ln -sfn /etc/sv/\$s /etc/runit/runsvdir/default/; done; $person; xbps-reconfigure -fa >/dev/null 2>&1 || true"
         boot 'vmlinuz-*' 'initramfs-*' ""; disk;;
     Slackware)
-        # -current, which has a kernel of today. With the one of 15.0 (Linux 5.15) no window draws in a machine without 3D
+        # -current; the installer of Slackware writes /dev/shm into fstab, which is done by hand here
         m=http://mirrors.kernel.org/slackware/slackware64-current/slackware64; mkdir -p pk; get $m/PACKAGES.TXT p.txt
         for f in $(awk '/^PACKAGE NAME:/ {n=$3} /^PACKAGE LOCATION:/ {sub(/^\.\/slackware64\//, "", $3); print $3 "/" n}' p.txt | grep -E '/(kernel-generic|mkinitrd|openssh|sudo|dhcpcd)-[0-9]'); do get $m/$f "pk/${f##*/}"; done
         container aclemons/slackware:current-full "installpkg --terse /pk/*.t?z; k=\$(ls /lib/modules | sort -V | tail -1); mkinitrd -c -k \$k -f ext4 -r /dev/vda -m virtio_pci:virtio_blk:ext4 -u -o /boot/initrd-test.gz
             $person; chmod +x /etc/rc.d/rc.sshd /etc/rc.d/rc.inet1; echo 'USE_DHCP[0]=\"yes\"' >> /etc/rc.d/rc.inet1.conf; ls -la /boot; ldconfig; update-ca-certificates --fresh; curl -fsSI https://github.com > /dev/null"
-        tail -30 make.log; rm -rf pk; boot 'vmlinuz-*' 'initrd-test.gz' "rootfstype=ext4"; disk;;
+        tail -30 make.log; rm -rf pk; boot 'vmlinuz-*' 'initrd-test.gz' "rootfstype=ext4"; echo 'tmpfs /dev/shm tmpfs nosuid,nodev,noexec 0 0' >> "$R/etc/fstab"; disk;;
     Solus)
         get https://downloads.getsol.us/isos/2026-04-18/Solus-Xfce-Release-2026-04-18.iso s.iso; mkdir -p iso sq "$R"; mount -o loop,ro s.iso iso; find iso -maxdepth 3 | head -40
         q=$(find iso -name '*.img' -size +500M -o -name '*.squashfs' -o -name '*.sfs' | head -1); mount -o loop,ro "$q" sq; r=$(find sq -maxdepth 2 -name 'rootfs.img' | head -1)

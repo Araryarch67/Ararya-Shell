@@ -242,6 +242,7 @@ foundation() {
     some /etc/pam.d/login /usr/lib/pam.d/login /usr/share/defaults/etc/pam.d/login || miss+=("Linux-PAM with /etc/pam.d/login (without it the lock screen could not let you back in)")
     some /run/privileged/bin/unix_chkpwd /usr/sbin/unix_chkpwd /sbin/unix_chkpwd /usr/bin/unix_chkpwd /usr/lib/security/unix_chkpwd unix_chkpwd || miss+=("unix_chkpwd of Linux-PAM (it checks your password)")
     some udevadm /sbin/udevadm || miss+=("udev")
+    some /dev/shm || miss+=("/dev/shm (without it every window stays empty). In /etc/fstab: tmpfs /dev/shm tmpfs nosuid,nodev 0 0")
     some NetworkManager /usr/sbin/NetworkManager || weak+=("NetworkManager (the Wi-Fi list)"); some bluetoothd /usr/lib/bluetooth/bluetoothd /usr/libexec/bluetooth/bluetoothd /usr/lib64/bluez/bluetooth/bluetoothd || weak+=("BlueZ (Bluetooth)")
     some upower || weak+=("UPower (battery)"); some pkexec || weak+=("polkit (password questions in the desktop)");
     [ ${#weak[@]} -eq 0 ] || { say "Works without these, but better with them:"; printf '   %s\n' "${weak[@]}"; }

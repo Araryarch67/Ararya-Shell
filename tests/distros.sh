@@ -89,7 +89,7 @@ rm "$T/bin/df"; mv "$T/nb" "$T/bin/nix-build"; hash -r
 
 echo "== Linux From Scratch"
 start $'ID=lfs\nNAME="Linux From Scratch"'; rm "$T"/bin/xbps-*; hash -r
-ARARYA_ROOTDIR=$T/empty bash "$here/install.sh" --yes < /dev/null > "$T/out" 2>&1 && no "went on without a foundation" || { grep -q "Install these, then run this again" "$T/out" && grep -q "Linux-PAM" "$T/out" && [ ! -e "$HOME/.config/quickshell" ] && ok "says by name what is missing, and changes nothing in your home folder" || no "foundation"; }
+ARARYA_ROOTDIR=$T/empty bash "$here/install.sh" --yes < /dev/null > "$T/out" 2>&1 && no "went on without a foundation" || { grep -q "Install these, then run this again" "$T/out" && grep -q "Linux-PAM" "$T/out" && grep -q "/dev/shm" "$T/out" && [ ! -e "$HOME/.config/quickshell" ] && ok "says by name what is missing, and changes nothing in your home folder" || no "foundation"; }
 bash "$here/install.sh" --yes < /dev/null > "$T/out" 2>&1 && [ -e "$HOME/.config/quickshell/shell.qml" ] && [ -x "$T/local/bin/ararya-session" ] && ok "with the foundation it goes on, without any package tool" || no "lfs"
 
 echo "== Guix System"
