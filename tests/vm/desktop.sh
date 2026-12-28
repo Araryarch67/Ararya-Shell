@@ -40,7 +40,9 @@ for _ in $(seq 70); do now=$(in_ cat /proc/sys/kernel/random/boot_id || true); [
 # some do not come to the end of their shutdown: then like the reset button
 [ -n "$now" ] && [ "$now" != "$was" ] || { echo "It hangs while it restarts"; python3 ../tests/vm/qmp.py reset; sleep 60; }
 sleep 25; shot 1-login
-if in_ 'pgrep -x "sddm|gdm|gdm3|lightdm|slim" >/dev/null'; then echo "It has a login screen"; keys guest; sleep 1; shot 2-password; keys $'\n'
+if in_ 'pgrep -x "sddm|gdm|gdm3|lightdm|slim" >/dev/null'; then echo "It has a login screen"
+    # some hide the field until a key is pressed, and swallow what comes while it slides in
+    keys a; sleep 3; keys $'\b\b\b'; sleep .5; keys guest; sleep 1; shot 2-password; keys $'\n'
 else echo "It has a console"; keys $'\n'; sleep 2; keys $'rara\n'; sleep 3; keys $'guest\n'; sleep 4; keys "$(in_ 'command -v ararya-session >/dev/null || test -x /usr/local/bin/ararya-session' && if [ "$name" = Guix ]; then echo /usr/local/bin/ararya-session; else echo ararya-session; fi || echo start-hyprland)"; shot 2-console; keys $'\n'; fi
 sleep 40; shot 3-desktop
 bad=0; t() { if in_ "bash -c '${*:2}'" > out 2>&1; then echo "ok   $1"; else echo "FAIL $1"; head -20 out | cut -c1-300; bad=1; fi; }
