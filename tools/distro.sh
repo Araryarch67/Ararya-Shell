@@ -255,6 +255,8 @@ export XDG_DATA_DIRS="$d/share:${XDG_DATA_HOME:-$HOME/.local/share}/ararya/apps/
 export XDG_CONFIG_DIRS="${XDG_CONFIG_DIRS:-/etc/xdg}:$d/etc/xdg" XDG_CURRENT_DESKTOP=Hyprland XDG_SESSION_TYPE=wayland
 . "$d/share/ararya/env"
 [ ! -e "$d/lib/locale/locale-archive" ] || export LOCALE_ARCHIVE="$d/lib/locale/locale-archive"
+# Videos in the lock screen and the wallpaper: not with Vulkan. Nix would load the driver of the system for it, whose libraries do not mix with its own
+export QT_FFMPEG_DECODING_HW_DEVICE_TYPES="${QT_FFMPEG_DECODING_HW_DEVICE_TYPES:-vaapi}" QT_FFMPEG_ENCODING_HW_DEVICE_TYPES="${QT_FFMPEG_ENCODING_HW_DEVICE_TYPES:-vaapi}"
 # a system that names its own places for mouse cursors forgets yours
 [ -z "${XCURSOR_PATH:-}" ] || export XCURSOR_PATH="${XDG_DATA_HOME:-$HOME/.local/share}/icons:$XCURSOR_PATH"
 [ -e /etc/ssl/certs/ca-certificates.crt ] || export SSL_CERT_FILE="$d/etc/ssl/certs/ca-bundle.crt" NIX_SSL_CERT_FILE="$d/etc/ssl/certs/ca-bundle.crt"

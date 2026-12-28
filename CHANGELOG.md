@@ -17,6 +17,7 @@
 - Programs from Nix: when the connection breaks, the installation goes on where it stopped, up to four times.
 - Programs from Nix: VLC opens its window, file dialogs and screen sharing work on Rocky Linux and openSUSE, and Firefox follows the colors.
 - Programs from Nix: the lock screen accepts your password on every distribution. On openSUSE and Solus it could not check it.
+- Guix System: the lock screen of the shell no longer crashes, which left you with the plain one.
 - Hyprland starts on Linux 5.15, such as Slackware 15.0, in a virtual machine without 3D.
 - Ubuntu: Firefox is installed, and has the colors of the shell although it is a snap.
 - Gentoo and Guix System: windows keep their distance from the bar, and the clipboard history and the list of networks work.
