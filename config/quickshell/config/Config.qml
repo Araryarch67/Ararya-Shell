@@ -110,6 +110,7 @@ Singleton {
             property bool viz: true              // desktop visualizer
             property string vizStyle: "bars"
             property int vizBars: 48
+            property bool windowsLook: true      // our colors in Windows programs, scripts/winlook.py
             property bool firefox: false         // our look in Firefox, scripts/firefox.py
             property bool firefoxClean: false    // and without what is not browsing
             property bool vizMirror: true

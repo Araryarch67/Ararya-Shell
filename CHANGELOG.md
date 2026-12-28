@@ -5,6 +5,7 @@
 ### New
 - **Settings > Wi-Fi and internet > Downloads of the system**: finds the fastest server for packages. It measures real downloads from servers near you and compares them with yours. Only one that is clearly faster is offered, otherwise nothing changes. The servers from before stay in the list, and one click brings the old list back. For Arch and its relatives, Ubuntu, Alpine and Void; the others choose a server by themselves.
 - **DNS for the whole computer**: Cloudflare, Quad9, Google, AdGuard, Mullvad or a server of your own, with the time each one takes. Encrypted where the system can do it (systemd-resolved). Some internet providers answer every plain DNS question themselves, so choosing a server had no effect there. Settings now finds that out and says so. When names are not found with the new server, everything goes back by itself.
+- **Windows programs** take the colors and the font of the shell: menus, buttons and file dialogs of Roblox Studio (Vinegar), Ararya Runner and Wine. It follows your wallpaper, loads nothing into a program, and has a switch under Settings > Colors. Games in Ararya Game stay as they are.
 - **VPN**: sign in to OpenVPN with your name and password, and get its package with a button.
 
 ### Fixed

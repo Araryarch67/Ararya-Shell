@@ -89,6 +89,11 @@ Singleton {
     Component.onCompleted: { foxKnown = true; if (Config.s.firefox) foxSoon.restart(); }
     Timer { id: foxSoon; interval: 1500; onTriggered: Quickshell.execDetached(["python3", "-I", Quickshell.shellPath("scripts/firefox.py"), ...(Config.s.firefox ? ["on", Config.s.font, Config.s.firefoxClean ? "clean" : "all"] : ["off"])]) }
 
+    // Windows programs: at the start, and after every change of the colors or the font
+    readonly property string wine: Config.s.windowsLook ? [Theme.base, Theme.card, Theme.text, Theme.accent, Config.s.font].join(" ") : "off"
+    onWineChanged: wineSoon.restart()
+    Timer { id: wineSoon; interval: 4000; running: true; onTriggered: Quickshell.execDetached(["python3", "-I", Quickshell.shellPath("scripts/winlook.py"), ...(Config.s.windowsLook ? ["on", Config.s.font] : ["off"])]) }
+
     Process {
         id: scan
         running: true

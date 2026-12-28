@@ -63,6 +63,10 @@ Column {
         }
     }
     Group {
+        title: "Windows programs"
+        SetToggle { title: "In the colors of the shell"; note: "Menus, buttons and file dialogs of Roblox Studio, Ararya Runner and Wine. Programs that run now get it at their next start"; key: "windowsLook" }
+    }
+    Group {
         title: "Firefox"
         SetToggle { title: "In the style of the shell"; note: "Round tabs and these colors. Start Firefox again to see it"; key: "firefox" }
         SetToggle { visible: Config.s.firefox; title: "Only browsing"; note: "No widgets, news, ads, VPN offers or usage reports. Sync, translation and the chatbot in the sidebar stay. Website names are looked up at Cloudflare, encrypted"; key: "firefoxClean" }
