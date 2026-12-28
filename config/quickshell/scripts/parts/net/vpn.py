@@ -15,7 +15,10 @@ WIREGUARD = "wireguard"
 def kind(c):
     t = c.get_connection_type(); v = c.get_setting_vpn()
     return WIREGUARD if t == WIREGUARD else v.get_service_type().rsplit(".", 1)[-1] if v else ""
-def openvpn(): return any(p.get_service().endswith(".openvpn") for p in NM.VpnPluginInfo.list_load())
+def openvpn():
+    """also where our library comes from Nix, and only looks in its own folder"""
+    return any(p.get_service().endswith(".openvpn") for p in NM.VpnPluginInfo.list_load()) or any(f for d in ("usr/lib", "usr/lib64", "usr/local/lib", "etc") for f in Path("/", d, "NetworkManager/VPN").glob("*openvpn*.name")) \
+        or any(Path("/usr/lib").glob("*-linux-gnu*/NetworkManager/VPN/*openvpn*.name"))
 def about(c):
     """what the window needs to know: which kind, the account, and whether a password is still missing"""
     v = c.get_setting_vpn()
@@ -80,7 +83,9 @@ class Vpn:
 
     def do_login(self, o):
         """name and password, or the password of the key; then it connects"""
-        c = self.c.get_connection_by_uuid(o["uuid"]); n = NM.SimpleConnection.new_clone(c)
+        c = self.c.get_connection_by_uuid(o["uuid"])
+        if not c: return self.trouble("This VPN is not there anymore")
+        n = NM.SimpleConnection.new_clone(c)
         try: n.update_secrets("vpn", c.get_secrets("vpn", None))
         except GLib.Error: pass
         v = n.get_setting_vpn()

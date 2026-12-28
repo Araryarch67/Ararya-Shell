@@ -5,6 +5,7 @@
 ### Fixed
 - OpenVPN also works where another program holds the cable, as on Ubuntu for servers.
 - Ararya Dev: MariaDB on Ubuntu.
+- OpenVPN is found on Gentoo and others where parts of the shell come from Nix.
 
 ## 1.16.1
 
