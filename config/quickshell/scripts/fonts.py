@@ -123,6 +123,7 @@ def listing():
 
 
 def refresh():
+    if MINE.is_dir(): run("fc-cache", "-f", str(MINE))        # two new ones within a second look like one to it
     run("fc-cache", str(DATA / "fonts"))
 
 

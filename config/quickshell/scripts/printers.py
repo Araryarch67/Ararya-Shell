@@ -23,14 +23,14 @@ def run(*a, t=25):
 def active(unit): return run("systemctl", "is-active", unit)[1].strip() == "active"
 def missing():
     # another distribution may lack one of them, or have it inside another
-    if not Path("/etc/pacman.conf").exists(): return run("pacman", "-T", "--offered", *PACKS)[1].split()
+    if not Path("/etc/pacman.conf").exists(): return run("pacman", "-T", "--offered", *PACKS, t=150)[1].split()
     have = run("pacman", "-Q", *PACKS)[1]
     got = {l.split()[0] for l in have.splitlines() if l}; return [p for p in PACKS if p not in got]
 def mdns(): return bool(re.search(r"^hosts:.*\bmdns", NAMES.read_text(), re.M)) if NAMES.exists() else True
 
 
 def everything():
-    ready = active("cups.socket") or active("cups.service"); out = {"ready": ready, "finds": active("avahi-daemon.service"), "missing": missing(), "names": mdns(), "printers": [], "jobs": []}
+    ready = active("cups.socket") or active("cups.service"); out = {"ready": ready, "finds": active("avahi-daemon.service"), "missing": [] if ready and not Path("/etc/pacman.conf").exists() else missing(), "names": mdns(), "printers": [], "jobs": []}
     if not ready: return out
     uris = dict(re.findall(r"^device for (\S+): (.+)$", run("lpstat", "-v")[1], re.M)); now = run("lpstat", "-d")[1].partition("destination: ")[2].strip()
     for block in re.split(r"^(?=printer )", run("lpstat", "-l", "-p")[1], flags=re.M):
@@ -86,7 +86,8 @@ def add(name, address):
     return {"done": name}
 
 
-def there(prog): return shutil.which(prog, path=os.environ.get("PATH", "") + ":/usr/bin:/usr/sbin:/sbin:/usr/libexec:/run/current-system/sw/bin:/run/current-system/profile/sbin")
+# a service has to belong to the system: a program that came along from Nix is not one
+def there(prog): return shutil.which(prog, path="/usr/bin:/usr/sbin:/bin:/sbin:/usr/libexec:/usr/local/bin:/usr/local/sbin:/run/current-system/sw/bin:/run/current-system/profile/bin:/run/current-system/profile/sbin")
 def asroot(*a): return ["sudo", shutil.which(a[0]) or a[0], *a[1:]]          # sudo looks in fewer places than you do
 def setup():
     """inside a job: sudo is the job's own, with one password"""

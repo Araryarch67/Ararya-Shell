@@ -84,7 +84,7 @@ def shut_out(ip):
 def everything():
     have = {l.split()[0] for l in run("pacman", "-Q", *PACKS)[1].splitlines() if l}
     mine = [{"name": s["name"], "path": s.get("path", ""), "write": s.get("read only", "yes").lower() == "no", "gone": not os.path.isdir(s.get("path", ""))} for s in sections(read(OURS))]
-    return {"missing": [p for p in PACKS if p not in have] if Path("/etc/pacman.conf").exists() else run("pacman", "-T", "--offered", *PACKS)[1].split(), "on": active(SMB), "seen": active("wsdd.service"), "folders": mine,
+    return {"missing": [p for p in PACKS if p not in have] if Path("/etc/pacman.conf").exists() else [] if active(SMB) else run("pacman", "-T", "--offered", *PACKS, t=150)[1].split(), "on": active(SMB), "seen": active("wsdd.service"), "folders": mine,
         "others": [{"name": s["name"], "path": s.get("path", "")} for s in sections(read(MAIN))], "places": places(), "host": socket.gethostname(), "ip": (ip := here()), "only": shut_out(ip), "user": pwd.getpwuid(os.getuid()).pw_name, "password": f"{MADE}, password set" in read(OURS)}
 
 
@@ -182,7 +182,7 @@ def main(a):
     if what == "setup":
         lack = everything()["missing"]
         if lack: subprocess.run(["sudo", "pacman", "-S", "--needed", "--noconfirm", "--", *lack], check=True)
-        path = os.environ.get("PATH", "") + ":/usr/bin:/usr/sbin:/sbin:/run/current-system/sw/bin:/run/current-system/profile/sbin"
+        path = "/usr/bin:/usr/sbin:/bin:/sbin:/usr/libexec:/usr/local/bin:/usr/local/sbin:/run/current-system/sw/bin:/run/current-system/profile/bin:/run/current-system/profile/sbin"          # not one that came along from Nix
         if not shutil.which("smbd", path=path): print("Not available for this distribution: Samba. Install it the way your system does, then try again"); sys.exit(1)
         # others see the computer by its name with it; sharing works without
         if shutil.which("avahi-daemon", path=path): subprocess.run(["sudo", shutil.which("systemctl") or "systemctl", "enable", "--now", "avahi-daemon.service"])

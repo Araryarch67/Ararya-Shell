@@ -108,6 +108,10 @@ class Nix:
         try: self.home = pwd.getpwuid(u).pw_dir if u != os.getuid() else str(Path.home())
         except KeyError: self.home = str(Path.home())
         at = next((p for d in (f"{self.home}/.nix-profile/bin", "/nix/var/nix/profiles/default/bin", "/run/current-system/sw/bin", "/run/current-system/profile/bin") if os.access(p := d + "/nix", os.X_OK)), shutil.which("nix"))
+        # as root nobody has told it where the certificates are
+        if "NIX_SSL_CERT_FILE" not in os.environ and not os.path.exists("/etc/ssl/certs/ca-certificates.crt"):
+            c = next((c for c in ("/etc/ssl/ca-bundle.pem", "/etc/pki/tls/certs/ca-bundle.crt", f"{self.home}/.local/share/ararya/desktop/etc/ssl/certs/ca-bundle.crt") if os.path.exists(c)), None)
+            if c: os.environ["NIX_SSL_CERT_FILE"] = c
         self.there = bool(at); self.NIX = (at or "nix", "--extra-experimental-features", "nix-command flakes"); self.own = own and f"{self.home}/.local/share/ararya/more"
     def at(self): return ("--profile", self.own) if self.own else ()
     def me(self):
@@ -179,6 +183,10 @@ class Nix:
 
 class Suse(Fedora):
     key = "suse"
+    def __init__(self):
+        # it reads the answer from the terminal itself, and an install without one has none
+        try: os.close(os.open("/dev/tty", os.O_RDWR)); self.alone = False
+        except OSError: self.alone = True
     def wanted(self): return [l.split("|")[1].strip() for l in out("zypper", "-q", "se", "-i", "--type", "package").splitlines() if l.startswith("i+")]
     def lone(self): return [x[2].strip() for x in (l.split("|") for l in out("zypper", "-q", "packages", "--unneeded").splitlines()) if len(x) > 4 and x[0].strip().startswith("i")]
     def table(self, *a):
@@ -190,10 +198,10 @@ class Suse(Fedora):
     def offered(self, names): return self.table("--match-exact", *names) if names else []
     def every(self): return [p["Name"] for p in self.table()]
     def search(self, words): return self.table("--match-all", *words)
-    def install(self, names, sure): return root("zypper", *(["-n"] if sure else []), "install", "--", *names)
-    def remove(self, names, sure): return root("zypper", *(["-n"] if sure else []), "remove", "--clean-deps", "--", *names)
+    def install(self, names, sure): return root("zypper", *(["-n"] if sure or self.alone else []), "install", "--", *names)
+    def remove(self, names, sure): return root("zypper", *(["-n"] if sure or self.alone else []), "remove", "--clean-deps", "--", *names)
     # Tumbleweed wants dup, Leap update
-    def upgrade(self, sure): return root("zypper", *(["-n"] if sure else []), "dup" if "tumbleweed" in Path("/etc/os-release").read_text().lower() else "update")
+    def upgrade(self, sure): return root("zypper", *(["-n"] if sure or self.alone else []), "dup" if "tumbleweed" in Path("/etc/os-release").read_text().lower() else "update")
     def newer(self): return [(x[2], x[3], x[4], 0, "opensuse") for x in ([y.strip() for y in l.split("|")] for l in out("zypper", "-q", "lu").splitlines()) if len(x) >= 6 and x[2] != "Name"]
 
 
@@ -209,7 +217,7 @@ class Plain:
     def wanted(self): return list(self.installed())
     def lone(self): return []
     def search(self, words): return [{"Repository": self.key, "Name": n, "Version": v, "Description": d, "URL": "", "Licenses": "", "down": 0, "size": 0} for n, v, d in self.shelf(words) if all(re.search(w, n + " " + d, re.I) for w in words)]
-    def offered(self, names): return [p for n in names for p in self.search(["^" + re.escape(n) + "( |$)"]) if p["Name"] == n]
+    def offered(self, names): l = {n: (v, d) for n, v, d in self.shelf(names)} if names else {}; return [{"Repository": self.key, "Name": n, "Version": l[n][0], "Description": l[n][1], "URL": "", "Licenses": "", "down": 0, "size": 0} for n in names if n in l]
     def every(self): return [p["Name"] for p in self.search([])]
     def fetch(self, names): return [(n, 0) for n in names]
     def stops(self, names): return []
@@ -289,7 +297,14 @@ class Solus(Plain):
         v = {m[1]: m[2] for d in Path("/var/lib/eopkg/package").glob("*") if (m := re.fullmatch(r"(.+)-(\d[^-]*)-\d+(?:-\d+-\w+)?", d.name))}
         return {n: (v.get(n, "1"), d) for n, d in self.rows(out("eopkg", "list-installed", "-N")).items()}
     def shelf(self, words): return [(n, "", d) for n, d in self.rows(out("eopkg", "list-available", "-N")).items()]
-    def owner(self, f): m = re.search(r"Package (\S+) has file", out("eopkg", "search-file", f)); return m[1] if m else ""
+    def owners(self, files):
+        got, left = [], {f.lstrip("/"): f for f in files}
+        for d in Path("/var/lib/eopkg/package").glob("*"):
+            m = re.fullmatch(r"(.+)-(\d[^-]*)-\d+(?:-\d+-\w+)?", d.name)
+            try: has = left.keys() & set(re.findall(r"<Path>([^<]+)</Path>", (d / "files.xml").read_text(errors="replace"))) if m else ()
+            except OSError: continue
+            got += [(left[x], m[1], m[2]) for x in has]
+        return got
     def newer(self): h = self.installed(); return [(n, h.get(n, "?"), "newer", 0, "solus") for n in self.rows(out("eopkg", "list-upgrades", "-N"))]
 
 

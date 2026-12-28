@@ -4,7 +4,7 @@ hyprland = hyprland,hyprland-guiutils
 quickshell = quickshell
 matugen = -
 starship - =
-hyprpolkitagent = =
+hyprpolkitagent = hyprpolkitagent,pkexec
 xdg-desktop-portal-hyprland = =
 qt6-multimedia qt6-qtmultimedia qml6-module-qtmultimedia
 qt6-multimedia-ffmpeg - -

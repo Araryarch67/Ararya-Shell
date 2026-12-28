@@ -33,8 +33,9 @@ class Stop(Exception): pass
 class Dirty(Stop): pass
 
 
+# only root can read a disk. Everybody else asks udev, which the lsblk of Alpine can not do, but the one from Nix can
 def run(*cmd, stdin=None):
-    r = subprocess.run(cmd, input=stdin, capture_output=True, text=True, env={"PATH": os.environ.get("ARARYA_PATH") or TOOLS, "LC_ALL": "C", **({"W": os.environ["W"]} if "ARARYA_PATH" in os.environ else {})})
+    r = subprocess.run(cmd, input=stdin, capture_output=True, text=True, env={"PATH": os.environ.get("ARARYA_PATH") or (f"{Path.home()}/.local/share/ararya/desktop/bin:" if os.geteuid() else "") + TOOLS, "LC_ALL": "C", **({"W": os.environ["W"]} if "ARARYA_PATH" in os.environ else {})})
     if r.returncode:
         said = [l.strip() for l in (r.stderr or r.stdout).splitlines() if l.strip() and "dmesg(1)" not in l]
         raise Stop(f"{cmd[0]}: {said[-1] if said else 'failed'}")

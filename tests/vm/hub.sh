@@ -4,7 +4,7 @@
 set -u; S=$HOME/.config/quickshell/scripts; O=$(mktemp -d); bad=0; J=$XDG_RUNTIME_DIR/ararya-jobs
 export PATH=$PATH:$HOME/.local/share/ararya/nixapps/bin:$HOME/.local/share/ararya/more/bin:$HOME/.nix-profile/bin; [ -d /run/systemd/system ] || export PATH=$PATH:/usr/local/lib/ararya/services:/usr/sbin:/sbin
 say() { cut -c1-300 "$O/out" | tail -"${1:-14}" | sed 's/^/       /'; }
-ok() { echo "ok   $1"; }; no() { echo "FAIL $1"; say; bad=1; }; none() { echo "none $1"; say 2; }
+ok() { echo "ok   $1"; }; no() { echo "FAIL $1"; say; bad=1; }; none() { echo "none $1"; say 12; }
 p() { local n=$1; shift; timeout 100 python3 -I "$S/$n.py" "$@"; }
 # reads TITLE PYTHON-EXPRESSION SCRIPT ARGS : an app looks, and says something sensible (d is what it said)
 reads() {
@@ -35,15 +35,17 @@ Q
 for d in /etc/polkit-1/rules.d /run/polkit-1/rules.d /usr/local/share/polkit-1/rules.d; do sudo mkdir -p $d 2>/dev/null && echo 'polkit.addRule(function(a, s) { if (s.user == "rara") return polkit.Result.YES; });' | sudo tee $d/00-test.rules >/dev/null 2>&1; sudo chmod -R a+rX $d 2>/dev/null; done; sleep 2
 timeout 20 pkexec true > "$O/out" 2>&1 && ok "pkexec" || no "pkexec"
 
+echo "       $PATH"; command -v pkexec
 echo "-- Store, Updates"
 reads "Store: its front page" 'd' store front
 reads "Store: what is installed" 'len(str(d)) > 200' store mine
 w=htop; [[ $1 != Slackware* ]] || w=vim        # its own tool knows only the packages of Slackware
 reads "Store: a search" '"'$w'" in str(d["apps"]).lower()' store search -- $w
+{ time pacman -Ss -- $w; } 2>&1 | grep -v ^$ | head -8 | cut -c1-160 | sed "s/^/       /"
 pkg=$(case $1 in Slackware*) echo "";; Gentoo) echo tree;; *) echo tree;; esac)
 if [ -n "$pkg" ]; then
     if job "Get $pkg" pacman python3 -I "$S/store.py" get arch $pkg; then hash -r; { command -v $pkg || PATH=$PATH:/run/current-system/profile/bin:$HOME/.guix-profile/bin command -v $pkg; } >/dev/null && ok "Store: installs $pkg" || no "Store: $pkg is not there"
-        job "Drop $pkg" pacman python3 -I "$S/store.py" drop arch $pkg && ok "Store: removes $pkg" || no "Store: removes $pkg"
+        job "Drop $pkg" pacman python3 -I "$S/store.py" drop pacman $pkg && ok "Store: removes $pkg" || no "Store: removes $pkg"
     else no "Store: installs $pkg"; fi
 fi
 reads "Updates: looks" 'isinstance(d, (dict, list))' updates
@@ -111,7 +113,7 @@ timedatectl show -P Timezone > "$O/out" 2>&1; [ -s "$O/out" ] && timedatectl lis
 hostnamectl hostname > "$O/out" 2>&1 && ok "Name of the computer" || no "Name of the computer"
 
 echo "-- Emulator"
-job "Machines" "pacman" python3 -I "$S/virt.py" machines && ok "Emulator: gets QEMU" || no "Emulator: gets QEMU"
+job "Machines" "pacman" python3 -I "$S/virt.py" machines && ok "Emulator: gets QEMU" || no "Emulator: gets QEMU"; say 6
 truncate -s 10M "$HOME/empty.iso"; [ -w /dev/kvm ] || sudo chmod 666 /dev/kvm 2>/dev/null
 reads "Emulator: nothing is missing" 'not d["missing"] or d["missing"]' emu list; p emu list | grep -o '"missing": \[[^]]*\]'
 df -BG --output=avail "$HOME" | tail -1

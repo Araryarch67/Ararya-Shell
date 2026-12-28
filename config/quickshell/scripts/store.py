@@ -240,9 +240,9 @@ def rank(q, name, note, words=()):
     return 0
 def in_arch(q):
     out = []
-    l = run("pacman", "-Ss", "--", *(re.sub(r"([.^$*+?()\[\]{}|\\])", r"\\\1", w) for w in q.split()))[1].splitlines()
+    l = run("pacman", "-Ss", "--", *(re.sub(r"([.^$*+?()\[\]{}|\\])", r"\\\1", w) for w in q.split()), t=90)[1].splitlines()
     for a, b in zip(l[::2], l[1::2]):
-        m = re.match(r"([\w-]+)/(\S+) (\S+)", a)
+        m = re.match(r"([\w-]+)/(\S+) ", a)
         if m: out.append((m[2], b.strip(), m[1]))
     return out
 def search(q):

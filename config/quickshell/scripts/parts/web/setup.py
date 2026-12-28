@@ -17,10 +17,12 @@ def fixed(): return os.path.realpath(ROOTDIR).startswith(("/nix/store", "/gnu/st
 
 def sockets():
     """Ports 80 and 443 belong to the system. A small helper of systemd hands them on, so the web server itself never needs more rights than you have."""
-    out = {}
+    out = {}; at = near(("systemctl", "lib/systemd/systemd-socket-proxyd"), "/usr/lib/systemd/systemd-socket-proxyd", "/lib/systemd/systemd-socket-proxyd")
+    # SELinux lets the helper listen on a few ports only, and goes by the program that a service starts
+    go = lambda b: f"/bin/sh -c 'exec {at} --exit-idle-time=5min 127.0.0.1:{b}'" if Path("/sys/fs/selinux/enforce").exists() else f"{at} --exit-idle-time=5min 127.0.0.1:{b}"
     for n, a, b in (("http", 80, HTTP), ("https", 443, HTTPS)):
         out[f"ararya-dev-{n}.socket"] = f"{MINE}\n[Unit]\nDescription=Ararya Dev: port {a}, only from this computer\n\n[Socket]\nListenStream=127.0.0.1:{a}\nListenStream=[::1]:{a}\n\n[Install]\nWantedBy=sockets.target\n"
-        out[f"ararya-dev-{n}.service"] = f"{MINE}\n[Unit]\nDescription=Ararya Dev: hands port {a} to {b}\nRequires=ararya-dev-{n}.socket\n\n[Service]\nExecStart={near(("systemctl", "lib/systemd/systemd-socket-proxyd"), "/usr/lib/systemd/systemd-socket-proxyd", "/lib/systemd/systemd-socket-proxyd")} --exit-idle-time=5min 127.0.0.1:{b}\nDynamicUser=yes\nPrivateTmp=yes\nProtectHome=yes\nNoNewPrivileges=yes\n"
+        out[f"ararya-dev-{n}.service"] = f"{MINE}\n[Unit]\nDescription=Ararya Dev: hands port {a} to {b}\nRequires=ararya-dev-{n}.socket\n\n[Service]\nExecStart={go(b)}\nDynamicUser=yes\nPrivateTmp=yes\nProtectHome=yes\nNoNewPrivileges=yes\n"
     return out
 
 def install(p):
