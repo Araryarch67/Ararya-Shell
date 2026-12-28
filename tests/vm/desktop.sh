@@ -50,7 +50,16 @@ t "sound" "$hy pactl info || wpctl status"
 t "the network" "$hy nmcli -t -f STATE general | grep -q connected || systemctl is-active -q systemd-networkd"
 in_ "bash -c '$hy hyprctl layers; hyprctl clients | head -12; echo \"-- shell\"; qs log | grep -E \"ERROR|WARN\" | sort | uniq -c | sort -rn | head -25; echo \"-- units\"; systemctl --failed --no-legend; systemctl --user --failed --no-legend; echo \"-- errors\"; sudo journalctl -b -p err --no-pager | tail -25; echo \"-- denied\"; sudo journalctl -b --no-pager | grep -i \"avc.*denied\" | tail -10; echo \"-- check-up\"; ~/.local/bin/ararya doctor < /dev/null'" > desktop.log 2>&1 || true
 cat desktop.log | cut -c1-260
-in_ 'cat ~/.cache/hyprland/*.txt 2>/dev/null | head -80; ls /run/user/*/hypr/* 2>/dev/null; cat $(ls -t /run/user/*/hypr/*/hyprland.log /tmp/run-*/hypr/*/hyprland.log 2>/dev/null | head -1) | tail -400' > hyprland.log 2>&1 || true
+in_ 'cat $(ls -t ~/.cache/hyprland/*.txt 2>/dev/null | head -1) /dev/null | head -400; ls -d /run/user/*/hypr/* 2>/dev/null | tail -3; cat $(ls -S /run/user/*/hypr/*/hyprland.log /tmp/run-*/hypr/*/hyprland.log 2>/dev/null | head -1) /dev/null | tail -400' > hyprland.log 2>&1 || true
+# it does not run: which way of using the screen would do?
+if ! grep -q "^ok" <(in_ "bash -c '$hy hyprctl version >/dev/null && echo ok'"); then
+    in_ 'sudo pkill start-hyprland; sudo pkill Hyprland; sleep 1; ls -la /dev/dri /run/opengl-driver/lib/gbm /run/opengl-driver/lib/dri 2>&1 | head -20; d=$HOME/.local/share/ararya/desktop
+        for v in A=1 AQ_NO_MODIFIERS=1 AQ_NO_ATOMIC=1 "AQ_NO_ATOMIC=1 AQ_NO_MODIFIERS=1" "AQ_NO_ATOMIC=1 AQ_NO_MODIFIERS=1 LIBGL_ALWAYS_SOFTWARE=1"; do
+            sudo rm -rf /tmp/try; sudo mkdir -m700 /tmp/try; sudo env HOME=/tmp/try XDG_RUNTIME_DIR=/tmp/try LIBSEAT_BACKEND=builtin PATH="$d/bin:$PATH" $v openvt -s -w -c 4 -- sh -c ". $d/share/ararya/env; timeout -s KILL 8 Hyprland --i-am-really-stupid > /tmp/try/out 2>&1; echo \"ended with \$?\" >> /tmp/try/out"
+            echo "== $v: $(sudo tail -1 /tmp/try/out)"; sudo sh -c "cat /tmp/try/hypr/*/hyprland.log" | grep -vE "keyword|DEBUG.*(Creating|registerPlugin)" | tail -60
+        done' > try.log 2>&1 || true
+    grep '^==' try.log
+fi
 in_ "bash -c '$hy hyprctl dispatch \"hl.dsp.exec_cmd([[kitty]])\"'" > out 2>&1 || true; sleep 8; shot 4-terminal
 # the apps, each on a screen of its own, to look at their colors, font and icons
 app() { in_ "bash -c '$hy hyprctl dispatch \"hl.dsp.focus({ workspace = $2 })\"; hyprctl dispatch \"hl.dsp.exec_cmd([[$3]])\"'" >> apps.log 2>&1 || true; sleep "${4:-12}"; shot "$1"; }
