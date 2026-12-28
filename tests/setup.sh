@@ -32,6 +32,8 @@ w=$1; shift; [[ " $* " != *" -q "* ]] || exec > /dev/null; u=(); for x in "$@"; 
 case $w in
 is-active) grep -qx "${u[0]}" "$W/on" && echo active || { echo inactive; exit 3; };;
 is-enabled) grep -qx "${u[0]}" "$W/on" && echo enabled || { echo disabled; exit 1; };;
+get-default) cat "$W/target" 2>/dev/null || echo graphical.target;;
+set-default) echo "${u[0]}" > "$W/target";;
 enable|start) printf '%s\n' "${u[@]}" >> "$W/on";;
 disable) for x in "${u[@]}"; do sed -i "/^$x\$/d" "$W/on"; done;;
 esac
@@ -73,7 +75,9 @@ rm "$ARARYA_SDDM/etc/sddm.conf"; : > "$W/on"; setup --ready || no "setup"
 n=$(sed -n 's/^Current=//p' "$ARARYA_SDDM/etc/sddm.conf.d/theme.conf"); [ -n "$n" ] && [ -s "$ARARYA_SDDM/usr/share/sddm/themes/$n/Main.qml" ] && ok "a new login screen comes with a theme" || no "no theme"
 home three; setup --ready || no "setup"
 sddm && grep -q "set-default graphical.target" "$W/log" && ! grep -qE "enable --now sddm|start sddm" "$W/log" && ok "the login screen opens at the next start, not now" || no "no login screen"
-home three; echo greetd > "$W/on"; setup --ready || no "setup"
+home three; printf 'sddm\ndisplay-manager\n' > "$W/on"; echo multi-user.target > "$W/target"; echo "sddm 1-1" >> "$W/pkgs"; setup --ready || no "setup"
+[ "$(cat "$W/target")" = graphical.target ] && ok "a login screen that is on but never opens is repaired" || no "still starts as text"
+rm "$W/target"; home three; echo greetd > "$W/on"; setup --ready || no "setup"
 ! sddm && ok "another login screen stays" || no "two login screens"
 home three; echo '[ "$(tty)" != /dev/tty1 ] || exec start-hyprland' > "$HOME/.zprofile"; setup --ready || no "setup"
 ! sddm && ok "so does Hyprland from the console" || no "took over the console"

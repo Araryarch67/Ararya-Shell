@@ -251,6 +251,8 @@ if { [ -n "$getpkg${ARARYA_SETUP:-}" ] || [ "$ready" = yes ]; } && [ "$ready" !=
         fi
         if [ "$ready" = yes ]; then step 71 Plugging everything in; say "Turning on what is missing"; ARARYA_ROOT="sudo${room:+ -n}" care ready || true; fi
     fi
+    # Fedora and Debian turn on a new login screen themselves: then it was not in the list, and has no theme yet
+    case " ${lacks[*]:-} " in *" sddm "*) ! greeter || python3 -I "$here/config/quickshell/scripts/qylock.py" first >/dev/null 2>&1 || echo "   The login screen has its plain look for now. Themes are in Settings, Lock and login";; esac
 fi
 
 # what we installed last time: checksum and file

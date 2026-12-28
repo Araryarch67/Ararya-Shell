@@ -274,7 +274,10 @@ def by_hand():
     return any(re.search(r"^[^#\n]*\b(start-hyprland|Hyprland|hyprland\.desktop|uwsm start)\b", read(f), re.M) for f in files)
 @check("System", "Login screen")
 def login():
-    if any(system(u, "is-enabled") in ("enabled", "alias") for u in GREETERS): return True, "It opens when the computer starts"
+    if any(system(u, "is-enabled") in ("enabled", "alias") for u in GREETERS):
+        # Fedora turns SDDM on by itself, but a system without a desktop still starts as text
+        if system("sddm", "is-enabled") != "enabled" or by_hand() or run("systemctl", "get-default")[1].strip() != "multi-user.target": return True, "It opens when the computer starts"
+        return None, "SDDM is on, but the computer starts as text and never opens it"
     if by_hand(): return True, "Hyprland starts from the console"
     note = "The computer starts with a console. There Hyprland starts with: " + ("ararya-session" if os.path.exists("/usr/local/bin/ararya-session") else "start-hyprland")
     return (None, note) if has("sddm") else (None, note, "sddm")
