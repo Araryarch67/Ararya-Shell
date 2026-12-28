@@ -1,6 +1,8 @@
 # Changes
 
-## Next
+## 1.16.1
+
+- **Every app passes on openSUSE** now, which makes 11 of the 14 tested systems. Still open: MariaDB in Ararya Dev and OpenVPN on Ubuntu, VPNs on Gentoo, and Ararya Dev on Guix System.
 
 ### Fixed
 - Wi-Fi and internet was empty where another program holds the connection, as on Gentoo. It now says so, with a button that turns NetworkManager on.
@@ -8,6 +10,7 @@
 - The fastest server on Ubuntu is also looked for in your country, not only where Ubuntu suggests.
 - Ararya Dev: sites at port 80 on openSUSE, and the setup on Guix System.
 - DNS works on systems without getent.
+- OpenVPN has been tested with a real server, on Fedora. It says when the name or the password is wrong.
 
 ## 1.16.0
 
