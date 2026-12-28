@@ -30,7 +30,7 @@ AppWindow {
                     Column {
                         x: 22; anchors.verticalCenter: parent.verticalCenter; spacing: 3
                         Label { text: Phone.missing ? "KDE Connect is not installed" : "Connect phones"; font.pixelSize: Theme.px(14) }
-                        Label { color: Theme.dim; font.pixelSize: Theme.px(12); text: Phone.missing ? "It is a small package from Arch" : "Devices on the same network can see this computer. Only paired ones can do anything" }
+                        Label { color: Theme.dim; font.pixelSize: Theme.px(12); text: Phone.missing ? `It is a small package from ${Updates.distro}` : "Devices on the same network can see this computer. Only paired ones can do anything" }
                     }
                     Toggle { visible: !Phone.missing; anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter } on: Phone.on; onToggled: Phone.set(!Phone.on) }
                     Btn { visible: Phone.missing; anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } main: true; icon: "download"; word: "Install"; onClicked: Jobs.install("KDE Connect", ["kdeconnect", "sshfs"]) }

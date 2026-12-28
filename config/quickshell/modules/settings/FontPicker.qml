@@ -23,7 +23,7 @@ Column {
         });
     }
     // fonts worth offering even before they are installed; patched fonts carry a shortened name
-    readonly property var extras: [{ name: "Annotation Mono", family: "AnnotationM Nerd Font", pack: "ttf-annotationmono-nerd", note: "Handwritten, 5 MB from the Arch repositories" }]
+    readonly property var extras: [{ name: "Annotation Mono", family: "AnnotationM Nerd Font", pack: "ttf-annotationmono-nerd", file: "AnnotationMono", note: Updates.arch ? "Handwritten, 5 MB from the Arch repositories" : "Handwritten, from Nerd Fonts on GitHub" }]
     readonly property var missing: extras.filter(e => all.indexOf(e.family) < 0)
     property var arrived: []         // installed since the shell started
     function nice(f) { return f.replace(/^AnnotationM (?=Nerd)/, "Annotation Mono "); }
@@ -75,7 +75,7 @@ Column {
                 anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter }
                 icon: offer.here ? "refresh" : "download"; word: offer.here ? "Restart" : "Install"
                 onClicked: {
-                    if (!offer.here) { Jobs.install("Font " + offer.modelData.name, [offer.modelData.pack]); return; }
+                    if (!offer.here) { if (Updates.arch) Jobs.install("Font " + offer.modelData.name, [offer.modelData.pack]); else Quickshell.execDetached(["python3", "-I", Quickshell.shellPath("scripts/fonts.py"), "patched", offer.modelData.file]); return; }
                     Config.s[root.key] = offer.modelData.family;
                     Quickshell.execDetached(["sh", "-c", 'sleep 1; exec bash "$1"', "sh", Quickshell.shellPath("scripts/restart.sh")]);
                 }

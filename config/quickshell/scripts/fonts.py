@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Fonts for Ararya Fonts: list | install FILE... | choose | remove FAMILY | catalog | get FAMILY | peeks | nerd | default ROLE FAMILY | defaults"""
-import concurrent.futures, gzip, hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request, zipfile
+"""Fonts for Ararya Fonts: list | install FILE... | choose | remove FAMILY | catalog | get FAMILY | peeks | nerd | patched NAME | default ROLE FAMILY | defaults"""
+import concurrent.futures, gzip, hashlib, io, json, os, re, shutil, struct, subprocess, sys, tarfile, tempfile, threading, time, urllib.parse, urllib.request, zipfile
 from pathlib import Path
 
 HOME = Path.home()
@@ -34,7 +34,7 @@ def fetch(url, limit=BIG, tries=2):
                     raise Bad("The file is too large")
                 return gzip.decompress(data) if r.headers.get("Content-Encoding") == "gzip" else data
         except urllib.error.HTTPError as e:
-            raise Bad("Not found on Google Fonts" if e.code in (400, 404) else f"Google Fonts answered {e.code}")
+            raise Bad(("Not found on " if e.code in (400, 404) else f"{e.code} from ") + ("Google Fonts" if "google" in url else "GitHub" if "github" in url else "the website"))
         except OSError:
             if n + 1 == tries:
                 raise Bad("No answer. Check the internet connection")
@@ -247,8 +247,37 @@ def peeks():
             if line.strip(): pool.submit(one, line.strip())
 
 
-# ---- fonts with icons, from the Arch repositories
+# ---- fonts with icons, from the Arch repositories, or from their makers on another distribution
+NERD = os.environ.get("ARARYA_NERD_WEB", "https://github.com/ryanoasis/nerd-fonts/releases/latest/download")
+NERDS = os.environ.get("ARARYA_NERD_LIST", "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/master/bin/scripts/lib/fonts.json")
+
+
+def makers():
+    f = CACHE / "nerd.json"
+    if not f.exists() or time.time() - f.stat().st_mtime > 7 * 86400:
+        try: new = [{"family": x["unpatchedName"], "file": x["folderName"], "note": x["description"]} for x in json.loads(fetch(NERDS))["fonts"] if "Symbols" not in x["folderName"]]
+        except (Bad, ValueError, KeyError):
+            if not f.exists(): raise
+        else: CACHE.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(new))
+    return [{**x, "have": (MINE / f"Nerd {x['file']}").is_dir()} for x in sorted(json.loads(f.read_text()), key=lambda x: x["family"].lower())]
+
+
+def patched(name):
+    if not re.fullmatch(r"[\w-]+", name): raise Bad("Not a font")
+    with tempfile.TemporaryDirectory() as tmp, tarfile.open(fileobj=io.BytesIO(fetch(f"{NERD}/{name}.tar.xz", 400_000_000)), mode="r:xz") as t:
+        files, total = [], 0
+        for m in t:
+            at = os.path.basename(m.name); total += m.size
+            if total > 1_500_000_000 or m.size > BIG: raise Bad("This archive is too large for fonts")
+            if m.isreg() and at.lower().endswith(KINDS) and not at.startswith("."): (Path(tmp) / at).write_bytes(t.extractfile(m).read()); files.append(Path(tmp) / at)
+        # each comes three times, with icons of another width. The usual one is enough
+        names = place([f for f in files if "NerdFont-" in f.name] or files, f"Nerd {name}")
+    refresh()
+    return {"families": names}
+
+
 def nerd():
+    if not Path("/etc/pacman.conf").exists() or "ARARYA_NERD_WEB" in os.environ: return makers()
     have = set(run("pacman", "-Qq").stdout.split())
     names = [x for x in run("pacman", "-Slq", "extra").stdout.split() if re.fullmatch(r"(ttf|otf)-[\w-]*nerd[\w-]*", x) and "symbols" not in x]
     out = []
@@ -326,9 +355,9 @@ def main():
     what, *a = sys.argv[1:] or ["list"]
     try:
         if what == "peeks": return peeks()
-        r = {"list": listing, "install": lambda: install(a), "choose": choose, "remove": lambda: remove(a[0]), "catalog": catalog, "get": lambda: get(a[0]), "nerd": nerd,
+        r = {"list": listing, "install": lambda: install(a), "choose": choose, "remove": lambda: remove(a[0]), "catalog": catalog, "get": lambda: get(a[0]), "nerd": nerd, "patched": lambda: patched(a[0]),
              "default": lambda: default(a[0], a[1] if len(a) > 1 else ""), "defaults": defaults}[what]()
-    except (Bad, OSError, ValueError, KeyError, zipfile.BadZipFile) as e:
+    except (Bad, OSError, ValueError, KeyError, zipfile.BadZipFile, tarfile.TarError) as e:
         r = {"error": str(e) if isinstance(e, Bad) else f"That did not work: {e}"}
     print(json.dumps(r))
 

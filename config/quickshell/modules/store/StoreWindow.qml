@@ -170,7 +170,7 @@ AppWindow {
                     id: all
                     width: parent.width; spacing: 18
                     Note { visible: win.trouble !== ""; tone: Theme.critical; icon: "cloud_off"; words: win.trouble; Btn { word: "Try again"; onClicked: win.kind ? rack.go("kind", win.kind) : front.go("front") } }
-                    Note { visible: (win.home?.age ?? 0) > 13; icon: "deployed_code_update"; words: `The list of packages is ${win.home?.age} days old. Update first, or an app from Arch may not be found`; Btn { word: "Updates"; onClicked: { Shell.updatesPage = 0; Shell.updates = true; } } }
+                    Note { visible: (win.home?.age ?? 0) > 13; icon: "deployed_code_update"; words: `The list of packages is ${win.home?.age} days old. Update first, or some apps may not be found`; Btn { word: "Updates"; onClicked: { Shell.updatesPage = 0; Shell.updates = true; } } }
                     Column {
                         visible: win.q !== ""; width: parent.width; spacing: 14
                         Note { visible: !!win.found?.hint; icon: "swap_horiz"; words: win.found?.hint ?? "" }
@@ -309,7 +309,7 @@ AppWindow {
                             x: 18; width: parent.width - 36; anchors.verticalCenter: parent.verticalCenter; spacing: 4
                             Item {
                                 width: parent.width; height: 20
-                                Label { bold: true; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Theme.px(14); color: way.on && ways.n > 1 ? Theme.accent : Theme.text; text: ({ arch: "From Arch", flatpak: "From Flathub", aur: "From the AUR", own: "From GitHub" })[way.modelData.from] }
+                                Label { bold: true; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Theme.px(14); color: way.on && ways.n > 1 ? Theme.accent : Theme.text; text: ({ arch: "From " + Updates.distro, flatpak: "From Flathub", aur: "From the AUR", own: "From GitHub" })[way.modelData.from] }
                                 Label { anchors { right: parent.right; verticalCenter: parent.verticalCenter } font.pixelSize: Theme.px(12); color: way.modelData.have ? Theme.accent : Theme.dim; text: way.modelData.have ? "Installed" : way.index === 0 && ways.n > 1 ? "Suggested" : "" }
                             }
                             Label { width: parent.width; elide: Text.ElideRight; color: Theme.variant; font.pixelSize: Theme.px(12); text: way.modelData.id + (way.modelData.version ? "  " + way.modelData.version : "") }

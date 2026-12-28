@@ -6,6 +6,7 @@
 - **The apps on other distributions**: a test now installs the shell on whole machines with 14 systems, opens every window, and uses the apps: installs and removes a package, makes a partition, backs up a file and gives it back, runs a PHP site with a database, sets up printing and shared folders, and restarts.
 - **Systems without systemd** (Void, Alpine, Slackware, Guix System, Gentoo with OpenRC): the shell brings a small stand-in, which only the shell sees. Restart and shut down, Backup, Disks, the equalizer, and the servers and timers of Ararya Dev need it.
 - **Ararya Dev and Ararya Emulator**: what a distribution lacks comes from Nix, where the installer brought that.
+- **Ararya Fonts** gets coding fonts with icons on every distribution, straight from Nerd Fonts where there are no packages of them.
 - The README is short. Details moved to `docs/install.md` and `docs/manual.md`.
 
 ### Fixed

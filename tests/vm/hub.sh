@@ -49,6 +49,8 @@ reads "Updates: looks" 'isinstance(d, (dict, list))' updates
 echo "-- looking"
 reads "Fonts: list" 'len(str(d)) > 300' fonts list
 reads "Fonts: the catalog" 'len(str(d)) > 1000' fonts catalog
+reads "Fonts: coding fonts" 'len(d) > 20' fonts nerd
+p fonts patched 0xProto > "$O/out" 2>&1; fc-list | grep -qi 0xproto && ok "Fonts: gets a coding font" || no "Fonts: gets a coding font"
 f=$(p fonts get "Pacifico" 2>&1 | tail -1); echo "$f" > "$O/out"; fc-list | grep -qi pacifico && ok "Fonts: gets one" || no "Fonts: gets one"
 timeout 6 python3 -I "$S/procs.py" > "$O/out" 2>&1; head -1 "$O/out" | python3 -Ic 'import json,sys; assert json.loads(sys.stdin.readline())' 2>/dev/null && ok "Monitor" || no "Monitor"
 reads "Game" 'isinstance(d, dict) and "error" not in d' game state

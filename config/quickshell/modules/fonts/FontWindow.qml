@@ -15,7 +15,7 @@ AppWindow {
     onQuit: Shell.fonts = false
     property var fonts: []
     property var shelf: []               // Google Fonts
-    property var coding: []              // Nerd Fonts in the Arch repositories
+    property var coding: []              // Nerd Fonts, from the Arch repositories or their makers
     property var defaults: ({})
     property var looks: ({})             // family: small preview
     property string trouble: ""
@@ -37,7 +37,7 @@ AppWindow {
     Process { id: list; running: true; command: ["python3", "-I", win.script, "list"]; stdout: StdioCollector { onStreamFinished: { try { const d = JSON.parse(text); if (Array.isArray(d)) { win.fonts = d; if (win.open) win.open = d.find(f => f.family === win.open.family) ?? null; } } catch (e) {} } } }
     Process { id: uses_; running: true; command: ["python3", "-I", win.script, "defaults"]; stdout: StdioCollector { onStreamFinished: { try { win.defaults = JSON.parse(text); } catch (e) {} } } }
     Process { id: book; command: ["python3", "-I", win.script, "catalog"]; stdout: StdioCollector { onStreamFinished: { try { const d = JSON.parse(text); if (Array.isArray(d)) { win.shelf = d; win.trouble = ""; } else win.trouble = d.error; } catch (e) {} } } }
-    Process { id: nerds; command: ["python3", "-I", win.script, "nerd"]; stdout: StdioCollector { onStreamFinished: { try { win.coding = JSON.parse(text); } catch (e) {} } } }
+    Process { id: nerds; command: ["python3", "-I", win.script, "nerd"]; stdout: StdioCollector { onStreamFinished: { try { const d = JSON.parse(text); if (Array.isArray(d)) win.coding = d; } catch (e) {} } } }
     Process {
         id: work
         property string what
@@ -50,7 +50,7 @@ AppWindow {
                 const n = r.families ?? [];
                 if (r.sans) win.defaults = r;
                 win.news = n.length === 0 ? "" : work.what === "remove" ? `${n[0]} is in the trash. You can take it back from there.` : n.length === 1 ? `${n[0]} is in the type case. New windows can use it.` : `${n.length} families added.`;
-                list.running = true; uses_.running = true;
+                list.running = true; uses_.running = true; if (work.what === "patched") nerds.running = true;
             }
         }
     }
@@ -271,9 +271,10 @@ AppWindow {
                     delegate: Rectangle {
                         id: item
                         required property var modelData
-                        readonly property bool pack: !!modelData.pack
+                        readonly property bool pack: !!modelData.pack || web
+                        readonly property bool web: !!modelData.file        // from the makers, where the distribution has no packages of them
                         readonly property var look: win.looks[modelData.family] ?? null
-                        readonly property bool here: pack ? modelData.have || win.fonts.some(f => f.packs.includes(modelData.pack)) : !!win.have[modelData.family]
+                        readonly property bool here: pack ? modelData.have || !web && win.fonts.some(f => f.packs.includes(modelData.pack)) : !!win.have[modelData.family]
                         width: ListView.view?.width ?? 0; height: 88; radius: 22; color: Theme.card
                         Component.onCompleted: if (!pack) win.want(modelData.family)
                         FontLoader { id: peeked; source: item.look?.path ? Files.url(item.look.path) : "" }
@@ -284,12 +285,12 @@ AppWindow {
                             opacity: item.pack || item.look ? 1 : 0.25
                             Behavior on opacity { Anim { type: Anim.Effects } }
                         }
-                        Label { x: 22; anchors { bottom: parent.bottom; bottomMargin: 12 } width: parent.width - 200; elide: Text.ElideRight; color: Theme.dim; font.pixelSize: Theme.px(12); text: (item.pack ? [item.modelData.pack, win.human(item.modelData.size)] : [item.modelData.family, item.modelData.styles + (item.modelData.styles === 1 ? " style" : " styles"), "by " + item.modelData.by]).join("  \u00b7  ") }
+                        Label { x: 22; anchors { bottom: parent.bottom; bottomMargin: 12 } width: parent.width - 200; elide: Text.ElideRight; color: Theme.dim; font.pixelSize: Theme.px(12); text: (item.web ? [item.modelData.note] : item.pack ? [item.modelData.pack, win.human(item.modelData.size)] : [item.modelData.family, item.modelData.styles + (item.modelData.styles === 1 ? " style" : " styles"), "by " + item.modelData.by]).join("  \u00b7  ") }
                         Btn {
                             anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
                             enabled: !item.here && !work.running
                             main: !item.here; icon: item.here ? "check" : win.busy === item.modelData.family ? "hourglass_top" : "download"; word: item.here ? "Installed" : win.busy === item.modelData.family ? "Getting it" : "Install"
-                            onClicked: if (item.pack) Jobs.install(item.modelData.family, [item.modelData.pack]); else win.run(item.modelData.family, "get", item.modelData.family)
+                            onClicked: if (item.web) win.run(item.modelData.family, "patched", item.modelData.file); else if (item.pack) Jobs.install(item.modelData.family, [item.modelData.pack]); else win.run(item.modelData.family, "get", item.modelData.family)
                         }
                     }
                 }
