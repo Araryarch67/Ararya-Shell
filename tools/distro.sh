@@ -139,6 +139,15 @@ nixos() {
 
 # ---- everything else: programs from Nix
 nixdesk="$data/ararya/desktop"
+# fromnix WHAT FOLDER : a bad connection breaks 3 GB more than once. What is already here stays, so every try gets further
+fromnix() {
+    local try
+    for try in 1 2 3 4; do
+        ! nix-build "$here/tools/nix" -A "$1" -o "$2" || return 0
+        [ $try = 4 ] || { echo "   That broke off. It goes on where it stopped, try $((try + 1)) of 4"; sleep "${ARARYA_WAIT:-15}"; }
+    done
+    return 1
+}
 withnix() {
     if ! have nix-build && [ -e "$HOME/.nix-profile/etc/profile.d/nix.sh" ]; then set +u; . "$HOME/.nix-profile/etc/profile.d/nix.sh"; set -u; fi
     if ! have nix-build; then
@@ -149,8 +158,8 @@ withnix() {
     have nix-build || { echo "Nix could not be installed. Read the lines above."; return 1; }
     say "Getting the programs. That is about 3 GB the first time"
     mkdir -p "$data/ararya"
-    nix-build "$here/tools/nix" -A desktop -o "$nixdesk" && nix-build "$here/tools/nix" -A gl -o "$data/ararya/gl" || { echo "Nix could not get the programs. Read the lines above, and run this again: it goes on where it stopped."; return 1; }
-    [ -z "$apps" ] || have firefox || nix-build "$here/tools/nix" -A apps -o "$data/ararya/apps" || true
+    fromnix desktop "$nixdesk" && fromnix gl "$data/ararya/gl" || { echo "Nix could not get the programs. Read the lines above, and run this again: it goes on where it stopped."; return 1; }
+    [ -z "$apps" ] || have firefox || fromnix apps "$data/ararya/apps" || true
     sudo mkdir -p "$etc/ararya"; sudo cp "$nixdesk/share/ararya/packages" "$etc/ararya/packages"
     mkdir -p "$data/fonts" "$data/dbus-1/services"; ln -sfn "$nixdesk/share/fonts" "$data/fonts/ararya"
     export PATH="$nixdesk/bin:$PATH:$data/ararya/apps/bin"; hash -r

@@ -14,6 +14,7 @@
 - Ubuntu: the login screen starts, and shows our theme instead of the one that comes with it. Debian and Ubuntu start with a wallpaper.
 - Firefox and GTK apps are dark, with the right font, also when Ararya Shell was installed from a console.
 - The check-up understands systems without systemd, and programs from Nix.
+- Programs from Nix: when the connection breaks, the installation goes on where it stopped, up to four times.
 - Programs from Nix: VLC opens its window, file dialogs and screen sharing work on Rocky Linux and openSUSE, and Firefox follows the colors.
 - Programs from Nix: the lock screen accepts your password on every distribution. On openSUSE and Solus it could not check it.
 - Hyprland starts on Linux 5.15, such as Slackware 15.0, in a virtual machine without 3D.

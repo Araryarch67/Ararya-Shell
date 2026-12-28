@@ -78,6 +78,10 @@ grep -q "nix-build.*-A desktop" "$T/log" && [ -x "$T/local/bin/ararya-session" ]
 sh -n "$T/local/bin/ararya-session" && sh -n "$T/local/lib/ararya/boot" && ok "what starts it can be read" || no "syntax"
 : > "$T/log"; ARARYA_UPDATE=1 bash "$here/install.sh" < /dev/null > "$T/out" 2>&1 || no "an update"; ! grep -q nix-build "$T/log" && ok "an update of the shell does not fetch them again" || no "fetched again"
 
+cp "$T/bin/nix-build" "$T/nb"; f nix-build 'echo x >> "$T/tries"; [ "$(wc -l < "$T/tries")" -ge 3 ] || exit 1; exec bash "$T/nb" "$@"'
+rm -f "$T/tries"; ARARYA_WAIT=0 bash "$here/install.sh" --yes < /dev/null > "$T/out" 2>&1 && grep -q "try 3 of 4" "$T/out" && ok "a broken connection does not end the installation" || no "a broken connection"
+mv "$T/nb" "$T/bin/nix-build"
+
 echo "== Linux From Scratch"
 start $'ID=lfs\nNAME="Linux From Scratch"'; rm "$T"/bin/xbps-*; hash -r
 ARARYA_ROOTDIR=$T/empty bash "$here/install.sh" --yes < /dev/null > "$T/out" 2>&1 && no "went on without a foundation" || { grep -q "Install these, then run this again" "$T/out" && grep -q "Linux-PAM" "$T/out" && [ ! -e "$HOME/.config/quickshell" ] && ok "says by name what is missing, and changes nothing in your home folder" || no "foundation"; }
