@@ -11,7 +11,7 @@ jobs:
     outputs: { list: "${{ steps.l.outputs.list }}" }
     steps:
       - uses: actions/checkout@v5
-      - { id: l, env: { W: "${{ inputs.which }}" }, run: 'w=${W:-$(cat tests/vm/which)}; echo "list=$(printf "%s\n" $w | jq -Rnc "[inputs]")" >> "$GITHUB_OUTPUT"' }
+      - { id: l, env: { W: "${{ inputs.which }}", M: "${{ github.event.head_commit.message }}" }, run: 'w=${W:-$(sed -n "s/^Machines: //p" <<< "$M")}; w=${w:-$(cat tests/vm/which)}; echo "list=$(printf "%s\n" $w | jq -Rnc "[inputs]")" >> "$GITHUB_OUTPUT"' }
   desktop:
     needs: which
     runs-on: ubuntu-latest

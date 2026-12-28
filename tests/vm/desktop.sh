@@ -34,7 +34,7 @@ echo "== restart"; was=$(in_ cat /proc/sys/kernel/random/boot_id); in_ sudo rebo
 for _ in $(seq 70); do now=$(in_ cat /proc/sys/kernel/random/boot_id || true); [ -n "$now" ] && [ "$now" != "$was" ] && break; sleep 3; done
 sleep 25; shot 1-login
 if in_ 'pgrep -x "sddm|gdm|gdm3|lightdm|slim" >/dev/null'; then echo "It has a login screen"; keys guest; sleep 1; shot 2-password; keys $'\n'
-else echo "It has a console"; keys $'\n'; sleep 2; keys $'rara\n'; sleep 3; keys $'guest\n'; sleep 4; keys "$(in_ 'command -v ararya-session >/dev/null || test -x /usr/local/bin/ararya-session' && echo ararya-session || echo start-hyprland)"; shot 2-console; keys $'\n'; fi
+else echo "It has a console"; keys $'\n'; sleep 2; keys $'rara\n'; sleep 3; keys $'guest\n'; sleep 4; keys "$(in_ 'command -v ararya-session >/dev/null || test -x /usr/local/bin/ararya-session' && if [ "$name" = Guix ]; then echo /usr/local/bin/ararya-session; else echo ararya-session; fi || echo start-hyprland)"; shot 2-console; keys $'\n'; fi
 sleep 40; shot 3-desktop
 bad=0; t() { if in_ "bash -c '${*:2}'" > out 2>&1; then echo "ok   $1"; else echo "FAIL $1"; head -20 out | cut -c1-300; bad=1; fi; }
 hy='export PATH=$HOME/.local/share/ararya/desktop/bin:/usr/local/bin:$PATH; p=$(pgrep -o -x "qs|quickshell|.quickshell-wra"); while IFS= read -r -d "" e; do case $e in XDG_RUNTIME_DIR=*|HYPRLAND_INSTANCE_SIGNATURE=*|DBUS_SESSION_BUS_ADDRESS=*|WAYLAND_DISPLAY=*) export "$e";; esac; done < /proc/$p/environ; : ${XDG_RUNTIME_DIR:=/run/user/$(id -u)}; export XDG_RUNTIME_DIR HYPRLAND_INSTANCE_SIGNATURE=$(ls -t $XDG_RUNTIME_DIR/hypr | head -1);'

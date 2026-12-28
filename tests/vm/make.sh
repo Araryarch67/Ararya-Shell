@@ -91,6 +91,7 @@ N
   (sudoers-file (plain-file "sudoers" "root ALL=(ALL) ALL\n%wheel ALL=(ALL) NOPASSWD: ALL\n"))
   (packages (append (list curl python xz tar) %base-packages))
   (services (append (list (service nix-service-type) (service bluetooth-service-type)
+      (simple-service 'ararya activation-service-type #~(system "[ ! -x /usr/local/lib/ararya/boot ] || /usr/local/lib/ararya/boot"))
       (service openssh-service-type (openssh-configuration (authorized-keys \`(("rara" ,(local-file "$PWD/key.pub")))))))
     (modify-services %desktop-services (delete gdm-service-type)))))
 G

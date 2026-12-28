@@ -81,6 +81,7 @@ videos=(firefox vlc)      # the browser on Super+B, and the player
 machines=(qemu-system-x86 qemu-ui-gtk qemu-ui-opengl qemu-audio-pipewire qemu-hw-display-virtio-vga qemu-hw-display-virtio-vga-gl qemu-hw-display-virtio-gpu qemu-hw-display-virtio-gpu-gl qemu-hw-usb-host edk2-ovmf swtpm)
 
 [ "$EUID" -ne 0 ] || { asroot; exit 1; }
+path0=$PATH      # before this adds to it
 window="" getpkg=1 ready="" emulator="" apps=1 fox=1 vim=auto pickcolor="" walls=() room="" yes="" plain=""
 if [ $# -eq 0 ] && [ -t 0 ] && [ -t 1 ] && [ -z "${ARARYA_UPDATE:-}" ]; then window=auto; fi
 names() { sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' "$here/config/quickshell/config/palettes.json"; }      # an empty Arch has no Python yet
@@ -125,7 +126,7 @@ greeter() { systemctl is-enabled -q display-manager 2>/dev/null; }
 next() {
     if systemctl is-active -q display-manager 2>/dev/null; then echo "Log out and choose Hyprland."
     elif greeter; then echo "Restart the computer, and log in to Hyprland."
-    elif [ "$way" = nix ]; then echo "Choose Ararya Shell on the login screen. Without one, log in on the console and start it with: ararya-session"
+    elif [ "$way" = nix ]; then echo "Choose Ararya Shell on the login screen. Without one, log in on the console and start it with: $(case ":$path0:" in *:/usr/local/bin:*) ;; *) echo /usr/local/bin/;; esac)ararya-session"
     else echo "Log in on the console and start it with: start-hyprland"; fi
 }
 care() { python3 -I "$here/config/quickshell/scripts/checkup.py" "$@"; }

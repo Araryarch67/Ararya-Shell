@@ -191,6 +191,7 @@ drivers() {
     sudo tee "$local_/lib/ararya/boot" >/dev/null <<B
 #!/bin/sh
 # Written by the installer of Ararya Shell: where programs from Nix look for drivers and for the check of your password
+PATH=\$PATH:/usr/bin:/bin:/run/current-system/profile/bin
 mkdir -p /run/wrappers/bin
 ln -sfn "$(readlink -f "$data/ararya/gl")" /run/opengl-driver
 for f in /run/privileged/bin/unix_chkpwd /usr/sbin/unix_chkpwd /sbin/unix_chkpwd /usr/bin/unix_chkpwd /usr/lib/security/unix_chkpwd; do [ ! -x \$f ] || { ln -sfn \$f /run/wrappers/bin/unix_chkpwd; break; }; done
@@ -202,6 +203,8 @@ B
         sudo systemctl daemon-reload; sudo systemctl enable ararya-boot >/dev/null 2>&1
     elif have rc-update; then sudo mkdir -p /etc/local.d; sudo ln -sfn "$local_/lib/ararya/boot" /etc/local.d/ararya.start; sudo rc-update add local default >/dev/null 2>&1 || true
     else
+        # Guix System runs it when config.scm has the line that the README names
+        [ "$(osid)" != guix ] || return 0
         for u in /etc/rc.local /etc/rc.d/rc.local none; do
             [ $u != none ] || { echo "   Let your system run $local_/lib/ararya/boot at every start: the desktop needs it for the drivers."; break; }
             [ -e $u ] || continue; grep -q ararya/boot $u || echo "$local_/lib/ararya/boot" | sudo tee -a $u >/dev/null; sudo chmod +x $u; break
@@ -235,6 +238,8 @@ export XDG_CONFIG_DIRS="${XDG_CONFIG_DIRS:-/etc/xdg}:$d/etc/xdg" XDG_CURRENT_DES
 . "$d/share/ararya/env"
 [ ! -e "$d/lib/locale/locale-archive" ] || export LOCALE_ARCHIVE="$d/lib/locale/locale-archive"
 [ -e /etc/ssl/certs/ca-certificates.crt ] || export SSL_CERT_FILE="$d/etc/ssl/certs/ca-bundle.crt" NIX_SSL_CERT_FILE="$d/etc/ssl/certs/ca-bundle.crt"
+# the system did not run this at its start: Guix System without the line for it in config.scm
+[ -e /run/opengl-driver ] || [ ! -t 0 ] || sudo /usr/local/lib/ararya/boot
 start=start-hyprland; command -v $start >/dev/null || start=Hyprland
 if [ -z "${XDG_RUNTIME_DIR:-}" ]; then XDG_RUNTIME_DIR=/tmp/run-$(id -u); mkdir -pm700 "$XDG_RUNTIME_DIR"; [ -O "$XDG_RUNTIME_DIR" ] || exit 1; export XDG_RUNTIME_DIR; fi
 [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || exec dbus-run-session --config-file="$d/share/dbus-1/session.conf" -- $start
@@ -284,7 +289,7 @@ distro() {
     way=nix
     if [ "$(osid)" = guix ] && ! have nix-build && [ ! -d /nix ]; then
         say "Guix System is described in its config.scm, which this installer does not touch. Add to its services, then run guix system reconfigure and this again:"
-        printf '   %s\n' "(service nix-service-type)" "(service bluetooth-service-type)" "%desktop-services already has NetworkManager, elogind, polkit and UPower"
+        printf '   %s\n' "(service nix-service-type)" "(service bluetooth-service-type)" "(simple-service 'ararya activation-service-type #~(system \"[ ! -x /usr/local/lib/ararya/boot ] || /usr/local/lib/ararya/boot\"))" "%desktop-services already has NetworkManager, elogind, polkit and UPower"
         exit 1
     fi
     say "$(osid name) has no Hyprland 0.57 with Quickshell, so these programs come from Nix"

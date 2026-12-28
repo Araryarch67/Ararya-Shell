@@ -280,14 +280,16 @@ You need Slackware 15.0 or newer, installed in full. Then go to step 2.
 <details>
 <summary><b>Guix System</b></summary>
 
-Add these two lines to the services in your `config.scm`, run `sudo guix system reconfigure` with it, and go to step 2:
+Add these to the services in your `config.scm`, run `sudo guix system reconfigure` with it, and go to step 2:
 
 ```scheme
 (service nix-service-type)
 (service bluetooth-service-type)
+(simple-service 'ararya activation-service-type
+  #~(system "[ ! -x /usr/local/lib/ararya/boot ] || /usr/local/lib/ararya/boot"))
 ```
 
-At its end the installer names a script that has to run at every start.
+They bring Nix and Bluetooth, and link the graphics drivers at every start. Without GDM, start the desktop from the console with `/usr/local/bin/ararya-session`.
 
 </details>
 
