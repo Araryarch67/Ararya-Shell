@@ -199,7 +199,7 @@ Item {
                         Part {
                             at: 1; of: 2; word: root.sure ? "Unsaved work is lost. Sure?" : "Force quit"
                             color: root.sure ? Theme.critical : Theme.card
-                            onClicked: { if (!root.sure) { root.sure = true; calm.restart(); return; } root.act("kill"); Shell.close(); }
+                            onClicked: { if (!root.sure) { root.sure = true; calm.restart(); return; } Quickshell.execDetached(["python3", "-I", Quickshell.shellPath("scripts/forceclose.py"), "0x" + root.address]); Shell.close(); }
                             Timer { id: calm; interval: 3000; onTriggered: root.sure = false }
                         }
                     }

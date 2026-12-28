@@ -31,12 +31,18 @@ def gpus(pid):
     return total
 
 
+hangs = False
 def nvidia():
     awake = any(text(d / "power/runtime_status").strip() == "active" for d in Path("/sys/bus/pci/drivers/nvidia").glob("0000:*")) if Path("/sys/bus/pci/drivers/nvidia").exists() else False
     if not awake: return None, {}
     def ask(*a):
-        try: return subprocess.run(["nvidia-smi", *a], capture_output=True, text=True, timeout=4).stdout
-        except (OSError, subprocess.TimeoutExpired): return ""
+        # when the driver hangs, so does nvidia-smi, and not even a kill ends it: never wait for that one, and do not ask again
+        global hangs
+        if hangs: return ""
+        try: p = subprocess.Popen(["nvidia-smi", *a], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        except OSError: return ""
+        try: return p.communicate(timeout=4)[0]
+        except subprocess.TimeoutExpired: p.kill(); hangs = True; return ""
     m = re.match(r"(.+), (\d+), (\d+), (\d+), (\d+)", ask("--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu", "--format=csv,noheader,nounits"))
     per = {}
     for l in ask("pmon", "-c", "1", "-s", "u").splitlines():

@@ -2,7 +2,12 @@
 
 ## Next
 
+### New
+- **Force close**: Super+Shift+Q ends an app that hangs, also when Super+Q does nothing. When the driver of the graphics card holds the app, so that nothing can end it, it says so and puts the window out of the way.
+
 ### Fixed
+- Force quit in the panel of a window ends the whole app, also from Flatpak.
+- Ararya Monitor keeps running when the driver of an NVIDIA card hangs.
 - Networks can be added and changed where NetworkManager is older than the rest, as on Slackware 15.
 - OpenVPN works right after its package came, also on Void, where NetworkManager did not notice it.
 
