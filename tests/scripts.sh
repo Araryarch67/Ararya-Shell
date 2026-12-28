@@ -207,6 +207,16 @@ A=$S/../assets/firefox-gemini
 python3 -c 'import json,sys,os; m=json.load(open(sys.argv[1]+"/manifest.json")); sys.exit(not all(os.path.exists(sys.argv[1]+"/"+f) for f in [m["sidebar_action"]["default_panel"], m["browser_action"]["default_icon"], *m["background"]["scripts"]]))' "$A" && ok "its files are there" || no "manifest"
 python3 -I "$S/firefox.py" state | grep -q '"gemini"' && ok "Settings can ask for it" || no "state"
 
+echo "== clicking with the wheel"
+W=$T/wheel; mkdir -p "$W/.config/mozilla/firefox/a.x" "$W/bin"; printf '[Profile0]\nPath=a.x\nIsRelative=1\n' > "$W/.config/mozilla/firefox/profiles.ini"
+printf '#!/bin/sh\necho "$(basename "$0") $*" >> "%s/calls"\n' "$W" | tee "$W/bin/hyprctl" > "$W/bin/gsettings"; chmod +x "$W"/bin/*; U=$W/.config/mozilla/firefox/a.x/user.js
+wheel() { env -u XDG_CONFIG_HOME HOME="$W" ARARYA_HYPR="$W/hypr" PATH="$W/bin:$PATH" python3 -I "$S/wheel.py" "$1"; }
+echo 'user_pref("mine", 1);' > "$U"
+wheel start | grep -q '"paste": false' && grep -q 'middlemouse.paste", false' "$U" && [ ! -e "$W/hypr/wheel-data.lua" ] && ok "does not paste unless you say so" || no "wheel start"
+wheel on | grep -q '"paste": true' && grep -q 'paste = true' "$W/hypr/wheel-data.lua" && grep -q 'middlemouse.paste", true' "$U" && grep -q 'primary-paste true' "$W/calls" && grep -q 'hyprctl reload' "$W/calls" && ok "can be turned on" || no "wheel on"
+wheel off >/dev/null; [ "$(grep -c middlemouse "$U")" = 1 ] && grep -q '"mine", 1' "$U" && ok "leaves your own lines in user.js" || no "wheel off"
+echo 'user_pref("middlemouse.paste", true);' > "$U"; wheel off >/dev/null; [ "$(cat "$U")" = 'user_pref("middlemouse.paste", true);' ] && ok "a choice of your own for Firefox stays" || no "your own line"
+
 echo "== lyrics"
 cat > "$T/songs.py" <<'X'
 import json, sys

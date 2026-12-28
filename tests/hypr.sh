@@ -25,7 +25,7 @@ breaks parts/binds/apps/programs.lua 'hl.bind("SUPER + NOPE", hl.dsp.exec_cmd("t
 breaks parts/env/qt.lua 'hl.env({})' "must be a string" "a wrong environment variable"
 breaks parts/look/gaps.lua 'hl.config({ general = { nonsense = 1 } })' nonsense "a setting that does not exist"
 breaks parts/input/mouse.lua 'local x = = 1' unexpected "a typing mistake"
-for f in custom colors gui-data shortcuts-data displays-data apps-data cursor-data; do
+for f in custom colors gui-data shortcuts-data displays-data apps-data cursor-data wheel-data; do
     fresh; printf 'return {\n    a = = 1 }\n' > "$C/$f.lua"; look
     grep -qF "$f.lua:2: " "$T/said" && [ -e "$T/end" ] || no "a broken $f.lua is reported"
 done; ok "a broken file of the shell or of yours is reported, not hidden"

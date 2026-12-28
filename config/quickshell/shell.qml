@@ -54,6 +54,7 @@ ShellRoot {
     // the power button opens the session menu (hyprland.lua) instead of switching off at once
     Process { running: true; command: ["setpriv", "--pdeathsig", "TERM", "systemd-inhibit", "--what=handle-power-key", "--who=Ararya Shell", "--why=The power button opens a menu", "--mode=block", "sleep", "infinity"] }
     Process { running: true; command: ["python3", "-I", Quickshell.shellPath("scripts/cursor.py"), "start"] }
+    Process { running: true; command: ["python3", "-I", Quickshell.shellPath("scripts/wheel.py"), "start"] }
     readonly property var motion: Motion
     // what a closed window or panel leaves behind is swept once nothing has been open for a moment
     readonly property bool busy: Shell.open !== "" || Shell.look !== "" || Shell.settings || Shell.disks || Shell.updates || Shell.monitoring || Shell.hub || Shell.walls || Shell.dev || Shell.assist || Shell.fonts || Shell.store || Shell.game || Shell.emulator || Shell.pads !== "" || Shell.runner || Shell.arcade || Shell.backup || Shell.phone || Shell.welcome

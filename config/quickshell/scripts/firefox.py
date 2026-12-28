@@ -12,6 +12,7 @@ HOME = Path.home()
 OURS = Path(__file__).resolve().parent.parent / "assets/firefox"
 ROOTS = [Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "mozilla/firefox", HOME / ".mozilla/firefox", HOME / "snap/firefox/common/.mozilla/firefox", HOME / ".var/app/org.mozilla.firefox/.mozilla/firefox", HOME / ".var/app/org.mozilla.firefox/config/mozilla/firefox"]
 OPEN, CLOSE = "// Ararya Shell: lets Firefox read chrome/userChrome.css", "// Ararya Shell: end"
+WHEEL = "// Ararya Shell: Settings > Date and system > Mouse"
 LOOK = {"toolkit.legacyUserProfileCustomizations.stylesheets": (True, False)}
 ADDON, FIREFOX = "browser/extensions/gemini@ararya.shell.xpi", next((p for p in map(Path, ("/usr/lib/firefox", "/usr/lib64/firefox", "/usr/lib/firefox-esr")) if p.is_dir()), Path("/usr/lib/firefox"))
 # with our own AI chat, Firefox's chatbot goes. The first one makes Firefox look for add-ons in its folder at every start, not only after an update
@@ -101,6 +102,14 @@ def on(font, tidy):
         rows = block(prefs, 0) if not gone else block(prefs, 0).replace(CLOSE + "\n", "") + block(gone, 1).replace(OPEN + "\n", "")
         changed += write(f, mine + ("\n" if mine and not mine.endswith("\n") else "") + rows)
     return changed
+
+
+def wheel(paste):
+    """wheel.py: a click with the wheel pastes, or not. Read when Firefox starts. A line of your own in user.js stays in charge"""
+    for p in profiles():
+        f = p / "user.js"; old = read(f); mine = "".join(l for l in old.splitlines(True) if WHEEL not in l)
+        if '"middlemouse.paste"' not in mine: mine += ("\n" if mine and not mine.endswith("\n") else "") + f'user_pref("middlemouse.paste", {json.dumps(paste)}); {WHEEL}\n'
+        write(f, mine)
 
 
 def off():
