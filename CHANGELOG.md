@@ -1,6 +1,6 @@
 # Changes
 
-## Next
+## 1.14.1
 
 ### New
 - **The terminal**: a new window greets you with the ghost and facts about the computer (fastfetch), and has a Starship prompt in the colors of the theme. For Bash, Zsh and fish. A prompt or greeting of your own stays as it is.
