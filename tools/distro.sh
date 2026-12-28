@@ -217,8 +217,9 @@ foundation() {
     some /run/privileged/bin/unix_chkpwd /usr/sbin/unix_chkpwd /sbin/unix_chkpwd /usr/bin/unix_chkpwd /usr/lib/security/unix_chkpwd unix_chkpwd || miss+=("unix_chkpwd of Linux-PAM (it checks your password)")
     some udevadm /sbin/udevadm || miss+=("udev")
     some NetworkManager /usr/sbin/NetworkManager || weak+=("NetworkManager (the Wi-Fi list)"); some bluetoothd /usr/lib/bluetooth/bluetoothd /usr/libexec/bluetooth/bluetoothd || weak+=("BlueZ (Bluetooth)")
-    some upower || weak+=("UPower (battery)"); some pkexec || weak+=("polkit (password questions in the desktop)"); some /dev/dri/card0 /dev/dri/card1 || weak+=("a graphics driver in the kernel (/dev/dri is empty)")
+    some upower || weak+=("UPower (battery)"); some pkexec || weak+=("polkit (password questions in the desktop)");
     [ ${#weak[@]} -eq 0 ] || { say "Works without these, but better with them:"; printf '   %s\n' "${weak[@]}"; }
+    some /dev/dri/card0 /dev/dri/card1 /dev/dri/card2 || say "The kernel has no graphics driver running (/dev/dri is empty). The desktop starts only when it has one: look for the driver of your graphics card, or for nomodeset in the settings of the boot loader"
     [ ${#miss[@]} -eq 0 ] || { say "Your system lacks what every desktop stands on. Install these, then run this again:"; printf '   %s\n' "${miss[@]}"; return 1; }
 }
 session() {

@@ -5,10 +5,14 @@
 ### New
 - **The terminal**: a new window greets you with the ghost and facts about the computer (fastfetch), and has a Starship prompt in the colors of the theme. For Bash, Zsh and fish. A prompt or greeting of your own stays as it is.
 - **The logo of your distribution** in the bar, the dashboard and the settings.
+- **Dolphin and VLC look the same everywhere**: the style is now also built for VLC with Qt 5, and into the programs from Nix. Firefox as a snap gets its look too.
 
 ### Fixed
 - On Fedora and others that start as text, the login screen now opens after the installation, and has its theme.
 - The installer no longer asks for a password that sudo does not need.
+- Systems without a login screen, such as Void, Alpine, Gentoo and Linux From Scratch: the desktop now starts from the console, with sound.
+- Ubuntu: the login screen starts, and shows our theme instead of the one that comes with it. Debian and Ubuntu start with a wallpaper.
+- The check-up understands systems without systemd, and programs from Nix.
 
 ## 1.14.0
 

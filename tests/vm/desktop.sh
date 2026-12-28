@@ -16,12 +16,15 @@ up; in_ '! command -v cloud-init >/dev/null || cloud-init status --wait >/dev/nu
 case $name in
     Fedora|Rocky) in_ 'sudo dnf install -y -q kernel-modules-$(uname -r) || sudo dnf install -y -q kernel-modules' > prepare.log 2>&1;;
     openSUSE) in_ 'sudo zypper -n install curl xz tar gzip; sudo zypper -n install --force-resolution kernel-default; uname -r' > prepare.log 2>&1 || true;;
-    Gentoo) in_ "sudo getuto; echo EMERGE_DEFAULT_OPTS=--getbinpkg | sudo tee -a /etc/portage/make.conf" > prepare.log 2>&1 || true;;
+    Gentoo) in_ "sudo getuto; echo EMERGE_DEFAULT_OPTS=--getbinpkg | sudo tee -a /etc/portage/make.conf; sudo emerge-webrsync -q
+        # the kernel of the cloud image has no graphics, the one that people have does
+        echo sys-kernel/installkernel dracut grub | sudo tee /etc/portage/package.use/kernel; echo GRUB_CMDLINE_LINUX=\\\"console=ttyS0 console=tty0\\\" | sudo tee -a /etc/default/grub
+        find /lib/modules -name \"virtio-gpu*\"; sudo emerge -q --autounmask=y --autounmask-write=y --autounmask-continue=y sys-kernel/gentoo-kernel-bin; ls -la /boot" > prepare.log 2>&1 || true;;
     # no Linux From Scratch can be downloaded. This one has the programs of the books, and nobody to ask for packages
     From-Scratch) in_ 'sudo apt-get update; sudo apt-get install -y network-manager bluez upower udisks2 polkitd pkexec rtkit xz-utils python3; for f in $(ls /usr/bin/apt* /usr/bin/dpkg*); do sudo mv $f $f.gone; done
         sudo rm /etc/os-release; printf "NAME=\"Linux From Scratch\"\nVERSION=13\nID=lfs\nPRETTY_NAME=\"Linux From Scratch 13\"\n" | sudo tee /etc/os-release' > prepare.log 2>&1;;
 esac
-if [ -s prepare.log ] && [ "$name" = openSUSE ]; then in_ sudo reboot || true; sleep 20; up; in_ uname -r; fi
+if [ "$name" = openSUSE ] || [ "$name" = Gentoo ]; then in_ sudo reboot || true; sleep 20; up; in_ "uname -r; ls /dev/dri"; tail -12 prepare.log | cut -c1-200; fi
 echo "== the installation"; start=$SECONDS
 in_ "bash -c 'export ARARYA_REF=$ref; [ -n \"\$ARARYA_REF\" ] || unset ARARYA_REF; bash <(curl -fsSL https://raw.githubusercontent.com/Araryarch67/Ararya-Shell/${ref:-main}/install.sh) --yes --theme nord < /dev/null'" > install.log 2>&1 || { tail -60 install.log | cut -c1-300; exit 1; }
 grep -vE 'copying path|^ *Installing|scriptlet' install.log | tail -32 | cut -c1-240; echo "took $((SECONDS - start)) s"
