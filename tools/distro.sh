@@ -260,7 +260,7 @@ S
     # services of your own session that the distribution does not have
     if [ -d /run/systemd/system ]; then
         local u; mkdir -p "$conf/systemd/user"
-        for u in "$nixdesk"/{lib,share}/systemd/user/{xdg-desktop-portal,pipewire,wireplumber,xdg-document-portal,xdg-permission-store,hyprpolkitagent,dconf}*; do
+        for u in "$nixdesk"/{lib,share}/systemd/user/{hyprland-session,xdg-desktop-portal,pipewire,wireplumber,xdg-document-portal,xdg-permission-store,hyprpolkitagent,dconf}*; do
             [ -f "$u" ] || continue
             [ -e "/usr/lib/systemd/user/${u##*/}" ] || [ -e "/lib/systemd/user/${u##*/}" ] || ln -sfn "$u" "$conf/systemd/user/${u##*/}"
         done
