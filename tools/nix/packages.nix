@@ -61,7 +61,7 @@ in rec {
   apps = may [ "firefox" ] ++ map (dressed plugins5) (may [ "vlc" ]);
   fonts = must [ "material-symbols" "nerd-fonts.iosevka" "noto-fonts" ] ++ may [ "nerd-fonts.jetbrains-mono" "noto-fonts-color-emoji" "noto-fonts-cjk-sans" ];
   # for a distribution that has no Hyprland that is new enough
-  compositor = must [ "hyprland" "xdg-desktop-portal" "xdg-desktop-portal-hyprland" "xdg-desktop-portal-gtk" ] ++ may [ "hyprland-guiutils" "pipewire" "wireplumber" "dbus" "glibcLocalesUtf8" "cacert" "dconf" ] ++ [ pactl gsettings ];
+  compositor = must [ "hyprland" "xdg-desktop-portal" "xdg-desktop-portal-hyprland" "xdg-desktop-portal-gtk" ] ++ may [ "hyprland-guiutils" "pipewire" "wireplumber" "xwayland" "dbus" "glibcLocalesUtf8" "cacert" "dconf" ] ++ [ pactl gsettings ];
   # keeps what it is told: without dconf it forgets everything when it ends
   gsettings = lib.hiPrio (pkgs.runCommand "ararya-gsettings" { nativeBuildInputs = [ pkgs.makeWrapper ]; } "mkdir -p $out/bin; makeWrapper ${lib.getBin pkgs.glib}/bin/gsettings $out/bin/gsettings --prefix GIO_EXTRA_MODULES : ${lib.getLib pkgs.dconf}/lib/gio/modules");
   # only the command: it must not start PulseAudio itself, PipeWire answers here

@@ -1,4 +1,4 @@
-# What a package of Arch is called elsewhere. = the same name, - not needed or part of another one, a,b two packages
+# What a package of Arch is called elsewhere. = the same name, - not needed or part of another one, a,b two packages, a|b the one that is there
 arch fedora debian
 hyprland = hyprland,hyprland-guiutils
 quickshell = quickshell
@@ -63,7 +63,7 @@ zram-generator = systemd-zram-generator
 intel-ucode microcode_ctl intel-microcode
 amd-ucode amd-ucode-firmware amd64-microcode
 sof-firmware alsa-sof-firmware firmware-sof-signed
-firefox firefox firefox-esr
+firefox firefox firefox-esr|firefox
 gsettings-desktop-schemas = =
 glib2 glib2 libglib2.0-bin
 cage = =

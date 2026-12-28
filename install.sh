@@ -286,7 +286,7 @@ fi
 # choices for GTK and Firefox are kept by a service on the session bus. In a first console, or right after D-Bus came, there is none yet
 bus=""
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ ! -S "${XDG_RUNTIME_DIR:-/nowhere}/bus" ] && command -v dbus-daemon >/dev/null; then
-    how=--session; [ -e /etc/dbus-1/session.conf ] || [ -e /usr/share/dbus-1/session.conf ] || [ -z "${nixdesk:-}" ] || how="--config-file=$nixdesk/share/dbus-1/session.conf"
+    how=--session; [ "$way" != nix ] || how="--config-file=$nixdesk/share/dbus-1/session.conf"
     { read -r DBUS_SESSION_BUS_ADDRESS; read -r bus; } < <(dbus-daemon "$how" --fork --print-address=1 --print-pid=1 2>/dev/null) || true
     if [ -n "$bus" ]; then export DBUS_SESSION_BUS_ADDRESS; else unset DBUS_SESSION_BUS_ADDRESS; fi
 fi

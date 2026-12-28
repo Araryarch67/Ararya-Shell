@@ -350,7 +350,12 @@ def given():
 
 
 def main(prog, args):
-    o = family(); book = names(o.key); flags, rest, form, skip = [], [], "%n", False
+    o = family(); book = names(o.key)
+    # some names differ inside a family: Debian has firefox-esr, Ubuntu firefox
+    if either := {n for l in book.values() for x in l if "|" in x for n in x.split("|")}:
+        there = either & set(o.installed()) or {p["Name"] for p in o.offered(sorted(either))}
+        book = {k: [next((n for n in x.split("|") if n in there), x.split("|")[0]) for x in l] for k, l in book.items()}
+    flags, rest, form, skip = [], [], "%n", False
     it = iter(args); plain = False
     for a in it:
         if plain or not a.startswith("-"): rest.append(a)

@@ -132,7 +132,9 @@ nixos() {
         echo "NixOS could not build it. Read the lines above. Your configuration is as it was."; return 1
     fi
     # the new programs, also before the next login
-    local p=/run/current-system/sw/bin; [ -e "$p/matugen" ] || p=/nix/var/nix/profiles/system/sw/bin; export PATH="$p:$PATH"; hash -r
+    local p=/run/current-system/sw/bin; [ -e "$p/matugen" ] || p=/nix/var/nix/profiles/system/sw/bin
+    # and where they keep and find their settings
+    if [ -r "${p%/sw/bin}/etc/set-environment" ]; then set +u; . "${p%/sw/bin}/etc/set-environment"; set -u; export PATH="$PATH:$p"; else export PATH="$p:$PATH"; fi; hash -r
 }
 
 # ---- everything else: programs from Nix
@@ -242,6 +244,8 @@ export XDG_CONFIG_DIRS="${XDG_CONFIG_DIRS:-/etc/xdg}:$d/etc/xdg" XDG_CURRENT_DES
 [ -e /run/opengl-driver ] || [ ! -t 0 ] || sudo /usr/local/lib/ararya/boot
 start=start-hyprland; command -v $start >/dev/null || start=Hyprland
 if [ -z "${XDG_RUNTIME_DIR:-}" ]; then XDG_RUNTIME_DIR=/tmp/run-$(id -u); mkdir -pm700 "$XDG_RUNTIME_DIR"; [ -O "$XDG_RUNTIME_DIR" ] || exit 1; export XDG_RUNTIME_DIR; fi
+# what D-Bus and systemd start for you, such as the file dialogs, has to find the same places
+[ ! -d /run/systemd/system ] || systemctl --user import-environment PATH XDG_DATA_DIRS XDG_CONFIG_DIRS GI_TYPELIB_PATH GSETTINGS_SCHEMA_DIR ${FONTCONFIG_FILE:+FONTCONFIG_FILE} ${LOCALE_ARCHIVE:+LOCALE_ARCHIVE} 2>/dev/null
 [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || exec dbus-run-session --config-file="$d/share/dbus-1/session.conf" -- $start
 exec $start
 S
@@ -255,7 +259,7 @@ S
     # services of your own session that the distribution does not have
     if [ -d /run/systemd/system ]; then
         local u; mkdir -p "$conf/systemd/user"
-        for u in "$nixdesk"/lib/systemd/user/{xdg-desktop-portal,pipewire,wireplumber,xdg-document-portal,xdg-permission-store,hyprpolkitagent}*; do
+        for u in "$nixdesk"/{lib,share}/systemd/user/{xdg-desktop-portal,pipewire,wireplumber,xdg-document-portal,xdg-permission-store,hyprpolkitagent,dconf}*; do
             [ -f "$u" ] || continue
             [ -e "/usr/lib/systemd/user/${u##*/}" ] || [ -e "/lib/systemd/user/${u##*/}" ] || ln -sfn "$u" "$conf/systemd/user/${u##*/}"
         done
