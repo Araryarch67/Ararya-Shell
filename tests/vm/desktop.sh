@@ -30,7 +30,7 @@ in_ "bash -c 'export ARARYA_REF=$ref; [ -n \"\$ARARYA_REF\" ] || unset ARARYA_RE
 grep -vE 'copying path|^ *Installing|scriptlet' install.log | tail -32 | cut -c1-240; echo "took $((SECONDS - start)) s"
 grep -q "Done\." install.log || { echo "The installer did not come to its end"; exit 1; }
 # the image is the one you try Solus with: its user "live" logs in without being asked, which goes away when Solus is installed
-[ "$name" != Solus ] || in_ 'id live; ls -R /etc/lightdm; grep -rsl live /etc/lightdm /etc/systemd/system /etc/sddm* | head; sudo rm -rf /etc/lightdm; sudo mkdir -p /etc/lightdm; printf "[Seat:*]\nautologin-user=\n" | sudo tee /etc/lightdm/lightdm.conf; sudo pkill -u live; sleep 1; sudo userdel -f live'
+[ "$name" != Solus ] || in_ 'id live; ls -R /etc/lightdm; grep -rsl live /etc/lightdm /etc/systemd/system /etc/sddm* | head; sudo rm -rf /etc/lightdm; sudo mkdir -p /etc/lightdm; printf "[Seat:*]\nautologin-user=\n" | sudo tee /etc/lightdm/lightdm.conf; sudo pkill -u live; sleep 1; sudo userdel -f live; w() { echo guest | su rara -c true && echo password fits || echo password does not fit; }; sudo passwd -S rara; w; echo rara:guest | sudo chpasswd; sudo passwd -S rara; w; sudo faillock --user rara --reset; sudo journalctl -b --no-pager | grep -iE "pam|chkpwd" | tail -12; ls /etc/pam.d /etc/security'
 # LightDM shows the session you had last: like somebody who chose ours in its menu
 [ "$name" != Solus ] || in_ 'sudo mkdir -p /var/lib/AccountsService/users; printf "[User]\nSession=ararya\nXSession=ararya\nSystemAccount=false\n" | sudo tee /var/lib/AccountsService/users/rara' >/dev/null
 echo "== restart"; was=$(in_ cat /proc/sys/kernel/random/boot_id); in_ sudo reboot || true
