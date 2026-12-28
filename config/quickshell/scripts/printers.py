@@ -95,7 +95,7 @@ def setup():
     if not there("cupsd"): print("Not available for this distribution: CUPS, the print service. Install it the way your system does, then try again"); sys.exit(1)
     finds = bool(there("avahi-daemon"))
     if not finds: print("Printers on the network are not found by themselves here, because Avahi is missing. Add them by their address")
-    if finds and not mdns(): subprocess.run(["sudo", "sed", "-i.before-printing", r"/^hosts:/s/\(resolve\|dns\)\b/mdns_minimal [NOTFOUND=return] \1/", str(NAMES)], check=True)      # finds printers by their .local name
+    if finds and os.access(NAMES.resolve(), os.F_OK) and not str(NAMES.resolve()).startswith(("/gnu/", "/nix/")) and not mdns(): subprocess.run(["sudo", "sed", "-i.before-printing", r"/^hosts:/s/\(resolve\|dns\)\b/mdns_minimal [NOTFOUND=return] \1/", str(NAMES)], check=True)      # finds printers by their .local name
     subprocess.run(asroot("systemctl", "enable", "--now", "cups.socket", *(["avahi-daemon.service"] if finds else [])), check=True)
     print("==> Printing is ready")
 

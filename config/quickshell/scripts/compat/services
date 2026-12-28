@@ -367,9 +367,11 @@ def system_log(): return next((t for p in ("/var/log/messages", "/var/log/syslog
 
 
 def inhibit(a):
-    for p in ("elogind-inhibit",):
-        if shutil.which(p): os.execvp(p, [p, *a])
-    i = next((i for i, x in enumerate(a) if not x.startswith("-")), len(a)); os.execvp(a[i], a[i:]) if i < len(a) else sys.exit(0)
+    i = next((i for i, x in enumerate(a) if not x.startswith("-")), len(a))
+    if i == len(a): return 0
+    # where nobody may keep the computer awake, the work itself still has to be done
+    p = shutil.which("elogind-inhibit"); ok = p and not subprocess.run([p, *a[:i], "true"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+    os.execvp(*((p, [p, *a]) if ok else (a[i], a[i:])))
 
 
 def ac(_):
@@ -377,7 +379,7 @@ def ac(_):
 
 
 def timedatectl(a):
-    w = [x for x in a if not x.startswith("-")]; zones = Path("/usr/share/zoneinfo"); zones = zones if zones.is_dir() else Path("/run/current-system/profile/share/zoneinfo")
+    w = [x for x in a if not x.startswith("-")]; zones = next((p for p in map(Path, ("/usr/share/zoneinfo", "/run/current-system/profile/share/zoneinfo", SHARE / "ararya/desktop/share/zoneinfo")) if p.is_dir()), Path("/usr/share/zoneinfo"))
     if w[:1] == ["show"]:
         p = w[1] if len(w) > 1 else ""
         if p == "Timezone": l = os.path.realpath("/etc/localtime"); print(l.split("zoneinfo/", 1)[1] if "zoneinfo/" in l else read("/etc/timezone").strip() or "UTC")

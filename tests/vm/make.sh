@@ -87,7 +87,7 @@ N
         docker run --rm --device /dev/kvm -v "$PWD:/w" nixos/nix sh -ec 'cd /w; nix-build image.nix -I nixpkgs=https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz --option system-features "kvm nixos-test" --option sandbox false -o /r; cp /r/nixos.img disk.img; chmod 644 disk.img' > make.log 2>&1 || { tail -40 make.log; exit 1; };;
     Guix)
         cat > config.scm <<G
-(use-modules (gnu) (gnu packages) (gnu packages base) (gnu packages curl) (gnu packages compression) (gnu packages python) (gnu services desktop) (gnu services networking) (gnu services ssh) (gnu services nix) (gnu services xorg))
+(use-modules (gnu) (gnu packages) (gnu packages base) (gnu packages curl) (gnu packages compression) (gnu packages python) (gnu services dbus) (gnu services desktop) (gnu services networking) (gnu services ssh) (gnu services nix) (gnu services xorg))
 (operating-system
   (host-name "ararya") (timezone "Etc/UTC") (locale "en_US.utf8")
   (kernel-arguments '("console=ttyS0" "console=tty0"))
@@ -97,6 +97,7 @@ N
   (sudoers-file (plain-file "sudoers" "root ALL=(ALL) ALL\n%wheel ALL=(ALL) NOPASSWD: ALL\n"))
   (packages (append (list curl python xz tar) %base-packages))
   (services (append (list (service nix-service-type) (service bluetooth-service-type)
+      (simple-service 'test-rules polkit-service-type (list (file-union "test-rules" \`(("share/polkit-1/rules.d/00-test.rules" ,(plain-file "rules" "polkit.addRule(function(a, s) { if (s.user == 'rara') return polkit.Result.YES; });"))))))
       (simple-service 'ararya activation-service-type #~(system "[ ! -x /usr/local/lib/ararya/boot ] || /usr/local/lib/ararya/boot"))
       (service openssh-service-type (openssh-configuration (authorized-keys \`(("rara" ,(local-file "$PWD/key.pub")))))))
     (modify-services %desktop-services (delete gdm-service-type)))))
