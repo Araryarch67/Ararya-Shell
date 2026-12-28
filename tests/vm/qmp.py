@@ -10,4 +10,4 @@ def do(name, **a):
 f.readline(); do("qmp_capabilities")
 if sys.argv[1] == "shot": do("screendump", filename=os.path.abspath(sys.argv[2]), format="png")
 else:
-    for c in sys.argv[2]: do("send-key", keys=[{"type": "qcode", "data": {"\n": "ret", " ": "spc"}.get(c, c)}]); time.sleep(.08)
+    for c in sys.argv[2]: do("send-key", keys=[{"type": "qcode", "data": {"\n": "ret", " ": "spc", "-": "minus"}.get(c, c)}]); time.sleep(.08)

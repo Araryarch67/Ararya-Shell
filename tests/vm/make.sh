@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# make.sh DISTRIBUTION : a machine with nothing but a console, a user "rara" (password guest) and ssh, in the folder it is started from.
+# It leaves disk.img, and for the ones that are built here vmlinuz, initrd and cmdline. Runs as root, in a throwaway computer.
+set -euo pipefail
+name=$1; R=$PWD/root
+[ -e key ] || ssh-keygen -qt ed25519 -N "" -f key; chmod 644 key.pub
+get() { echo "Getting ${1##*/}"; curl -fsSL --retry 3 --retry-all-errors -o "$2" "$1"; }
+cloud() { get "$1" disk.img; qemu-img resize -q disk.img 30G; }
+# a user, sudo, ssh and a name: the same everywhere
+person='id rara >/dev/null 2>&1 || useradd -m -s /bin/bash rara; echo "rara:guest" | chpasswd; mkdir -p /etc/sudoers.d /home/rara/.ssh; echo "rara ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/rara; chmod 440 /etc/sudoers.d/rara
+grep -q "sudoers.d" /etc/sudoers || echo "@includedir /etc/sudoers.d" >> /etc/sudoers; cp /key.pub /home/rara/.ssh/authorized_keys; chown -R rara /home/rara; chmod 700 /home/rara/.ssh; ssh-keygen -A'
+# container IMAGE SCRIPT : what the script leaves becomes the disk
+container() {
+    docker rm -f build >/dev/null 2>&1 || true
+    docker run --name build -v "$PWD/key.pub:/key.pub:ro" "$1" sh -ec "$2" > make.log 2>&1 || { tail -40 make.log; exit 1; }
+    mkdir -p "$R"; docker export build | tar -x -C "$R"; docker rm build >/dev/null
+    rm -f "$R/.dockerenv" "$R/key.pub"; echo ararya > "$R/etc/hostname"; printf '127.0.0.1 localhost ararya\n' > "$R/etc/hosts"
+    echo '/dev/vda / ext4 rw,relatime 0 1' > "$R/etc/fstab"; [ -s "$R/etc/resolv.conf" ] || echo 'nameserver 10.0.2.3' > "$R/etc/resolv.conf"
+}
+disk() { rm -f disk.img; truncate -s 30G disk.img; mkfs.ext4 -q -d "$R" disk.img; rm -rf "$R"; }
+boot() { cp "$(ls "$R"/boot/$1 | sort -V | tail -1)" vmlinuz; [ -z "$2" ] || cp "$(ls "$R"/boot/$2 | sort -V | tail -1)" initrd; echo "root=/dev/vda rw console=ttyS0 console=tty0 $3" > cmdline; }
+
+case $name in
+    Fedora) cloud https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2;;
+    Debian|From-Scratch) cloud https://cloud.debian.org/images/cloud/forky/daily/latest/debian-14-generic-amd64-daily.qcow2;;
+    Ubuntu) cloud https://cloud-images.ubuntu.com/tenacious/current/tenacious-server-cloudimg-amd64.img;;
+    openSUSE) cloud https://download.opensuse.org/tumbleweed/appliances/openSUSE-Tumbleweed-Minimal-VM.x86_64-Cloud.qcow2;;
+    Rocky) cloud https://dl.rockylinux.org/pub/rocky/10/images/x86_64/Rocky-10-GenericCloud-Base.latest.x86_64.qcow2;;
+    Gentoo) f=$(curl -fsSL https://distfiles.gentoo.org/releases/amd64/autobuilds/current-di-amd64-cloudinit/ | grep -oE 'di-amd64-cloudinit-[0-9TZ]+\.qcow2' | sort -u | tail -1)
+        cloud "https://distfiles.gentoo.org/releases/amd64/autobuilds/current-di-amd64-cloudinit/$f"; touch uefi;;
+    Alpine)
+        container alpine "apk add alpine-base openrc bash sudo curl shadow openssh linux-lts linux-firmware-none mkinitfs e2fsprogs
+            for s in devfs dmesg mdev hwdrivers; do rc-update add \$s sysinit; done; for s in modules sysctl hostname bootmisc syslog networking; do rc-update add \$s boot; done; rc-update add sshd default
+            printf 'auto lo\niface lo inet loopback\nauto eth0\niface eth0 inet dhcp\n' > /etc/network/interfaces; echo virtio-gpu >> /etc/modules
+            k=\$(ls /lib/modules | tail -1); mkinitfs -F 'base ext4 virtio' -o /boot/initramfs-lts \$k; $person"
+        boot 'vmlinuz-*' 'initramfs-*' "rootfstype=ext4 modules=virtio_blk,virtio_pci,ext4"; disk;;
+    Void)
+        container ghcr.io/void-linux/void-glibc-full "xbps-install -Syu xbps; mkdir -p /etc/dracut.conf.d; echo 'hostonly=no' > /etc/dracut.conf.d/all.conf; xbps-install -Syu; xbps-install -y base-system linux openssh sudo curl bash xz dhcpcd
+            for s in sshd dhcpcd udevd agetty-tty1; do ln -sfn /etc/sv/\$s /etc/runit/runsvdir/default/; done; $person; xbps-reconfigure -fa >/dev/null 2>&1 || true"
+        boot 'vmlinuz-*' 'initramfs-*' ""; disk;;
+    Slackware)
+        container vbatts/slackware:15.0 "echo 'https://slackware.osuosl.org/slackware64-15.0/' > /etc/slackpkg/mirrors; sed -i 's/^\(CHECKGPG\|BATCH\|DEFAULT_ANSWER\)=.*//' /etc/slackpkg/slackpkg.conf; printf 'CHECKGPG=off\nBATCH=on\nDEFAULT_ANSWER=y\nDIALOG=off\nPOSTINST=off\n' >> /etc/slackpkg/slackpkg.conf
+            touch /var/lib/slackpkg/current; slackpkg -batch=on update || true; for s in a ap d l n x xap; do slackpkg -batch=on -default_answer=y install \$s || true; done
+            $person; chmod +x /etc/rc.d/rc.sshd /etc/rc.d/rc.inet1; echo 'USE_DHCP[0]=\"yes\"' >> /etc/rc.d/rc.inet1.conf; ls /boot; ldconfig"
+        boot 'vmlinuz-huge-*' "" "rootfstype=ext4"; disk;;
+    Solus)
+        get https://downloads.getsol.us/isos/2026-04-18/Solus-Xfce-Release-2026-04-18.iso s.iso; mkdir -p iso sq "$R"; mount -o loop,ro s.iso iso; find iso -maxdepth 3 | head -40
+        q=$(find iso -name '*.img' -size +500M -o -name '*.squashfs' -o -name '*.sfs' | head -1); mount -o loop,ro "$q" sq; r=$(find sq -maxdepth 2 -name 'rootfs.img' | head -1)
+        if [ -n "$r" ]; then mkdir -p rf; mount -o loop,ro "$r" rf; cp -a rf/. "$R/"; umount rf; else cp -a sq/. "$R/"; fi
+        cp "$(find iso -name 'kernel*' -o -name 'vmlinuz*' | head -1)" vmlinuz; cp "$(find iso -name 'initrd*' | head -1)" initrd; umount sq iso; rm s.iso
+        cp key.pub "$R/key.pub"; echo ararya > "$R/etc/hostname"; echo '/dev/vda / ext4 rw,relatime 0 1' > "$R/etc/fstab"
+        chroot "$R" /bin/bash -c "[ -e /etc/sudoers ] || printf 'root ALL=(ALL) ALL\n@includedir /etc/sudoers.d\n' > /etc/sudoers; $person; systemctl enable sshd"; rm "$R/key.pub"
+        echo "root=/dev/vda rw console=ttyS0 console=tty0" > cmdline; disk;;
+    NixOS)
+        cat > configuration.nix <<N
+{ modulesPath, ... }: {
+  imports = [ ./hardware-configuration.nix ];
+  services.openssh.enable = true; security.sudo.wheelNeedsPassword = false; networking.hostName = "ararya"; system.stateVersion = "26.11";
+  users.users.rara = { isNormalUser = true; extraGroups = [ "wheel" ]; password = "guest"; openssh.authorizedKeys.keys = [ "$(cat key.pub)" ]; };
+}
+N
+        cat > hardware-configuration.nix <<'N'
+{ modulesPath, ... }: { imports = [ "${modulesPath}/profiles/qemu-guest.nix" ]; boot.loader.grub.device = "/dev/vda"; boot.kernelParams = [ "console=ttyS0" "console=tty0" ]; fileSystems."/" = { device = "/dev/disk/by-label/nixos"; fsType = "ext4"; }; nixpkgs.hostPlatform = "x86_64-linux"; }
+N
+        cat > image.nix <<'N'
+let pkgs = import <nixpkgs> { }; config = (import <nixpkgs/nixos> { configuration = ./configuration.nix; }).config;
+in import <nixpkgs/nixos/lib/make-disk-image.nix> { inherit pkgs config; lib = pkgs.lib; format = "raw"; diskSize = 30000; copyChannel = true;
+  contents = [ { source = ./configuration.nix; target = "/etc/nixos/configuration.nix"; mode = "644"; } { source = ./hardware-configuration.nix; target = "/etc/nixos/hardware-configuration.nix"; mode = "644"; } ]; }
+N
+        docker run --rm --device /dev/kvm -v "$PWD:/w" nixos/nix sh -ec 'cd /w; nix-build image.nix -I nixpkgs=https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz --option system-features "kvm nixos-test" --option sandbox false -o /r; cp /r/nixos.img disk.img' > make.log 2>&1 || { tail -40 make.log; exit 1; };;
+    *) echo "No machine for $name"; exit 1;;
+esac
+cat > user-data <<U
+#cloud-config
+users: [{ name: rara, shell: /bin/bash, lock_passwd: false, sudo: "ALL=(ALL) NOPASSWD:ALL", ssh_authorized_keys: ["$(cat key.pub)"] }]
+chpasswd: { expire: false, users: [{ name: rara, password: guest, type: text }] }
+U
+echo 'instance-id: ararya' > meta-data; cloud-localds seed.img user-data meta-data
+ls -la

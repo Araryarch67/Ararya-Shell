@@ -1,30 +1,33 @@
 name: Desktop
-# A whole machine: installs, restarts, logs in on the login screen, and keeps pictures of what is on the screen.
+# Whole machines: installs Ararya Shell, restarts, logs in, and keeps pictures of what is on the screen. Which ones: tests/vm/which
 on:
   push: { branches: [vm-desktop] }
-  workflow_dispatch:
+  workflow_dispatch: { inputs: { which: { description: "Distributions, or empty for all", default: "" } } }
 permissions: { contents: read }
 concurrency: { group: "desktop-${{ github.ref }}", cancel-in-progress: true }
 jobs:
-  desktop:
+  which:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: Fedora, image: "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2", prepare: "sudo dnf install -y -q kernel-modules-$(uname -r) || sudo dnf install -y -q kernel-modules" }
+    outputs: { list: "${{ steps.l.outputs.list }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - { id: l, env: { W: "${{ inputs.which }}" }, run: 'w=${W:-$(cat tests/vm/which)}; echo "list=$(printf "%s\n" $w | jq -Rnc "[inputs]")" >> "$GITHUB_OUTPUT"' }
+  desktop:
+    needs: which
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    strategy: { fail-fast: false, matrix: { name: "${{ fromJSON(needs.which.outputs.list) }}" } }
     name: "${{ matrix.name }}"
     steps:
       - uses: actions/checkout@v5
-      - name: A machine
+      - name: Make the machine
         run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
-          sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 qemu-utils cloud-image-utils > /dev/null
-          sudo chmod 666 /dev/kvm; mkdir vm; curl -fsSL --retry 3 -o vm/disk.qcow2 "${{ matrix.image }}"
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache /usr/local/.ghcup
+          sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 qemu-utils cloud-image-utils ovmf > /dev/null
+          sudo chmod 666 /dev/kvm; mkdir vm; cd vm; sudo bash ../tests/vm/make.sh ${{ matrix.name }}; sudo chown -R "$USER" .
       - name: Install, restart, log in
-        env: { ARARYA_REF: "${{ github.ref_name }}", PREPARE: "${{ matrix.prepare }}" }
-        run: cd vm && bash ../tests/vm/desktop.sh disk.qcow2 "$PREPARE"
+        env: { ARARYA_REF: "${{ github.ref_name }}" }
+        run: cd vm && bash ../tests/vm/desktop.sh ${{ matrix.name }}
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: "desktop-${{ matrix.name }}", path: "vm/shots\nvm/*.log", if-no-files-found: ignore }
