@@ -98,7 +98,7 @@ extras() {
 
 # VLC still comes with Qt 5 on some distributions: the style is built for that one too
 older() {
-    local f; f=$(find /usr/lib /usr/lib64 -path '*vlc/plugins/gui/libqt_plugin.so' 2>/dev/null | head -1)
+    local f; f=$(find /usr/lib /usr/lib64 -path '*vlc/plugins/gui/libqt_plugin.so' 2>/dev/null | head -1) || true
     [ -n "$f" ] && ldd "$f" | grep -q Qt5Widgets && ! pkg-config --exists Qt5Widgets || return 0
     if have apt-get; then raw qtbase5-dev; elif have dnf; then raw qt5-qtbase-devel; fi >/dev/null 2>&1 || true
 }
@@ -153,6 +153,7 @@ withnix() {
     mkdir -p "$data/fonts" "$data/dbus-1/services"; ln -sfn "$nixdesk/share/fonts" "$data/fonts/ararya"
     export PATH="$nixdesk/bin:$PATH:$data/ararya/apps/bin"; hash -r
     fc-cache -f "$data/fonts" 2>/dev/null || true
+    export XDG_DATA_DIRS="$nixdesk/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
     . "$nixdesk/share/ararya/env"
 }
 # what only the distribution can bring: who sits at the computer, network, Bluetooth, and the drivers where Nix looks for them
@@ -256,7 +257,7 @@ S
         systemctl --user daemon-reload 2>/dev/null || true
         systemctl --user enable pipewire.socket pipewire-pulse.socket wireplumber.service >/dev/null 2>&1 || true
     fi
-    for u in "$nixdesk"/share/dbus-1/services/*portal*; do [ ! -e "$u" ] || [ -e "/usr/share/dbus-1/services/${u##*/}" ] || ln -sfn "$u" "$data/dbus-1/services/${u##*/}"; done
+    for u in "$nixdesk"/share/dbus-1/services/*{portal,dconf}*; do [ ! -e "$u" ] || [ -e "/usr/share/dbus-1/services/${u##*/}" ] || ln -sfn "$u" "$data/dbus-1/services/${u##*/}"; done
 }
 
 # leaves "way" behind: arch, native, nixos or nix

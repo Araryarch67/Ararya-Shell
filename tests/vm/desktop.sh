@@ -44,7 +44,7 @@ t "its settings have no mistakes" "$hy e=\$(hyprctl configerrors); echo \"\$e\";
 t "the shell runs" "$hy qs ipc show | grep -q \"target quick\""
 t "its bar is on the screen" "$hy hyprctl layers | grep -qi namespace"
 t "sound" "$hy pactl info || wpctl status"
-[ "$bad" = 0 ] || in_ "bash -c '$hy cat /tmp/ararya-sound.log; ps -ef | grep -iE \"[p]ipewire|[w]ireplumber\"; journalctl --user -b --no-pager 2>/dev/null | grep -iE \"pipewire|wireplumber\" | tail -20; echo \"-- by hand\"; timeout 4 pipewire 2>&1 | head -20; ls -la \$XDG_RUNTIME_DIR'" 2>&1 | cut -c1-240
+[ "$bad" = 0 ] || in_ "bash -c '$hy ps -ef | grep -iE \"[p]ipewire|[w]ireplumber\"; journalctl --user -b --no-pager 2>/dev/null | grep -iE \"pipewire|wireplumber\" | tail -20; echo \"-- by hand\"; timeout 4 pipewire 2>&1 | head -20; ls -la \$XDG_RUNTIME_DIR'" 2>&1 | cut -c1-240
 t "the network" "$hy nmcli -t -f STATE general | grep -q connected"
 in_ "bash -c '$hy hyprctl layers; hyprctl clients | head -12; echo \"-- shell\"; qs log | grep -E \"ERROR|WARN\" | sort | uniq -c | sort -rn | head -25; echo \"-- units\"; systemctl --failed --no-legend; systemctl --user --failed --no-legend; echo \"-- errors\"; sudo journalctl -b -p err --no-pager | tail -25; echo \"-- denied\"; sudo journalctl -b --no-pager | grep -i \"avc.*denied\" | tail -10; echo \"-- check-up\"; ~/.local/bin/ararya doctor < /dev/null'" > desktop.log 2>&1 || true
 cat desktop.log | cut -c1-260
@@ -52,7 +52,7 @@ in_ 'cat ~/.cache/hyprland/*.txt 2>/dev/null | head -80; ls /run/user/*/hypr/* 2
 in_ "bash -c '$hy hyprctl dispatch \"hl.dsp.exec_cmd([[kitty]])\"'" > out 2>&1 || true; sleep 8; shot 4-terminal
 # the apps, each on a screen of its own, to look at their colors, font and icons
 app() { in_ "bash -c '$hy hyprctl dispatch \"hl.dsp.focus({ workspace = $2 })\"; hyprctl dispatch \"hl.dsp.exec_cmd([[$3]])\"'" >> apps.log 2>&1 || true; sleep "${4:-12}"; shot "$1"; }
-app 5-dolphin 2 dolphin; app 6-vlc 3 "vlc --no-qt-privacy-ask"; app 7-firefox 4 firefox 20
-in_ "bash -c '$hy hyprctl clients | grep -E \"class:|title:\"; ls ~/.local/lib/qt6/plugins/styles; grep -h ^style ~/.config/qt?ct/qt?ct.conf; ls ~/.mozilla/firefox ~/.config/mozilla/firefox ~/snap/firefox/common/.mozilla/firefox'" >> apps.log 2>&1 || true; cat apps.log
+app 5-dolphin 2 dolphin; app 6-vlc 3 "vlc --no-qt-privacy-ask > /tmp/vlc.log 2>&1"; app 7-firefox 4 firefox 20
+in_ "bash -c '$hy hyprctl clients | grep -E \"class:|title:\"; ls ~/.local/lib/qt6/plugins/styles; gsettings get org.gnome.desktop.interface color-scheme; tail -25 /tmp/vlc.log; coredumpctl info vlc 2>/dev/null | tail -40; grep -h ^style ~/.config/qt?ct/qt?ct.conf; ls ~/.mozilla/firefox ~/.config/mozilla/firefox ~/snap/firefox/common/.mozilla/firefox'" >> apps.log 2>&1 || true; cat apps.log
 for w in org.kde.dolphin vlc firefox; do grep -qi "class:.*$w" apps.log && echo "ok   $w opens" || { echo "FAIL $w opens"; bad=1; }; done
 exit $bad

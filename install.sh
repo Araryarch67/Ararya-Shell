@@ -252,7 +252,7 @@ if { [ -n "$getpkg${ARARYA_SETUP:-}" ] || [ "$ready" = yes ]; } && [ "$ready" !=
         if [ "$ready" = yes ]; then step 71 Plugging everything in; say "Turning on what is missing"; ARARYA_ROOT="sudo${room:+ -n}" care ready || true; fi
     fi
     # Fedora and Debian turn on a new login screen themselves: then it was not in the list, and has no theme yet
-    case " ${lacks[*]:-} " in *" sddm "*) ! greeter || python3 -I "$here/config/quickshell/scripts/qylock.py" first new >/dev/null 2>&1 || echo "   The login screen has its plain look for now. Themes are in Settings, Lock and login";; esac
+    case " ${lacks[*]:-} " in *" sddm "*) ! greeter || ARARYA_ROOT="sudo${room:+ -n}" python3 -I "$here/config/quickshell/scripts/qylock.py" first new >/dev/null 2>&1 || echo "   The login screen has its plain look for now. Themes are in Settings, Lock and login";; esac
 fi
 
 # what we installed last time: checksum and file
@@ -281,6 +281,13 @@ tree() { while IFS= read -r -d "" f; do put "$1/$f" "$2/${f#./}"; done < <(cd "$
 if [ -d "$conf/quickshell" ] && [ ! -e "$conf/quickshell/modules/drawers/Drawers.qml" ]; then
     say "Moving your other Quickshell setup to $backup"
     mkdir -p "$backup/.config"; mv "$conf/quickshell" "$backup/.config/quickshell"
+fi
+# choices for GTK and Firefox are kept by a service on the session bus. In a first console, or right after D-Bus came, there is none yet
+bus=""
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ ! -S "${XDG_RUNTIME_DIR:-/nowhere}/bus" ] && command -v dbus-daemon >/dev/null; then
+    how=--session; [ -e /etc/dbus-1/session.conf ] || [ -e /usr/share/dbus-1/session.conf ] || [ -z "${nixdesk:-}" ] || how="--config-file=$nixdesk/share/dbus-1/session.conf"
+    { read -r DBUS_SESSION_BUS_ADDRESS; read -r bus; } < <(dbus-daemon "$how" --fork --print-address=1 --print-pid=1 2>/dev/null) || true
+    if [ -n "$bus" ]; then export DBUS_SESSION_BUS_ADDRESS; else unset DBUS_SESSION_BUS_ADDRESS; fi
 fi
 step 72 Copying files
 say "Copying files"
@@ -362,6 +369,11 @@ if [ "$theme" != wallpaper ] || [ ! -e "$conf/quickshell/colors.json" ]; then
     [ "$theme" != wallpaper ] || theme=everblush
     python3 "$conf/quickshell/scripts/palette.py" apply "$theme"
 fi
+# GTK and Firefox name a font that only GNOME brings, and then take any other one. A font of yours that is there stays
+for k in "font-name=Space Grotesk 11" "monospace-font-name=Iosevka Nerd Font 11"; do
+    now=$(gsettings get org.gnome.desktop.interface "${k%%=*}" 2>/dev/null | sed "s/^'//; s/ [0-9.]*'$//") || true
+    [ -z "$now" ] || [ -n "$(fc-list "$now" 2>/dev/null)" ] || gsettings set org.gnome.desktop.interface "${k%%=*}" "${k#*=}" || true
+done
 if python3 -Ic 'import json,sys; sys.exit(not json.load(open(sys.argv[1])).get("firefox"))' "$settings"; then
     python3 -I "$conf/quickshell/scripts/firefox.py" on "$(python3 -Ic 'import json,sys; print(json.load(open(sys.argv[1])).get("font", "Space Grotesk"))' "$settings")" "$(python3 -Ic 'import json,sys; print("clean" if json.load(open(sys.argv[1])).get("firefoxClean") else "all")' "$settings")" >/dev/null || echo "   Firefox keeps its own look."
 fi
@@ -393,6 +405,7 @@ if [ ${#kept[@]} -gt 0 ]; then
     say "You changed these files, so they stay as they are. The new version is next to them, ending in .new:"
     printf '   %s\n' "${kept[@]}"
 fi
+[ -z "$bus" ] || { kill "$bus" 2>/dev/null || true; unset DBUS_SESSION_BUS_ADDRESS; }
 [ -z "${ARARYA_UPDATE:-}" ] || exit 0
 step 99 Looking whether everything works
 say "Check-up"

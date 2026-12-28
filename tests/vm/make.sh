@@ -12,9 +12,9 @@ grep -q "sudoers.d" /etc/sudoers || echo "@includedir /etc/sudoers.d" >> /etc/su
 # container IMAGE SCRIPT : what the script leaves becomes the disk
 container() {
     docker rm -f build >/dev/null 2>&1 || true
-    docker run --name build -v "$PWD/key.pub:/key.pub:ro" "$1" sh -ec "$2" > make.log 2>&1 || { tail -40 make.log; exit 1; }
+    docker run --name build -v "$PWD/key.pub:/key.pub:ro" -v "$PWD/pk:/pk:ro" "$1" sh -ec "$2" > make.log 2>&1 || { tail -40 make.log; exit 1; }
     mkdir -p "$R"; docker export build | tar -x -C "$R"; docker rm build >/dev/null
-    rm -f "$R/.dockerenv" "$R/key.pub"; echo ararya > "$R/etc/hostname"; printf '127.0.0.1 localhost ararya\n' > "$R/etc/hosts"
+    rmdir "$R/pk" 2>/dev/null || true; rm -f "$R/.dockerenv" "$R/key.pub"; echo ararya > "$R/etc/hostname"; printf '127.0.0.1 localhost ararya\n' > "$R/etc/hosts"
     echo '/dev/vda / ext4 rw,relatime 0 1' > "$R/etc/fstab"; [ -s "$R/etc/resolv.conf" ] || echo 'nameserver 10.0.2.3' > "$R/etc/resolv.conf"
 }
 disk() { rm -f disk.img; truncate -s 30G disk.img; mkfs.ext4 -q -d "$R" disk.img; rm -rf "$R"; }
@@ -39,9 +39,14 @@ case $name in
             for s in sshd dhcpcd udevd agetty-tty1; do ln -sfn /etc/sv/\$s /etc/runit/runsvdir/default/; done; $person; xbps-reconfigure -fa >/dev/null 2>&1 || true"
         boot 'vmlinuz-*' 'initramfs-*' ""; disk;;
     Slackware)
-        container vbatts/slackware:15.0 "echo 'http://mirrors.kernel.org/slackware/slackware64-15.0/' > /etc/slackpkg/mirrors; sed -i 's/^\(CHECKGPG\|BATCH\|DEFAULT_ANSWER\)=.*//' /etc/slackpkg/slackpkg.conf; printf 'CHECKGPG=off\nBATCH=on\nDEFAULT_ANSWER=y\nDIALOG=off\nPOSTINST=off\n' >> /etc/slackpkg/slackpkg.conf
-            touch /var/lib/slackpkg/current; slackpkg -batch=on update || true; for s in a ap d l n x xap; do slackpkg -batch=on -default_answer=y install \$s || true; done
+        # slackpkg takes one package after the other, which is more than an hour
+        m=http://mirrors.kernel.org/slackware/slackware64-15.0; mkdir -p pk; get $m/slackware64/PACKAGES.TXT p.txt
+        awk '/^PACKAGE NAME:/ {n=$3} /^PACKAGE LOCATION:/ {sub(/^\.\/slackware64\//, "", $3); print $3 "/" n}' p.txt | grep -E '^(a|ap|d|l|n|x|xap)/' | grep -vE '/(kernel-source|kernel-modules-[0-9.]+-smp|rust|texlive|emacs|llvm|qemu|seamonkey|mozilla-thunderbird|mozilla-firefox)-' > list
+        wc -l list; xargs -P 16 -I{} curl -fsSL --retry 5 --retry-all-errors -o "pk/{}" --create-dirs "$m/slackware64/{}" < list; du -sh pk
+        container vbatts/slackware:15.0 "for s in a ap l n x xap d; do installpkg --terse /pk/\$s/*.t?z; done
+            echo 'http://mirrors.kernel.org/slackware/slackware64-15.0/' > /etc/slackpkg/mirrors; sed -i 's/^\(CHECKGPG\|BATCH\|DEFAULT_ANSWER\)=.*//' /etc/slackpkg/slackpkg.conf; printf 'CHECKGPG=off\nBATCH=on\nDEFAULT_ANSWER=y\nDIALOG=off\nPOSTINST=off\n' >> /etc/slackpkg/slackpkg.conf
             $person; chmod +x /etc/rc.d/rc.sshd /etc/rc.d/rc.inet1; echo 'USE_DHCP[0]=\"yes\"' >> /etc/rc.d/rc.inet1.conf; ls /boot; ldconfig"
+        rm -rf pk
         boot 'vmlinuz-huge-*' "" "rootfstype=ext4"; disk;;
     Solus)
         get https://downloads.getsol.us/isos/2026-04-18/Solus-Xfce-Release-2026-04-18.iso s.iso; mkdir -p iso sq "$R"; mount -o loop,ro s.iso iso; find iso -maxdepth 3 | head -40
@@ -51,6 +56,10 @@ case $name in
         cp key.pub "$R/key.pub"; echo ararya > "$R/etc/hostname"; echo '/dev/vda / ext4 rw,relatime 0 1' > "$R/etc/fstab"
         for d in proc sys dev; do mount --rbind /$d "$R/$d"; mount --make-rslave "$R/$d"; done; rm -f "$R/etc/resolv.conf"; echo 'nameserver 1.1.1.1' > "$R/etc/resolv.conf"
         chroot "$R" /bin/bash -c "[ -e /etc/sudoers ] || printf 'root ALL=(ALL) ALL\n@includedir /etc/sudoers.d\n' > /etc/sudoers; $person; eopkg update-repo -y; eopkg install -y openssh-server || true; f=\$(command -v sshd || ls /usr/sbin/sshd /usr/lib*/openssh/sshd 2>/dev/null | head -1); printf '[Unit]\nAfter=network.target\n[Service]\nExecStart=%s -D\n[Install]\nWantedBy=multi-user.target\n' \"\$f\" > /etc/systemd/system/ssh-test.service; systemctl enable ssh-test"
+        # the one of the live system only looks for the live system
+        chroot "$R" /bin/bash -c 'k=$(ls /usr/lib/modules /usr/lib64/modules 2>/dev/null | grep -E "^[0-9]" | sort -V | tail -1); echo "kernel $k"; dracut --force --no-hostonly --add-drivers "virtio_blk virtio_pci ext4" --kver "$k" /test-initrd' > make.log 2>&1 || tail -20 make.log
+        head -3 make.log; ls -la "$R"/usr/lib*/kernel | head; [ ! -s "$R/test-initrd" ] || mv "$R/test-initrd" initrd
+        k=$(ls -S "$R"/usr/lib*/kernel/com.solus-project.* 2>/dev/null | head -1); [ -z "$k" ] || cp "$k" vmlinuz
         rm "$R/key.pub"; for d in proc sys dev; do umount -R -l "$R/$d"; done; [ -z "$(ls -A "$R/proc")" ]
         echo "root=/dev/vda rw console=ttyS0 console=tty0" > cmdline; disk;;
     NixOS)

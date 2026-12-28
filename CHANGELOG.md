@@ -12,6 +12,7 @@
 - The installer no longer asks for a password that sudo does not need.
 - Systems without a login screen, such as Void, Alpine, Gentoo and Linux From Scratch: the desktop now starts from the console, with sound.
 - Ubuntu: the login screen starts, and shows our theme instead of the one that comes with it. Debian and Ubuntu start with a wallpaper.
+- Firefox and GTK apps are dark, with the right font, also when Ararya Shell was installed from a console.
 - The check-up understands systems without systemd, and programs from Nix.
 
 ## 1.14.0
