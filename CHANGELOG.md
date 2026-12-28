@@ -1,17 +1,18 @@
 # Changes
 
-## Next
+## 1.16.0
 
 ### New
 - **Settings > Wi-Fi and internet > Downloads of the system**: finds the fastest server for packages. It measures real downloads from servers near you and compares them with yours. Only one that is clearly faster is offered, otherwise nothing changes. The servers from before stay in the list, and one click brings the old list back. For Arch and its relatives, Ubuntu, Alpine and Void; the others choose a server by themselves.
 - **DNS for the whole computer**: Cloudflare, Quad9, Google, AdGuard, Mullvad or a server of your own, with the time each one takes. Encrypted where the system can do it (systemd-resolved). Some internet providers answer every plain DNS question themselves, so choosing a server had no effect there. Settings now finds that out and says so. When names are not found with the new server, everything goes back by itself.
 - **Windows programs** take the colors and the font of the shell: menus, buttons and file dialogs of Roblox Studio (Vinegar), Ararya Runner and Wine. It follows your wallpaper, loads nothing into a program, and has a switch under Settings > Colors. Games in Ararya Game stay as they are.
 - **VPN**: sign in to OpenVPN with your name and password, and get its package with a button.
+- **Every app passes on more systems**: Debian and NixOS now too, after Alpine, Rocky Linux and Slackware 15 with the version before. Still open: MariaDB in Ararya Dev and some VPNs on Ubuntu, sites at port 80 on openSUSE, and Ararya Dev on Guix System. OpenVPN has not been tested with a real server yet.
 
 ### Fixed
 - Nothing you changed in Wi-Fi and internet had an effect: switches, DNS, adding a VPN. The orders did not reach NetworkManager.
 - A WireGuard file can have any name. A VPN only counts as connected once its server has answered, and one that does not answer is switched off again, so the internet keeps working.
-- Ararya Dev: MariaDB starts on Debian and Ubuntu, and Valkey is found there.
+- Ararya Dev: MariaDB starts on Debian, and Valkey is found on Debian and Ubuntu.
 - Ararya Emulator: new machines start on Ubuntu.
 - NixOS: programs can ask for your password again.
 - Guix System: packages are found, and Disks and Backup work without findmnt.
