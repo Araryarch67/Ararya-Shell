@@ -31,7 +31,7 @@ def run_own(app):
     if not Path(g["exe"]).is_file(): raise Bad("The program is gone. Was it moved?")
     prefix = Path(g["prefix"]); prefix.mkdir(parents=True, exist_ok=True)
     if shutil.disk_usage(prefix).free < 2_000_000_000 and not (prefix / "user.reg").exists(): note(g["name"], "The disk is almost full. Its Windows needs about 1 GB"); raise Bad("The disk is almost full")
-    more, lead, args = split_options(g.get("options", ""))
+    more, lead, args = split_options(g.get("options", "")); args = [*shlex.split(g.get("args", "")), *args]
     e = {**os.environ, "WINEPREFIX": str(prefix), "GAMEID": "umu-default", **({"PROTONPATH": tool} if tool else {}), **frames.env(frames.limit()), **more}
     if not (prefix / "user.reg").exists(): subprocess.run(["umu-run", ""], env=e, timeout=900)
     with contextlib.suppress(Bad): wine.dress(prefix / "user.reg", g.get("look", True), round(library.scale() * 96))

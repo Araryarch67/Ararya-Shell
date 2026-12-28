@@ -85,7 +85,7 @@ def take(app, name=""):
         if had := next((x for x, o in b.items() if o["prefix"] == old["prefix"] and o.get("link") == name), ""): return {"done": True, "id": "own:" + had}
         k = app[4:] if shelf.installer(old) and not args else shelf.free(name, b)
         b[k] = {**(old if k == app[4:] else {"prefix": old["prefix"], "tool": old.get("tool", ""), "options": "", "look": old.get("look", True)}), "name": name[:80], "exe": str(exe), "link": name, "starts": bool(args)}
-        if args: b[k]["options"] = (b[k].get("options", "") + " " + args).strip()
+        b[k]["args"] = args
     shown = picture(at, name); png = Path(shown).read_bytes() if shown else faces.icon(exe)
     pic = faces.keep("own:" + k, png)
     with shelf.edit() as b:

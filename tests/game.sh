@@ -135,8 +135,8 @@ for i, (u, b) in enumerate(pages):
     (c / f"f_{i + 1:06x}").write_bytes(b); k = ("1/0/" + u).encode(); r = bytearray(256)
     struct.pack_into("<iI", r, 32, len(k), 0); struct.pack_into("<i", r, 44, len(b)); struct.pack_into("<I", r, 60, 0x80000000 | i + 1); r[96:96 + len(k)] = k; rows += r
 for i in range(4): (c / f"data_{i}").write_bytes(rows if i == 1 else b"")
-games = {n: {"id": n, "from": "HoYoPlay", "prefix": str(T / "hoyo"), "options": "--game=hk4e_global", "cover": "", "mine": m} for n, m in (("a", False), ("b", True))}
-games["own:h"] = {"id": "own:h", "from": "HoYoPlay", "prefix": str(T / "hoyo"), "options": "", "cover": "", "exe": str(T / "none.exe")}
+games = {n: {"id": n, "from": "HoYoPlay", "prefix": str(T / "hoyo"), "args": "--game=hk4e_global", "cover": "", "mine": m} for n, m in (("a", False), ("b", True))}
+games["own:h"] = {"id": "own:h", "from": "HoYoPlay", "prefix": str(T / "hoyo"), "args": "", "cover": "", "exe": str(T / "none.exe")}
 for x in games.values(): x["played"] = 0
 hoyo.paint(games, {str(T / "hoyo"): ("HoYoPlay", "own:h")})
 f = Path(games["a"]["cover"]); assert f.read_bytes()[:3] == b"\xff\xd8\xff" and not games["b"]["cover"] and games["own:h"]["hero"] == str(f)

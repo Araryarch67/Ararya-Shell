@@ -65,7 +65,7 @@ def paint(games, homes):
     book = PICS / "hoyo.json"; out = {}
     for prefix, (name, app) in homes.items():
         if name != "HoYoPlay" or app not in games: continue
-        mine = {g["id"]: m[1] for g in sorted(games.values(), key=lambda g: -g["played"]) if g.get("from") == name and g["prefix"] == prefix and (m := re.search(r"--game=(\w+)", g["options"]))}
+        mine = {g["id"]: m[1] for g in sorted(games.values(), key=lambda g: -g["played"]) if g.get("from") == name and g["prefix"] == prefix and (m := re.search(r"--game=(\w+)", g["args"]))}
         at = Path(prefix) / "drive_c"; exe = Path(games[app]["exe"]); known = shelf.table(book); all_ = known.get("all", {}); age = time.time() - known.get("time", 0)
         stamp = exe.stat().st_mtime_ns if exe.exists() else 0
         if age > WAIT or stamp != known.get("stamp") or age > 30 and (any(not good(all_.get(b, {}).get("cover")) for b in mine.values()) or not all_ and not mine):

@@ -1,5 +1,10 @@
 # Changes
 
+## Next
+
+### Fixed
+- **Launch options show only your own**: what tells HoYoPlay which game to start, such as `--game=hk4e_global`, is kept apart and cannot be deleted by accident.
+
 ## 1.13.0
 
 ### New

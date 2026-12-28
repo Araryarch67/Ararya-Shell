@@ -25,7 +25,16 @@ def alone(f):
     f.parent.mkdir(parents=True, exist_ok=True)
     with open(f.with_name("." + f.name + ".lock"), "w") as l: fcntl.flock(l, fcntl.LOCK_EX); yield
 
-def book(): return {k: g for k, g in table(OWN).items() if isinstance(g, dict) and {"name", "exe", "prefix"} <= set(g)}
+def book(): return {k: apart(g) for k, g in table(OWN).items() if isinstance(g, dict) and {"name", "exe", "prefix"} <= set(g)}
+
+def apart(g):
+    """what tells a launcher which game to start stands on its own. 1.12 and 1.13 kept it among the launch options"""
+    if g.get("starts") and "args" not in g:
+        m = re.search(r"(?:^|\s)(--game=\w+)(?=\s|$)", g.get("options", "")); g["args"] = m[1] if m else ""
+        if m:
+            g["options"] = (g["options"][:m.start()] + g["options"][m.end():]).strip()
+            if g["options"] == "%command%": g["options"] = ""
+    return g
 
 def keep_book(b): write(OWN, json.dumps(b, indent=1, ensure_ascii=False))
 
@@ -54,7 +63,7 @@ def own_games(folders, dpi, shops):
         # two in one Windows folder: the one that was started from here
         if on and homes.count(g["prefix"]) > 1 and any("own:" + x in mine for x, o in b.items() if o["prefix"] == g["prefix"]): on = "own:" + k in mine
         cover = g.get("cover", "") if os.path.isfile(g.get("cover", "")) else ""
-        out["own:" + k] = blank(id="own:" + k, name=g["name"], tool=g.get("tool", ""), options=g.get("options", ""), played=g.get("played", 0), minutes=g.get("seconds", 0) // 60, running=on,
+        out["own:" + k] = blank(id="own:" + k, name=g["name"], tool=g.get("tool", ""), options=g.get("options", ""), args=g.get("args", ""), played=g.get("played", 0), minutes=g.get("seconds", 0) // 60, running=on,
                                 prefix=str(p) if (p / "drive_c").is_dir() else "", cover=cover or (g["icon"] if os.path.isfile(g.get("icon", "")) else ""), mine=bool(cover), exe=g["exe"], installer=installer(g), launcher=shops.get(g["prefix"], ("", ""))[1] == "own:" + k, folder=str(Path(g["exe"]).parent), look=g.get("look", True), missing=not Path(g["exe"]).exists(), **{"from": shops[g["prefix"]][0] if g["prefix"] in shops and Path(g["prefix"]) in Path(g["exe"]).parents else "Added by you"})
     return out
 
@@ -100,7 +109,7 @@ def move(k, exe):
     """another program for a game that is here, such as what its installer installed. Its saves stay"""
     f = program(exe); at = home_of(f); pic = faces.keep("own:" + k, faces.icon(f)) if f.suffix.lower() == ".exe" else ""
     with edit() as b:
-        b[k]["exe"] = str(f); b[k].pop("link", None)
+        b[k]["exe"] = str(f); [b[k].pop(x, None) for x in ("link", "args", "starts")]
         if at: b[k]["prefix"] = str(at)
         if pic: b[k]["icon"] = pic
 
