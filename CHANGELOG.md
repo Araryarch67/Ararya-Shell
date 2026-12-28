@@ -4,6 +4,7 @@
 
 ### Fixed
 - OpenVPN also works where another program holds the cable, as on Ubuntu for servers.
+- Ararya Dev: MariaDB on Ubuntu.
 
 ## 1.16.1
 

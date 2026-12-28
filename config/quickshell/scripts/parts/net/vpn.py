@@ -51,8 +51,10 @@ def poke(dev, to):
 
 # some systems, such as Ubuntu for servers, keep all but Wi-Fi away from NetworkManager
 # with a cable that another program holds: NetworkManager only looks on there, and an OpenVPN can go through it
-CABLE = """printf '%s\\n' '# Written by Ararya Shell Settings, for VPNs' '[main]' 'no-auto-default=*' '[keyfile]' 'unmanaged-devices+=except:type:wireguard;except:type:tun;except:type:ethernet' > /etc/NetworkManager/conf.d/92-ararya-vpn.conf
-nmcli general reload conf"""
+CABLE = """printf '%s\\n' '# Written by Ararya Shell Settings, for VPNs' '[main]' 'no-auto-default=*' '[keyfile]' 'unmanaged-devices+=except:type:wireguard;except:type:tun;except:type:ethernet' '[device-ararya-cable]' 'match-device=type:ethernet' 'managed=1' > /etc/NetworkManager/conf.d/92-ararya-vpn.conf
+nmcli general reload conf || exit
+# netplan says it in udev as well, which only this overrules without a restart
+LC_ALL=C nmcli -t -f DEVICE,TYPE,STATE device | sed -n 's/:ethernet:unmanaged$//p' | while read -r d; do nmcli device set "$d" managed yes; done"""
 LET_IN = """printf '%s\\n' '# Written by Ararya Shell Settings, for VPNs' '[keyfile]' 'unmanaged-devices+=except:type:wireguard;except:type:tun' > /etc/NetworkManager/conf.d/92-ararya-vpn.conf
 nmcli general reload conf"""
 

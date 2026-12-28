@@ -81,7 +81,7 @@ if [ "$way" = here ] && command -v openvpn >/dev/null; then
     if [ -n "$(find /usr/lib*/NetworkManager/VPN /usr/lib/*/NetworkManager/VPN /etc/NetworkManager/VPN -name '*openvpn*' 2>/dev/null)" ]; then
         sleep 1; say "{\"do\":\"import\",\"path\":\"$T/work.ovpn\"}"; wait_for 'vpn["work"]["tunnel"]["ask"]' && ok "OpenVPN: knows that it needs a password" || no "OpenVPN: import"; V=$(id_of work)
         say "{\"do\":\"login\",\"uuid\":\"$V\",\"user\":\"rara\",\"password\":\"wrong\"}"; wait_for 'not r[-1]["ok"] and r[-1]["vpn"] == "openvpn" and r[-1]["why"] in ("login", "server")' 200 && ok "OpenVPN: says that a password is wrong" || no "OpenVPN: wrong password"
-        say "{\"do\":\"login\",\"uuid\":\"$V\",\"user\":\"rara\",\"password\":\"right\"}"; wait_for 'r[-1]["ok"] and r[-1]["vpn"] == "openvpn"' 200 && ok "OpenVPN: connects" || { no "OpenVPN: connects"; tail -8 "$T/server.log"; sudo journalctl -q -n 25 --no-pager -o cat -u NetworkManager; }
+        say "{\"do\":\"login\",\"uuid\":\"$V\",\"user\":\"rara\",\"password\":\"right\"}"; wait_for 'r[-1]["ok"] and r[-1]["vpn"] == "openvpn"' 200 && ok "OpenVPN: connects" || { no "OpenVPN: connects"; tail -8 "$T/server.log"; sudo journalctl -q -n 25 --no-pager -o cat -u NetworkManager; nmcli device; nmcli connection show --active; sudo cat /etc/NetworkManager/conf.d/92-ararya-vpn.conf; }
         say "{\"do\":\"down\",\"uuid\":\"$V\"}"; sleep 1; nmcli connection delete work >/dev/null 2>&1
     fi
 fi

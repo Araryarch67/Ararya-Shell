@@ -16,6 +16,10 @@ def mariadb():
     usr = Path(BIN / "mariadb-install-db").resolve().parent.parent
     for n in ("bin", "share", "lib", "lib64"):
         if (usr / n).is_dir() and not (base / n).is_symlink(): (base / n).symlink_to(usr / n)
+    # Ubuntu only has the new name of this one, and the setup looks for the old one
+    if not (usr / "bin/my_print_defaults").exists() and (usr / "bin/mariadb-print-defaults").exists():
+        old = base / "extra/my_print_defaults"; old.parent.mkdir(exist_ok=True)
+        if not old.is_symlink(): old.symlink_to(usr / "bin/mariadb-print-defaults")
     return app, [f"--basedir={base}"]
 
 def serve(k, on):
