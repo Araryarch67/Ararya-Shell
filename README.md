@@ -184,8 +184,8 @@ No login screen, only text? Log in there and type `start-hyprland`. If that is n
 | | System | How we know |
 | --- | --- | --- |
 | ✅ **Yes** | Arch and systems made from it | In daily use, and tested before every release |
-| 🟡 **It should** | Fedora 44+, Debian 14+, Ubuntu 27.04+, NixOS, openSUSE Tumbleweed, Rocky Linux, Void, Alpine, Gentoo | An automatic test installs it and starts its programs. Nobody has reported a whole desktop yet |
-| 🟠 **Maybe** | RHEL, AlmaLinux, Solus, Slackware, Guix System, Linux From Scratch, older Debian, Ubuntu and Fedora | Written for it, but not tested on it yet |
+| 🟢 **Yes, in a virtual machine** | Fedora 44+, Debian 14+, Ubuntu 27.04+, NixOS, openSUSE Tumbleweed, Rocky Linux, Void, Alpine, Gentoo, Guix System | A test installs it on a whole machine, logs in, opens Dolphin, VLC and Firefox, and takes pictures. Real computers have more parts that can surprise |
+| 🟠 **Maybe** | RHEL, AlmaLinux, Solus, Slackware, Linux From Scratch, older Debian, Ubuntu and Fedora | Written for it, but not seen on it yet. In place of Linux From Scratch, a Debian without its package tool was tested |
 | ❌ **No** | Fedora Silverblue, Bazzite, SteamOS, openSUSE MicroOS, Clear Linux | Their system can not be changed, or is no longer made |
 
 Mint, Pop!_OS, Nobara and others work like the system they are made from. Not on Arch? Make a backup first, and [tell us](https://github.com/Araryarch67/Ararya-Shell/issues) how it went.
