@@ -1,5 +1,11 @@
 # Changes
 
+## Next
+
+### Fixed
+- Networks can be added and changed where NetworkManager is older than the rest, as on Slackware 15.
+- OpenVPN works right after its package came, also on Void, where NetworkManager did not notice it.
+
 ## 1.16.2
 
 - **Every app passes on Ubuntu** now, which makes 13 of the 14 tested systems. A new test with a real OpenVPN server found what is still open: OpenVPN on Gentoo, Void and Slackware 15. WireGuard works on all of them.

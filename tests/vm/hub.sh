@@ -122,6 +122,8 @@ if command -v nmcli >/dev/null && ! nmcli general >/dev/null 2>&1; then ARARYA_R
     { nmcli device; ip -br address; } >> "$O/out" 2>&1; nmcli general >/dev/null 2>&1 && finds && ok "NetworkManager: turned on, and the connection stays" || no "NetworkManager: turned on"; fi
 if command -v nmcli >/dev/null && command -v openssl >/dev/null; then timeout 300 bash "$(dirname "$0")/net.sh" here > "$O/net" 2>&1 || bad=1; sed -E "s/^(ok  |FAIL) /\\1 VPN: /" "$O/net" | cut -c1-400; else echo "none VPN: no NetworkManager here"; fi
 
+names() { finds && return; { echo "after $1"; ls -l /etc/resolv.conf; cat /etc/resolv.conf; ip route; nmcli device; nmcli -f IP4.DNS device show; pgrep -a dhcp; ping -c1 -W3 1.1.1.1 | tail -2; } > "$O/out" 2>&1; no "names are found after $1"; say 50; }
+names "the network page"
 echo "-- Settings"
 hand() { grep -qE "no service called|Not available for this distribution|config.scm|/etc/nixos" "$O/out"; }
 job "Printing" "pacman systemctl sed" python3 -I "$S/printers.py" setup; code=$?; if [ $code = 0 ]; then reads "Printers" 'd["ready"]' printers list; elif hand; then none "Printers"; else no "Printers"; fi
@@ -133,6 +135,7 @@ timedatectl show -P Timezone > "$O/out" 2>&1; [ -s "$O/out" ] && timedatectl lis
 hostnamectl hostname > "$O/out" 2>&1 && ok "Name of the computer" || no "Name of the computer"
 
 "$S/bin/ararya" --help > "$O/out" 2>&1 && ok "The command ararya" || no "The command ararya"
+names "the settings"
 echo "-- Emulator"
 job "Machines" "pacman" python3 -I "$S/virt.py" machines && ok "Emulator: gets QEMU" || no "Emulator: gets QEMU"; say 6
 truncate -s 10M "$HOME/empty.iso"; [ -w /dev/kvm ] || sudo chmod 666 /dev/kvm 2>/dev/null

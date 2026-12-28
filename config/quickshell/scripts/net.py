@@ -10,7 +10,7 @@ gi.require_version("NM", "1.0")
 from gi.repository import Gio, GLib, NM
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from parts.net import vpn
+from parts.net import save, vpn
 
 HOME = Path.home()
 CERTS = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "ararya/certs"
@@ -132,7 +132,7 @@ AGENT = Gio.DBusNodeInfo.new_for_xml("""<node><interface name="org.freedesktop.N
 class Net(vpn.Vpn):
     def __init__(self):
         self.c = NM.Client.new(None)
-        self.wait = 0; self.last = ""; self.trying = None; self.seen = set(); self.off = not self.c.get_nm_running()
+        self.wait = 0; self.last = ""; self.trying = None; self.seen = set(); self.off = not self.c.get_nm_running(); self.anew = False
         for s in ("notify", "device-added", "device-removed", "connection-added", "connection-removed", "active-connection-added", "active-connection-removed"): self.c.connect(s, self.soon)
         self.agent()
         self.tell()
@@ -183,7 +183,8 @@ class Net(vpn.Vpn):
 
     def tell(self):
         self.wait = 0
-        if self.off and self.c.get_nm_running(): os._exit(0)      # it was turned on: the window starts us anew, so we can sign in there
+        if self.off and self.c.get_nm_running(): self.anew = True      # it was turned on: the window starts us anew, so we can sign in there
+        if self.anew and not self.trying: os._exit(0)
         self.off = not self.c.get_nm_running()
         c, d = self.c, self.wifi()
         saved = self.saved(); by = {}
@@ -227,7 +228,7 @@ class Net(vpn.Vpn):
             if c: c.delete_async(None, lambda s, r: self.quiet(s.delete_finish, r))
         elif not ok and t.get("back"):          # a new password that did not work: the old one returns
             c = self.c.get_connection_by_uuid(t["uuid"])
-            if c: c.update2(t["back"], NM.SettingsUpdate2Flags.TO_DISK, None, None, lambda s, r: self.quiet(s.update2_finish, r))
+            if c: save.change(c, t["back"], lambda bad: None)
         say(result={"ok": ok, "ssid": t["ssid"], "why": why, "text": text, "eap": t["eap"], "checked": t["checked"], "uuid": t["uuid"], "vpn": t.get("vpn", ""), "ask": t.get("ask", [])}); self.soon()
 
     def follow(self, ac):
@@ -262,22 +263,16 @@ class Net(vpn.Vpn):
     def do_connect(self, o):
         d, old = self.wifi(), self.c.get_connection_by_uuid(o.get("uuid") or "")
         if not d: raise ValueError("There is no Wi-Fi card")
-        back = old.to_dbus(NM.ConnectionSerializationFlags.ALL) if old else None
+        back = save.data(old) if old else None
         conn = build(o, NM.SimpleConnection.new_clone(old) if old else None)
         conn.normalize({}); conn.verify()
         ap = next((a.get_path() for a in sorted(d.get_access_points(), key=lambda a: -a.get_strength()) if a.get_ssid() and name(a.get_ssid().get_data()) == o["ssid"]), None)
         eap = o.get("eap") or {}
         self.begin(o["ssid"], conn.get_uuid(), not old, o.get("sec", "").startswith("eap"), eap.get("ca", "system") != "none", back)
-        def added(c, r):
-            try: ac = c.add_and_activate_connection_finish(r)
-            except GLib.Error as e: return self.over(False, "settings", e.message)
-            self.follow(ac)
-        def changed(s, r):
-            try: s.update2_finish(r)
-            except GLib.Error as e: return self.over(False, "settings", e.message)
-            self.up(old, ap)
-        if old: old.update2(conn.to_dbus(NM.ConnectionSerializationFlags.ALL), NM.SettingsUpdate2Flags.TO_DISK, None, None, changed)
-        else: self.c.add_and_activate_connection_async(conn, d, ap, None, added)
+        if old: save.change(old, save.data(conn), lambda bad: self.over(False, "settings", bad) if bad else self.up(old, ap))
+        else: save.join(self.c, conn, d, ap, self.joined)
+
+    def joined(self, ac, bad): self.over(False, "settings", bad) if bad else self.follow(ac)
 
     def up(self, c, ap=None):
         def done(cl, r):
@@ -286,6 +281,7 @@ class Net(vpn.Vpn):
                 if vpn.kind(c) and self.trying:
                     let = self.trying.get("let")
                     if "unmanaged" in e.message and not let: return self.let_in(c)
+                    if "not installed" in e.message and let != vpn.RESTART and vpn.openvpn(): return self.let_in(c, vpn.RESTART)
                     if "source connection" in e.message:
                         if self.under() and not self.trying.get("under"): self.trying["under"] = self.under().get_path(); return self.up(c, self.trying["under"])
                         if let != vpn.CABLE: return self.let_in(c, vpn.CABLE)
@@ -342,13 +338,12 @@ class Net(vpn.Vpn):
             i4.props.ignore_auto_dns = bool(o.get("dns"))
         if "ip6" in o and i6: i6.props.method = o["ip6"]
         n.normalize({}); n.verify()
-        def done(x, r):
-            try: x.update2_finish(r)
-            except GLib.Error as e: return say(note={"ok": False, "text": e.message})
+        def done(bad):
+            if bad: return say(note={"ok": False, "text": bad})
             say(note={"ok": True, "text": "Saved"})
             a = next((a for a in self.c.get_active_connections() if a.get_uuid() == o["uuid"]), None)
             if a and {"ip", "ip6", "mac"} & set(o): self.c.activate_connection_async(c, a.get_devices()[0] if a.get_devices() else None, None, None, lambda s, r: self.quiet(s.activate_connection_finish, r))
-        c.update2(n.to_dbus(NM.ConnectionSerializationFlags.ALL), NM.SettingsUpdate2Flags.TO_DISK, None, None, done)
+        save.change(c, save.data(n), done)
 
     def do_hotspot(self, o):
         old = next((c for c in self.c.get_connections() if c.get_setting_wireless() and c.get_setting_wireless().get_mode() == "ap"), None)
@@ -363,10 +358,7 @@ class Net(vpn.Vpn):
         conn.get_setting_ip4_config().props.method = "shared"
         def go(*a):
             self.begin(o["ssid"], conn.get_uuid(), True)
-            def added(c, r):
-                try: self.follow(c.add_and_activate_connection_finish(r))
-                except GLib.Error as e: self.over(False, "settings", e.message)
-            self.c.add_and_activate_connection_async(conn, self.wifi(), None, None, added)
+            save.join(self.c, conn, self.wifi(), None, self.joined)
         if old: old.delete_async(None, go)
         else: go()
 

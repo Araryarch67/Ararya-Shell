@@ -4,6 +4,7 @@ from pathlib import Path
 import gi
 gi.require_version("NM", "1.0")
 from gi.repository import Gio, GLib, NM
+from . import save
 
 S, W = NM.ActiveConnectionState, NM.ActiveConnectionStateReason
 WHY = {W.LOGIN_FAILED: ("login", "The VPN did not accept the name or the password"), W.NO_SECRETS: ("login", "The VPN asks for a password"), W.CONNECT_TIMEOUT: ("timeout", "The VPN server does not answer"),
@@ -58,6 +59,10 @@ CABLE = """printf '%s\\n' '# Written by Ararya Shell Settings, for VPNs' '[main]
 nmcli general reload conf || exit
 # netplan says it in udev as well, which only this overrules without a restart
 LC_ALL=C nmcli -t -f DEVICE,TYPE,STATE device | sed -n 's/:ethernet:unmanaged$//p' | while read -r d; do nmcli device set "$d" managed yes; done"""
+# the package came after NetworkManager had started, and not every system tells it
+RESTART = """PATH=$PATH:/usr/sbin:/sbin:/usr/local/lib/ararya/services
+systemctl restart NetworkManager || exit
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do LC_ALL=C nmcli -t -f STATE general 2>/dev/null | grep -q ^connected && break; sleep 1; done"""
 LET_IN = """printf '%s\\n' '# Written by Ararya Shell Settings, for VPNs' '[keyfile]' 'unmanaged-devices+=except:type:wireguard;except:type:tun' > /etc/NetworkManager/conf.d/92-ararya-vpn.conf
 nmcli general reload conf"""
 
@@ -92,11 +97,7 @@ class Vpn:
         if o.get("user"): v.add_data_item("username", o["user"].strip())
         for key, name in (("password", "password"), ("key", "cert-pass")):
             if o.get(key): v.add_secret(name, o[key]); v.set_secret_flags(name, NM.SettingSecretFlags.NONE)
-        def done(x, r):
-            try: x.update2_finish(r)
-            except GLib.Error as e: return self.trouble(e.message)
-            self.do_up({"uuid": o["uuid"]})
-        c.update2(n.to_dbus(NM.ConnectionSerializationFlags.ALL), NM.SettingsUpdate2Flags.TO_DISK, None, None, done)
+        save.change(c, save.data(n), lambda bad: self.trouble(bad) if bad else self.do_up({"uuid": o["uuid"]}))
 
     def under(self):
         """a connection that a VPN can go through, where NetworkManager itself holds none"""
@@ -107,10 +108,15 @@ class Vpn:
         t = self.trying; t["let"] = script
         if t["timer"]: GLib.source_remove(t["timer"])
         t["timer"] = GLib.timeout_add_seconds(150, self.late)
+        def again():
+            if self.trying is not t: return False
+            now = self.c.get_connection_by_uuid(t["uuid"])          # after a restart it is another one
+            if now: self.up(now)
+            return not now
         def ended(p, r):
             try: p.wait_check_finish(r)
             except GLib.Error: return self.trying is t and self.over(False, "settings", "NetworkManager may not touch VPNs on this system, so nothing was changed")
-            GLib.timeout_add(2500, lambda: (self.trying is t and self.up(c)) and False)
+            GLib.timeout_add(2500, again)
         Gio.Subprocess.new([*(os.environ.get("ARARYA_ROOT") or "pkexec").split(), "sh", "-c", script], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE).wait_check_async(None, ended)
 
     def follow_vpn(self, ac, c):
