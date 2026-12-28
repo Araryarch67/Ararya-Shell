@@ -159,10 +159,14 @@ withnix() {
     say "Getting the programs. That is about 3 GB the first time"
     mkdir -p "$data/ararya"
     fromnix desktop "$nixdesk" && fromnix gl "$data/ararya/gl" || { echo "Nix could not get the programs. Read the lines above, and run this again: it goes on where it stopped."; return 1; }
-    [ -z "$apps" ] || have firefox || fromnix apps "$data/ararya/apps" || true
+    # not in ararya/apps: that is where Ararya Store puts what it installs, and it has to be able to write there
+    [ ! -L "$data/ararya/apps" ] || rm "$data/ararya/apps"
+    local own=() w; for w in firefox vlc; do case $(command -v $w || true) in ""|"$data/ararya/"*) own+=($w);; esac; done
+    [ ${#own[@]} != 2 ] || own=(apps)
+    [ -z "$apps" ] || [ ${#own[@]} = 0 ] || fromnix "${own[0]}" "$data/ararya/nixapps" || true
     sudo mkdir -p "$etc/ararya"; sudo cp "$nixdesk/share/ararya/packages" "$etc/ararya/packages"
     mkdir -p "$data/fonts" "$data/dbus-1/services"; ln -sfn "$nixdesk/share/fonts" "$data/fonts/ararya"
-    export PATH="$nixdesk/bin:$PATH:$data/ararya/apps/bin"; hash -r
+    export PATH="$nixdesk/bin:$PATH:$data/ararya/nixapps/bin"; hash -r
     fc-cache -f "$data/fonts" 2>/dev/null || true
     export XDG_DATA_DIRS="$nixdesk/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
     . "$nixdesk/share/ararya/env"
@@ -207,8 +211,6 @@ PATH=\$PATH:/usr/bin:/bin:/run/current-system/profile/bin
 mkdir -p /run/wrappers/bin
 ln -sfn "$(readlink -f "$data/ararya/gl")" /run/opengl-driver
 for f in /run/privileged/bin/unix_chkpwd /usr/sbin/unix_chkpwd /sbin/unix_chkpwd /usr/bin/unix_chkpwd /usr/lib/security/unix_chkpwd; do [ ! -x \$f ] || { ln -sfn \$f /run/wrappers/bin/unix_chkpwd; break; }; done
-# Linux up to 5.15 in a virtual machine without 3D: the second door to its graphics card can not make pictures, and Hyprland ends. Both lead to the first
-case \$(uname -r) in 4.*|5.[0-9].*|5.1[0-5].*) [ -e /dev/dri/card1 ] || ! dmesg | grep -q 'features: -virgl' || ln -sfn card0 /dev/dri/renderD128;; esac
 B
     sudo chmod 755 "$local_/lib/ararya/boot"; sudo "$local_/lib/ararya/boot"
     # The lock screen from Nix has the modules of Linux-PAM only, and reads only /etc/pam.d. The rules of the distribution may name others, or be elsewhere
@@ -250,8 +252,8 @@ session() {
 # Starts Hyprland with the programs that Nix brought for Ararya Shell
 d=${XDG_DATA_HOME:-$HOME/.local/share}/ararya/desktop
 [ -e "$d/bin/Hyprland" ] || { echo "Ararya Shell is not installed for this user"; exit 1; }
-export PATH="$d/bin:$PATH:/usr/local/bin:${XDG_DATA_HOME:-$HOME/.local/share}/ararya/apps/bin:$HOME/.nix-profile/bin"
-export XDG_DATA_DIRS="$d/share:${XDG_DATA_HOME:-$HOME/.local/share}/ararya/apps/share:$HOME/.nix-profile/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export PATH="$d/bin:$PATH:/usr/local/bin:${XDG_DATA_HOME:-$HOME/.local/share}/ararya/nixapps/bin:$HOME/.nix-profile/bin"
+export XDG_DATA_DIRS="$d/share:${XDG_DATA_HOME:-$HOME/.local/share}/ararya/nixapps/share:$HOME/.nix-profile/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 export XDG_CONFIG_DIRS="${XDG_CONFIG_DIRS:-/etc/xdg}:$d/etc/xdg" XDG_CURRENT_DESKTOP=Hyprland XDG_SESSION_TYPE=wayland
 . "$d/share/ararya/env"
 [ ! -e "$d/lib/locale/locale-archive" ] || export LOCALE_ARCHIVE="$d/lib/locale/locale-archive"
@@ -262,7 +264,6 @@ export QT_FFMPEG_DECODING_HW_DEVICE_TYPES="${QT_FFMPEG_DECODING_HW_DEVICE_TYPES:
 [ -e /etc/ssl/certs/ca-certificates.crt ] || export SSL_CERT_FILE="$d/etc/ssl/certs/ca-bundle.crt" NIX_SSL_CERT_FILE="$d/etc/ssl/certs/ca-bundle.crt"
 # the system did not run this at its start: Guix System without the line for it in config.scm
 [ -e /run/opengl-driver ] || [ ! -t 0 ] || sudo /usr/local/lib/ararya/boot
-[ "$(readlink /dev/dri/renderD128)" != card0 ] || export ARARYA_SOFTWARE=1      # see lib/ararya/boot
 start=start-hyprland; command -v $start >/dev/null || start=Hyprland
 if [ -z "${XDG_RUNTIME_DIR:-}" ]; then XDG_RUNTIME_DIR=/tmp/run-$(id -u); mkdir -pm700 "$XDG_RUNTIME_DIR"; [ -O "$XDG_RUNTIME_DIR" ] || exit 1; export XDG_RUNTIME_DIR; fi
 # what D-Bus and systemd start for you, such as the file dialogs, has to find the same places

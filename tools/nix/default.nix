@@ -19,6 +19,9 @@ in {
     '';
   };
   apps = pkgs.buildEnv { name = "ararya-apps"; paths = p.apps; ignoreCollisions = true; };
+  # for a system that has one of the two already
+  firefox = pkgs.buildEnv { name = "ararya-firefox"; paths = p.browser; };
+  vlc = pkgs.buildEnv { name = "ararya-vlc-only"; paths = p.player; };
   # the drivers that go with it, where programs from Nix look for them: /run/opengl-driver
   gl = pkgs.buildEnv { name = "ararya-gl"; paths = [ pkgs.mesa ] ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isx86_64 [ pkgs.intel-media-driver ]; ignoreCollisions = true; };
 }

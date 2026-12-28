@@ -58,7 +58,9 @@ in rec {
     "dosfstools" "efibootmgr" "gcc" "pkg-config" "xdg-user-dirs" "xrandr" "mesa-demos" "glib" "psmisc" "procps" "file" "coreutils" "findutils" "gnugrep" "gnused" "gawk" "sound-theme-freedesktop"
     "adwaita-icon-theme" "adw-gtk3" "tela-circle-icon-theme" "shared-mime-info" "desktop-file-utils" "hicolor-icon-theme"
   ] ++ map (dressed plugins6) (may [ "kdePackages.dolphin" "kdePackages.ark" ]);
-  apps = may [ "firefox" ] ++ map (dressed plugins5) (may [ "vlc" ]);
+  browser = may [ "firefox" ];
+  player = map (dressed plugins5) (may [ "vlc" ]);
+  apps = browser ++ player;
   fonts = must [ "material-symbols" "nerd-fonts.iosevka" "noto-fonts" ] ++ may [ "nerd-fonts.jetbrains-mono" "noto-fonts-color-emoji" "noto-fonts-cjk-sans" ];
   # for a distribution that has no Hyprland that is new enough
   compositor = must [ "hyprland" "xdg-desktop-portal" "xdg-desktop-portal-hyprland" "xdg-desktop-portal-gtk" ] ++ may [ "hyprland-guiutils" "pipewire" "wireplumber" "xwayland" "dbus" "glibcLocalesUtf8" "cacert" "dconf" ] ++ [ pactl gsettings setpriv ];
