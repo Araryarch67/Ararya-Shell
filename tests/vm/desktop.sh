@@ -5,7 +5,8 @@ set -euo pipefail
 name=$1; here=$(cd "$(dirname "$0")" && pwd); mkdir -p shots; ref=${ARARYA_REF:-}
 args=(); [ ! -e vmlinuz ] || args+=(-kernel vmlinuz -append "$(cat cmdline)"); [ ! -e initrd ] || args+=(-initrd initrd); [ ! -e uefi ] || args+=(-bios /usr/share/ovmf/OVMF.fd)
 truncate -s 5G more.img          # an empty second disk, for Ararya Disks and Ararya Backup
-qemu-system-x86_64 -enable-kvm -cpu host -m 10G -smp "$(nproc)" -drive file=disk.img,if=virtio,cache=unsafe,format="$(qemu-img info disk.img | sed -n 's/^file format: //p')" -drive file=seed.img,if=virtio,format=raw -drive if=none,id=more,file=more.img,cache=unsafe,format=raw -device virtio-blk-pci,drive=more,serial=more \
+qemu-system-x86_64 -enable-kvm -cpu host -m 10G -smp "$(nproc)" -drive file=disk.img,if=none,id=main,cache=unsafe,format="$(qemu-img info disk.img | sed -n 's/^file format: //p')" -drive file=seed.img,if=none,id=seed,format=raw -drive file=more.img,if=none,id=more,cache=unsafe,format=raw \
+    -device virtio-blk-pci,drive=main,bootindex=1 -device virtio-blk-pci,drive=seed -device virtio-blk-pci,drive=more,serial=more \
     -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2222-:22 -vga none -device virtio-vga,xres=1600,yres=1000 -display none -device virtio-keyboard-pci -audiodev none,id=a -device intel-hda -device hda-duplex,audiodev=a \
     "${args[@]}" -serial file:serial.log -qmp unix:qmp,server=on,wait=off & vm=$!
 trap 'kill $vm 2>/dev/null || true' EXIT
