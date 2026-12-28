@@ -19,6 +19,12 @@ def out(*a, err=False):
     return r.stdout + (r.stderr if err else "")
 def call(*a): return subprocess.run(a).returncode
 def root(*a): return call(*([] if os.geteuid() == 0 else ["sudo"]), *a)
+def asker():
+    """In front of a command that belongs to the person who asked: sudo and the shell's helper say who that was. Not every system has runuser"""
+    u = os.environ.get("SUDO_UID") or ""
+    if os.geteuid() or not u.isdigit() or u == "0": return []
+    p = pwd.getpwuid(int(u)); drop = "import os, sys; n, u, g = sys.argv[1:4]; os.initgroups(n, int(g)); os.setgid(int(g)); os.setuid(int(u)); os.execvp(sys.argv[4], sys.argv[4:])"
+    return [sys.executable, "-I", "-c", drop, p.pw_name, u, str(p.pw_gid), "env", f"HOME={p.pw_dir}", f"USER={p.pw_name}", f"LOGNAME={p.pw_name}"]
 def batches(l, n=400): return (l[i:i + n] for i in range(0, len(l), n))
 def split(text): return [l.split("\t") for l in text.splitlines()]
 
@@ -114,11 +120,7 @@ class Nix:
             if c: os.environ["NIX_SSL_CERT_FILE"] = c
         self.there = bool(at); self.NIX = (at or "nix", "--extra-experimental-features", "nix-command flakes"); self.own = own and f"{self.home}/.local/share/ararya/more"
     def at(self): return ("--profile", self.own) if self.own else ()
-    def me(self):
-        # sudo and the shell's helper say who asked: a profile belongs to a person
-        u = os.environ.get("SUDO_UID") or ""
-        if os.geteuid() or not u.isdigit() or u == "0": return []
-        p = pwd.getpwuid(int(u)); return ["runuser", "-u", p.pw_name, "--", "env", f"HOME={p.pw_dir}"]
+    def me(self): return asker()
     def profile(self):
         try: d = json.loads(out(*self.me(), *self.NIX, "profile", "list", "--json", *self.at()) or "{}").get("elements", {})
         except ValueError: return {}
@@ -237,7 +239,7 @@ class Plain:
     def do(self, lines, names, sure):
         for l in lines:
             a = [x for w in l for x in (names if w == "{}" else self.SURE if w == "{sure}" and sure else [] if w == "{sure}" else [w])]
-            if code := (call if self.person else root)(*a): return code
+            if code := (call(*asker(), *a) if self.person else root(*a)): return code
         return 0
     def install(self, names, sure): return self.do(self.INSTALL, names, sure)
     def remove(self, names, sure): return self.do(self.REMOVE, names, sure)
@@ -346,9 +348,9 @@ class Guix(Plain):
     INSTALL, REMOVE, UPGRADE = [("guix", "install", "{}")], [("guix", "remove", "{}")], [("guix", "pull"), ("guix", "upgrade")]
     def here(self):
         got = {}
-        for p in ("/run/current-system/profile", str(Path.home() / ".guix-profile")): got |= {x[0]: (x[1], "") for x in split(out("guix", "package", "-p", p, "-I")) if len(x) > 1}
+        for p in ("/run/current-system/profile", next((a[5:] for a in asker() if a.startswith("HOME=")), str(Path.home())) + "/.guix-profile"): got |= {x[0]: (x[1], "") for x in split(out("guix", "package", "-p", p, "-I")) if len(x) > 1}
         return got
-    def shelf(self, words): return [(x[0], x[1], "") for x in split(out("guix", "package", "-A")) if len(x) > 1]
+    def shelf(self, words): return [(x[0], x[1], "") for x in split(out(*asker(), "guix", "package", "-A")) if len(x) > 1]
     def owner(self, f): m = re.match(r"/gnu/store/[a-z0-9]{32}-(.+)", os.path.realpath(f)); return cut(m[1].split("/")[0])[0] if m else ""
 
 

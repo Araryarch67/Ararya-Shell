@@ -63,7 +63,7 @@ in rec {
   apps = browser ++ player;
   fonts = must [ "material-symbols" "nerd-fonts.iosevka" "noto-fonts" ] ++ may [ "nerd-fonts.jetbrains-mono" "noto-fonts-color-emoji" "noto-fonts-cjk-sans" ];
   # for a distribution that has no Hyprland that is new enough
-  compositor = must [ "hyprland" "xdg-desktop-portal" "xdg-desktop-portal-hyprland" "xdg-desktop-portal-gtk" ] ++ may [ "hyprland-guiutils" "pipewire" "wireplumber" "xwayland" "dbus" "glibcLocalesUtf8" "cacert" "dconf" "tzdata" ] ++ [ pactl gsettings setpriv ];
+  compositor = must [ "hyprland" "xdg-desktop-portal" "xdg-desktop-portal-hyprland" "xdg-desktop-portal-gtk" ] ++ may [ "hyprland-guiutils" "pipewire" "wireplumber" "xwayland" "dbus" "glibcLocalesUtf8" "cacert" "dconf" "tzdata.out" ] ++ [ pactl gsettings setpriv ];
   # keeps what it is told: without dconf it forgets everything when it ends
   gsettings = lib.hiPrio (pkgs.runCommand "ararya-gsettings" { nativeBuildInputs = [ pkgs.makeWrapper ]; } "mkdir -p $out/bin; makeWrapper ${lib.getBin pkgs.glib}/bin/gsettings $out/bin/gsettings --prefix GIO_EXTRA_MODULES : ${lib.getLib pkgs.dconf}/lib/gio/modules");
   # the shell starts its helpers with these. Gentoo and Guix System leave out setpriv, and those of Alpine know less. Not all of util-linux: su and mount have to stay those of the system
