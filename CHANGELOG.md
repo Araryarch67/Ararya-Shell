@@ -22,6 +22,7 @@
 - Ubuntu: Firefox is installed, and has the colors of the shell although it is a snap.
 - Gentoo and Guix System: windows keep their distance from the bar, and the clipboard history and the list of networks work.
 - Alpine: the screen locks by itself, and other helpers of the shell run.
+- Solus: the terminal finds the programs of the desktop, and so has its greeting and prompt.
 - Guix System: the mouse cursor of the theme, and sound for every program.
 - NixOS: Documents, Pictures and your other folders are there from the start.
 

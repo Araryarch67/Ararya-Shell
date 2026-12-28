@@ -184,8 +184,8 @@ No login screen, only text? Log in there and type `start-hyprland`. If that is n
 | | System | How we know |
 | --- | --- | --- |
 | ✅ **Yes** | Arch and systems made from it | In daily use, and tested before every release |
-| 🟢 **Yes, in a virtual machine** | Fedora 44+, Debian 14+, Ubuntu 27.04+, NixOS, openSUSE Tumbleweed, Rocky Linux, Void, Alpine, Gentoo, Guix System | A test installs it on a whole machine, logs in, opens Dolphin, VLC and Firefox, and takes pictures. Real computers have more parts that can surprise |
-| 🟠 **Maybe** | RHEL, AlmaLinux, Solus, Slackware, Linux From Scratch, older Debian, Ubuntu and Fedora | Written for it, but not seen on it yet. In place of Linux From Scratch, a Debian without its package tool was tested |
+| 🟢 **Yes, in a virtual machine** | Fedora 44+, Debian 14+, Ubuntu 27.04+, NixOS, openSUSE Tumbleweed, Rocky Linux, Void, Alpine, Gentoo, Guix System, Solus | A test installs it on a whole machine, logs in, opens Dolphin, VLC and Firefox, and takes pictures. Real computers have more parts that can surprise |
+| 🟠 **Maybe** | RHEL, AlmaLinux, Slackware, Linux From Scratch, older Debian, Ubuntu and Fedora | Written for it, but not seen on it yet. In place of Linux From Scratch, a Debian without its package tool was tested |
 | ❌ **No** | Fedora Silverblue, Bazzite, SteamOS, openSUSE MicroOS, Clear Linux | Their system can not be changed, or is no longer made |
 
 Mint, Pop!_OS, Nobara and others work like the system they are made from. Not on Arch? Make a backup first, and [tell us](https://github.com/Araryarch67/Ararya-Shell/issues) how it went.
@@ -273,7 +273,7 @@ If Portage wants to change USE flags, accept them with `dispatch-conf` and run t
 <details>
 <summary><b>Slackware</b></summary>
 
-You need Slackware 15.0 or newer, installed in full. Then go to step 2.
+You need Slackware-current, installed in full. Slackware 15.0 is too old for a virtual machine without 3D: windows stay empty there. On a real computer it is not tested. Then go to step 2.
 
 </details>
 

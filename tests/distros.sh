@@ -76,6 +76,8 @@ f nix-build 'echo "nix-build $*" >> "$T/log"; while [ $# -gt 0 ]; do case $1 in 
 bash "$here/install.sh" --yes < /dev/null > "$T/out" 2>&1 || no "the installer"
 grep -q "nix-build.*-A desktop" "$T/log" && [ -x "$T/local/bin/ararya-session" ] && grep -q "ararya-session" "$T/usr/share/wayland-sessions/ararya.desktop" && [ -e "$HOME/.config/quickshell/shell.qml" ] && ok "the programs come from Nix, with a session of their own" || no "nix"
 [ ! -e "$HOME/.local/share/ararya/apps" ] && [ -f "$HOME/.local/share/ararya/programs" ] && ok "the place of Ararya Store stays free" || no "the place of the apps"
+printf 'PATH=/usr/sbin:/usr/bin\n. "%s/config/kitty/shell.sh"\necho "at $PATH"\n' "$here" > "$T/rc"
+TERM=dumb bash --noprofile --rcfile "$T/rc" -i -c 'true' < /dev/null 2>/dev/null | grep -q '^at /usr/sbin:/usr/bin:.*/ararya/desktop/bin' && ok "a terminal that sets PATH anew still finds them" || no "PATH in a terminal"
 sh -n "$T/local/bin/ararya-session" && sh -n "$T/local/lib/ararya/boot" && ok "what starts it can be read" || no "syntax"
 : > "$T/log"; ARARYA_UPDATE=1 bash "$here/install.sh" < /dev/null > "$T/out" 2>&1 || no "an update"; ! grep -q nix-build "$T/log" && ok "an update of the shell does not fetch them again" || no "fetched again"
 

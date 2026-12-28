@@ -1,6 +1,10 @@
 # Ararya Shell in the terminal, for Bash and Zsh: the ghost with facts about the computer, and the prompt (~/.config/starship.toml).
 # One line in ~/.bashrc or ~/.zshrc brings it. Without that line everything is as it was.
 case $- in *i*) ;; *) return 0;; esac
+# some systems, such as Solus, set PATH anew in every terminal: the programs that Nix brought for the desktop would be gone
+for _dir in "${XDG_DATA_HOME:-$HOME/.local/share}"/ararya/{desktop,nixapps}/bin; do
+    [ ! -d "$_dir" ] || case ":$PATH:" in *":$_dir:"*) ;; *) export PATH="$PATH:$_dir";; esac
+done; unset _dir
 case ${TERM:-dumb} in linux|dumb) return 0;; esac      # a console has no letters for it
 
 # greets every new window of kitty, but not a shell inside a shell
