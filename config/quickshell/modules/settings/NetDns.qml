@@ -31,7 +31,7 @@ Group {
     }
     SetRow {
         title: "For the whole computer"
-        note: !root.st ? "" : !root.st.able ? root.st.why : root.found?.stolen ? "Your provider answers every plain question itself, whichever server you choose. " + (root.found.encrypts ? "The encrypted ones here get through" : "Only encrypted DNS gets through, which needs systemd-resolved") : root.st.encrypts ? "Encrypted, so nobody on the way reads or changes what you look up" : "Without systemd-resolved it is not encrypted"
+        note: !root.st ? "" : !root.st.able ? root.st.why : root.found?.stolen ? "Your provider answers every plain question itself, whichever server you choose. " + (root.found.encrypts ? "The encrypted ones here get through" : "Only encrypted DNS gets through, which needs systemd-resolved") : root.st.safe ? "Encrypted, so nobody on the way reads or changes what you look up" : root.st.encrypts ? "Automatic is not encrypted, the others here are" : "Without systemd-resolved it is not encrypted"
         Btn { visible: root.st?.able ?? false; icon: test.running ? "hourglass_top" : "speed"; word: test.running ? "Asking..." : "Compare"; onClicked: root.compare() }
     }
     Grid {
