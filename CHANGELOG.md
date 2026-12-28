@@ -14,6 +14,11 @@
 - Ubuntu: the login screen starts, and shows our theme instead of the one that comes with it. Debian and Ubuntu start with a wallpaper.
 - Firefox and GTK apps are dark, with the right font, also when Ararya Shell was installed from a console.
 - The check-up understands systems without systemd, and programs from Nix.
+- Programs from Nix: VLC opens its window, file dialogs and screen sharing work on Rocky Linux and openSUSE, and Firefox follows the colors.
+- Ubuntu: Firefox is installed, and has the colors of the shell although it is a snap.
+- Gentoo and Guix System: windows keep their distance from the bar, and the clipboard history and the list of networks work.
+- Guix System: the mouse cursor of the theme, and sound for every program.
+- NixOS: Documents, Pictures and your other folders are there from the start.
 
 ## 1.14.0
 

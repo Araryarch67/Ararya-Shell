@@ -57,7 +57,7 @@ case $name in
         for d in proc sys dev; do mount --rbind /$d "$R/$d"; mount --make-rslave "$R/$d"; done; rm -f "$R/etc/resolv.conf"; echo 'nameserver 1.1.1.1' > "$R/etc/resolv.conf"
         chroot "$R" /bin/bash -c "[ -e /etc/sudoers ] || printf 'root ALL=(ALL) ALL\n@includedir /etc/sudoers.d\n' > /etc/sudoers; $person; eopkg update-repo -y; eopkg install -y openssh-server || true; f=\$(command -v sshd || ls /usr/sbin/sshd /usr/lib*/openssh/sshd 2>/dev/null | head -1); printf '[Unit]\nAfter=network.target\n[Service]\nExecStart=%s -D\n[Install]\nWantedBy=multi-user.target\n' \"\$f\" > /etc/systemd/system/ssh-test.service; systemctl enable ssh-test"
         # the one of the live system only looks for the live system. The other one comes with the kernel
-        ls -la "$R"/usr/lib*/kernel "$R"/usr/lib*/initcpio 2>/dev/null | head -20; k=$(ls "$R"/usr/lib*/kernel/initrd-com.solus-project.* | sort -V | tail -1); cp "$k" initrd; (lsinitrd initrd || true) 2>/dev/null | grep -E 'virtio|ext4' | head
+        k=$(ls "$R"/usr/lib*/kernel/initrd-com.solus-project.* | sort -V | tail -1); cp "$k" initrd; ls -la initrd
         k=$(ls -S "$R"/usr/lib*/kernel/com.solus-project.* 2>/dev/null | head -1); [ -z "$k" ] || cp "$k" vmlinuz
         rm "$R/key.pub"; for d in proc sys dev; do umount -R -l "$R/$d"; done; [ -z "$(ls -A "$R/proc")" ]
         echo "root=/dev/vda rw console=ttyS0 console=tty0" > cmdline; disk;;
