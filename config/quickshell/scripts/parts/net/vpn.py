@@ -50,6 +50,9 @@ def poke(dev, to):
 
 
 # some systems, such as Ubuntu for servers, keep all but Wi-Fi away from NetworkManager
+# with a cable that another program holds: NetworkManager only looks on there, and an OpenVPN can go through it
+CABLE = """printf '%s\\n' '# Written by Ararya Shell Settings, for VPNs' '[main]' 'no-auto-default=*' '[keyfile]' 'unmanaged-devices+=except:type:wireguard;except:type:tun;except:type:ethernet' > /etc/NetworkManager/conf.d/92-ararya-vpn.conf
+nmcli general reload conf"""
 LET_IN = """printf '%s\\n' '# Written by Ararya Shell Settings, for VPNs' '[keyfile]' 'unmanaged-devices+=except:type:wireguard;except:type:tun' > /etc/NetworkManager/conf.d/92-ararya-vpn.conf
 nmcli general reload conf"""
 
@@ -88,16 +91,20 @@ class Vpn:
             self.do_up({"uuid": o["uuid"]})
         c.update2(n.to_dbus(NM.ConnectionSerializationFlags.ALL), NM.SettingsUpdate2Flags.TO_DISK, None, None, done)
 
-    def let_in(self, c):
+    def under(self):
+        """a connection that a VPN can go through, where NetworkManager itself holds none"""
+        return next((a for a in self.c.get_active_connections() if a.get_state() == S.ACTIVATED and a.get_connection_type() in ("802-3-ethernet", "802-11-wireless")), None)
+
+    def let_in(self, c, script=LET_IN):
         """asks for the password once, and tries again"""
-        t = self.trying; t["let"] = True
+        t = self.trying; t["let"] = script
         if t["timer"]: GLib.source_remove(t["timer"])
         t["timer"] = GLib.timeout_add_seconds(150, self.late)
         def ended(p, r):
             try: p.wait_check_finish(r)
             except GLib.Error: return self.trying is t and self.over(False, "settings", "NetworkManager may not touch VPNs on this system, so nothing was changed")
-            GLib.timeout_add(1500, lambda: (self.trying is t and self.up(c)) and False)
-        Gio.Subprocess.new([*(os.environ.get("ARARYA_ROOT") or "pkexec").split(), "sh", "-c", LET_IN], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE).wait_check_async(None, ended)
+            GLib.timeout_add(2500, lambda: (self.trying is t and self.up(c)) and False)
+        Gio.Subprocess.new([*(os.environ.get("ARARYA_ROOT") or "pkexec").split(), "sh", "-c", script], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE).wait_check_async(None, ended)
 
     def follow_vpn(self, ac, c):
         t = self.trying; t["vpn"] = kind(c)

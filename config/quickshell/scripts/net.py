@@ -283,7 +283,12 @@ class Net(vpn.Vpn):
         def done(cl, r):
             try: ac = cl.activate_connection_finish(r)
             except GLib.Error as e:
-                if vpn.kind(c) and "unmanaged" in e.message and self.trying and not self.trying.get("let"): return self.let_in(c)
+                if vpn.kind(c) and self.trying:
+                    let = self.trying.get("let")
+                    if "unmanaged" in e.message and not let: return self.let_in(c)
+                    if "source connection" in e.message:
+                        if self.under() and not self.trying.get("under"): self.trying["under"] = self.under().get_path(); return self.up(c, self.trying["under"])
+                        if let != vpn.CABLE: return self.let_in(c, vpn.CABLE)
                 return self.over(False, "settings", e.message)
             if not self.trying: return
             self.follow_vpn(ac, c) if vpn.kind(c) else self.follow(ac)
