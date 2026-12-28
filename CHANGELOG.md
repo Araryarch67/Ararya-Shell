@@ -7,7 +7,7 @@
 
 ## 1.16.1
 
-- **Every app passes on openSUSE** now, which makes 11 of the 14 tested systems. Still open: MariaDB in Ararya Dev and OpenVPN on Ubuntu, VPNs on Gentoo, and Ararya Dev on Guix System.
+- **Every app passes on openSUSE and Guix System** now, which makes 12 of the 14 tested systems. Still open: MariaDB in Ararya Dev and OpenVPN on Ubuntu, and VPNs on Gentoo. On Guix System, printers, shared folders and OpenVPN have to come from your system configuration.
 
 ### Fixed
 - Wi-Fi and internet was empty where another program holds the connection, as on Gentoo. It now says so, with a button that turns NetworkManager on.
