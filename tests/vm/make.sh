@@ -39,6 +39,13 @@ case $name in
             for s in sshd dhcpcd udevd agetty-tty1; do ln -sfn /etc/sv/\$s /etc/runit/runsvdir/default/; done; $person; xbps-reconfigure -fa >/dev/null 2>&1 || true"
         boot 'vmlinuz-*' 'initramfs-*' ""; disk;;
     Slackware)
+        # -current, which has a kernel of today. 15.0 is below
+        m=http://mirrors.kernel.org/slackware/slackware64-current/slackware64; mkdir -p pk; get $m/PACKAGES.TXT p.txt
+        for f in $(awk '/^PACKAGE NAME:/ {n=$3} /^PACKAGE LOCATION:/ {sub(/^\.\/slackware64\//, "", $3); print $3 "/" n}' p.txt | grep -E '/(kernel-generic|mkinitrd|openssh|sudo|dhcpcd)-[0-9]'); do get $m/$f "pk/${f##*/}"; done
+        container aclemons/slackware:current-full "installpkg --terse /pk/*.t?z; k=\$(ls /lib/modules | sort -V | tail -1); mkinitrd -c -k \$k -f ext4 -r /dev/vda -m virtio_pci:virtio_blk:ext4 -u -o /boot/initrd-test.gz
+            $person; chmod +x /etc/rc.d/rc.sshd /etc/rc.d/rc.inet1; echo 'USE_DHCP[0]=\"yes\"' >> /etc/rc.d/rc.inet1.conf; ls -la /boot; ldconfig; update-ca-certificates --fresh; curl -fsSI https://github.com > /dev/null"
+        tail -30 make.log; rm -rf pk; boot 'vmlinuz-*' 'initrd-test.gz' "rootfstype=ext4"; disk;;
+    Slackware-15)
         # slackpkg takes one package after the other, which is more than an hour
         m=http://mirrors.kernel.org/slackware/slackware64-15.0; mkdir -p pk; get $m/slackware64/PACKAGES.TXT p.txt
         awk '/^PACKAGE NAME:/ {n=$3} /^PACKAGE LOCATION:/ {sub(/^\.\/slackware64\//, "", $3); print $3 "/" n}' p.txt | grep -E '^(a|ap|d|l|n|x|xap)/' | grep -vE '/(kernel-source|kernel-modules-[0-9.]+-smp|rust|texlive|emacs|llvm|qemu|seamonkey|mozilla-thunderbird|mozilla-firefox)-' > list

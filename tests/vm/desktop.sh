@@ -60,6 +60,8 @@ locked='pgrep -f "[-]p .*/[a]rarya-lock" >/dev/null'
 t "the screen locks" "$locked"
 keys $'wrong\n'; sleep 6; t "a wrong password does not open it" "$locked"
 keys $'guest\n'; sleep 7; t "your password opens it" "! $locked && ! pgrep -x \"hyprlock|.hyprlock-wrapp\""; shot 9-open
+# nothing draws: what do apps say to Hyprland last?
+[ "$name" != Slackware-15 ] || in_ "bash -c '$hy for v in 0 1; do echo \"== software \$v\"; LIBGL_ALWAYS_SOFTWARE=\$v EGL_LOG_LEVEL=debug WAYLAND_DEBUG=1 timeout 10 kitty true 2>&1 | grep -v wl_registry | tail -60; done; ls -la /dev/dri; id; uname -r'" > draw.log 2>&1 || true
 in_ 'for d in ~/.cache/quickshell/crashes/*/; do ls -la $d; for f in $d*; do case $f in *.dmp*|*core*) ;; *) echo "-- $f"; tail -c 9000 "$f";; esac; done; done; env | grep -iE "gst|qt|qml|xdg|ld_"; cat /etc/pam.d/login' > crash.log 2>&1 || true
 # the apps, each on a screen of its own, to look at their colors, font and icons
 app() { in_ "bash -c '$hy hyprctl dispatch \"hl.dsp.focus({ workspace = $2 })\"; hyprctl dispatch \"hl.dsp.exec_cmd([[$3]])\"'" >> apps.log 2>&1 || true; sleep "${4:-12}"; shot "$1"; }
