@@ -377,7 +377,7 @@ def fix_copies(): return subprocess.run(["qs", "ipc", "call", "hub", "open", "ba
 
 @check("System", "Kernel")
 def kernel():
-    ok = os.path.isdir(f"/usr/lib/modules/{REL}/kernel") or os.path.isdir(f"/lib/modules/{REL}/kernel") or os.path.isdir(f"/run/booted-system/kernel-modules/lib/modules/{REL}")
+    ok = os.path.isdir(f"/usr/lib/modules/{REL}/kernel") or os.path.isdir(f"/lib/modules/{REL}/kernel") or any(os.path.isdir(f"/run/booted-system/{d}/lib/modules/{REL}") for d in ("kernel-modules", "kernel", "profile"))
     return ok, REL if ok else "It was updated. Until you restart, USB sticks and VPNs may not work"
 
 @check("System", "Free space")
