@@ -1,6 +1,8 @@
 # Changes
 
-## Next
+## 1.16.2
+
+- **Every app passes on Ubuntu** now, which makes 13 of the 14 tested systems. A new test with a real OpenVPN server found what is still open: OpenVPN on Gentoo, Void and Slackware 15. WireGuard works on all of them.
 
 ### Fixed
 - OpenVPN also works where another program holds the cable, as on Ubuntu for servers.
