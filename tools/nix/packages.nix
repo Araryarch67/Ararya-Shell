@@ -55,7 +55,7 @@ in rec {
     "kdePackages.ffmpegthumbs" "kdePackages.kio-extras" "kdePackages.breeze" "kdePackages.breeze-icons"
     "kdePackages.qt6ct" "kdePackages.qtwayland" "libsForQt5.qt5ct" "pavucontrol" "networkmanagerapplet" "blueman" "brightnessctl"
     "fontconfig" "fd" "poppler-utils" "wf-recorder" "tesseract" "pciutils" "libnotify" "xdg-utils" "alsa-utils" "libsecret" "restic" "sshfs" "ffmpeg"
-    "dosfstools" "efibootmgr" "gcc" "pkg-config" "xdg-user-dirs" "xrandr" "mesa-demos" "glib" "psmisc" "procps" "file" "sound-theme-freedesktop"
+    "dosfstools" "efibootmgr" "gcc" "pkg-config" "xdg-user-dirs" "xrandr" "mesa-demos" "glib" "psmisc" "procps" "file" "coreutils" "findutils" "gnugrep" "gnused" "gawk" "sound-theme-freedesktop"
     "adwaita-icon-theme" "adw-gtk3" "tela-circle-icon-theme" "shared-mime-info" "desktop-file-utils" "hicolor-icon-theme"
   ] ++ map (dressed plugins6) (may [ "kdePackages.dolphin" "kdePackages.ark" ]);
   apps = may [ "firefox" ] ++ map (dressed plugins5) (may [ "vlc" ]);
@@ -64,8 +64,8 @@ in rec {
   compositor = must [ "hyprland" "xdg-desktop-portal" "xdg-desktop-portal-hyprland" "xdg-desktop-portal-gtk" ] ++ may [ "hyprland-guiutils" "pipewire" "wireplumber" "xwayland" "dbus" "glibcLocalesUtf8" "cacert" "dconf" ] ++ [ pactl gsettings setpriv ];
   # keeps what it is told: without dconf it forgets everything when it ends
   gsettings = lib.hiPrio (pkgs.runCommand "ararya-gsettings" { nativeBuildInputs = [ pkgs.makeWrapper ]; } "mkdir -p $out/bin; makeWrapper ${lib.getBin pkgs.glib}/bin/gsettings $out/bin/gsettings --prefix GIO_EXTRA_MODULES : ${lib.getLib pkgs.dconf}/lib/gio/modules");
-  # the shell starts its helpers with it. Gentoo and Guix System leave it out. Only this one: su and mount have to stay those of the system
-  setpriv = pkgs.runCommand "ararya-setpriv" { } "mkdir -p $out/bin; ln -s ${lib.getBin pkgs.util-linux}/bin/setpriv $out/bin/setpriv";
+  # the shell starts its helpers with these. Gentoo and Guix System leave out setpriv, and those of Alpine know less. Not all of util-linux: su and mount have to stay those of the system
+  setpriv = pkgs.runCommand "ararya-setpriv" { } "mkdir -p $out/bin; for p in setpriv setsid flock lsblk findmnt; do ln -s ${lib.getBin pkgs.util-linux}/bin/$p $out/bin/$p; done";
   # only the command: it must not start PulseAudio itself, PipeWire answers here
   pactl = pkgs.runCommand "ararya-pactl" { nativeBuildInputs = [ pkgs.makeWrapper ]; } ''
     mkdir -p $out/bin; echo "autospawn = no" > $out/client.conf; makeWrapper ${pkgs.pulseaudio}/bin/pactl $out/bin/pactl --set PULSE_CLIENTCONFIG $out/client.conf

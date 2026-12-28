@@ -9,5 +9,6 @@ def do(name, **a):
         if "return" in r: return
 f.readline(); do("qmp_capabilities")
 if sys.argv[1] == "shot": do("screendump", filename=os.path.abspath(sys.argv[2]), format="png")
+elif sys.argv[1] == "reset": do("system_reset")
 else:
     for c in sys.argv[2]: do("send-key", keys=[{"type": "qcode", "data": {"\n": "ret", " ": "spc", "-": "minus", "/": "slash"}.get(c, c)}]); time.sleep(.08)
