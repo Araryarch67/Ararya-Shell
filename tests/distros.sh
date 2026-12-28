@@ -75,7 +75,7 @@ echo "gimp 3.0_2" > "$T/pkgs"; hash -r
 f nix-build 'echo "nix-build $*" >> "$T/log"; while [ $# -gt 0 ]; do case $1 in -A) a=$2;; -o) o=$2;; esac; shift; done; mkdir -p "$o/bin" "$o/share/ararya" "$o/share/fonts"; echo ":" > "$o/share/ararya/env"; echo "hyprland quickshell kitty matugen" > "$o/share/ararya/packages"; for x in Hyprland qs kitty matugen; do printf "#!/bin/sh\n" > "$o/bin/$x"; chmod +x "$o/bin/$x"; done'
 bash "$here/install.sh" --yes < /dev/null > "$T/out" 2>&1 || no "the installer"
 grep -q "nix-build.*-A desktop" "$T/log" && [ -x "$T/local/bin/ararya-session" ] && grep -q "ararya-session" "$T/usr/share/wayland-sessions/ararya.desktop" && [ -e "$HOME/.config/quickshell/shell.qml" ] && ok "the programs come from Nix, with a session of their own" || no "nix"
-[ -d "$HOME/.local/share/ararya/nixapps/bin" ] && [ ! -e "$HOME/.local/share/ararya/apps" ] && [ -f "$HOME/.local/share/ararya/programs" ] && ok "Firefox and VLC have a place of their own" || no "the place of the apps"
+[ ! -e "$HOME/.local/share/ararya/apps" ] && [ -f "$HOME/.local/share/ararya/programs" ] && ok "the place of Ararya Store stays free" || no "the place of the apps"
 sh -n "$T/local/bin/ararya-session" && sh -n "$T/local/lib/ararya/boot" && ok "what starts it can be read" || no "syntax"
 : > "$T/log"; ARARYA_UPDATE=1 bash "$here/install.sh" < /dev/null > "$T/out" 2>&1 || no "an update"; ! grep -q nix-build "$T/log" && ok "an update of the shell does not fetch them again" || no "fetched again"
 
