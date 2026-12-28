@@ -70,6 +70,27 @@ in import <nixpkgs/nixos/lib/make-disk-image.nix> { inherit pkgs config; lib = p
   contents = [ { source = ./configuration.nix; target = "/etc/nixos/configuration.nix"; mode = "644"; } { source = ./hardware-configuration.nix; target = "/etc/nixos/hardware-configuration.nix"; mode = "644"; } ]; }
 N
         docker run --rm --device /dev/kvm -v "$PWD:/w" nixos/nix sh -ec 'cd /w; nix-build image.nix -I nixpkgs=https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz --option system-features "kvm nixos-test" --option sandbox false -o /r; cp /r/nixos.img disk.img; chmod 644 disk.img' > make.log 2>&1 || { tail -40 make.log; exit 1; };;
+    Guix)
+        cat > config.scm <<G
+(use-modules (gnu) (gnu packages) (gnu packages base) (gnu packages curl) (gnu packages compression) (gnu packages python) (gnu services desktop) (gnu services networking) (gnu services ssh) (gnu services nix) (gnu services xorg))
+(operating-system
+  (host-name "ararya") (timezone "Etc/UTC") (locale "en_US.utf8")
+  (kernel-arguments '("console=ttyS0" "console=tty0"))
+  (bootloader (bootloader-configuration (bootloader grub-bootloader) (targets '("/dev/vda"))))
+  (file-systems (cons (file-system (mount-point "/") (device (file-system-label "Guix_image")) (type "ext4")) %base-file-systems))
+  (users (cons (user-account (name "rara") (group "users") (password (crypt "guest" "\$6\$ararya")) (supplementary-groups '("wheel" "netdev" "audio" "video"))) %base-user-accounts))
+  (sudoers-file (plain-file "sudoers" "root ALL=(ALL) ALL\n%wheel ALL=(ALL) NOPASSWD: ALL\n"))
+  (packages (append (list curl python xz tar) %base-packages))
+  (services (append (list (service nix-service-type) (service bluetooth-service-type)
+      (service openssh-service-type (openssh-configuration (authorized-keys \`(("rara" ,(local-file "$PWD/key.pub")))))))
+    (modify-services %desktop-services (delete gdm-service-type)))))
+G
+        get https://ftp.gnu.org/gnu/guix/guix-binary-1.5.0.x86_64-linux.tar.xz g.txz; mkdir g; tar -xJf g.txz -C g; mv g/gnu /; mkdir -p /var; cp -a g/var/guix /var/; rm -rf g g.txz
+        groupadd -r guixbuild; for i in $(seq 1 8); do useradd -g guixbuild -G guixbuild -d /var/empty -s /usr/sbin/nologin -r "guixbuilder$i"; done
+        G=/var/guix/profiles/per-user/root/current-guix; sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0 || true
+        "$G/bin/guix-daemon" --build-users-group=guixbuild > daemon.log 2>&1 & d=$!; sleep 3; cat "$G"/share/guix/{ci,bordeaux}.guix.gnu.org.pub > /dev/null; for k in ci bordeaux; do "$G/bin/guix" archive --authorize < "$G/share/guix/$k.guix.gnu.org.pub"; done
+        o=$("$G/bin/guix" system image --image-type=qcow2 --image-size=30G config.scm 2> make.log | tail -1); [ -n "$o" ] || { tail -40 make.log; exit 1; }
+        cp "$o" disk.img; chmod 644 disk.img; kill $d;;
     *) echo "No machine for $name"; exit 1;;
 esac
 cat > user-data <<U

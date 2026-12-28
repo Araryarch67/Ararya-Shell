@@ -25,9 +25,9 @@ raw() {
 }
 basics() {
     local lack=()
-    have python3 || case "$(osid like)" in *gentoo*) lack+=(dev-lang/python);; *slackware*) lack+=(python3);; *clear-linux*) lack+=(python3-basic);; *) lack+=(python3);; esac
+    have python3 || case "$(osid like)" in *gentoo*) lack+=(dev-lang/python);; *slackware*) lack+=(python3);; *clear-linux*) lack+=(python3-basic);; *guix*) lack+=(python);; *) lack+=(python3);; esac
     for c in curl tar xz; do have $c || case "$c$(osid like)" in xz*debian*|xz*ubuntu*) lack+=(xz-utils);; *) lack+=("$c");; esac; done
-    [ ${#lack[@]} -eq 0 ] || { say "Getting ${lack[*]} first"; raw "${lack[@]}"; }
+    [ ${#lack[@]} -eq 0 ] || { say "Getting ${lack[*]} first"; raw "${lack[@]}"; [ ! -d "$HOME/.guix-profile/bin" ] || export PATH="$HOME/.guix-profile/bin:$PATH"; hash -r; }
 }
 # "pacman" for the shell: it answers with the package tool that is here
 translator() {
@@ -232,6 +232,9 @@ exec $start
 S
     sudo chmod 755 "$local_/bin/ararya-session"; sudo mkdir -p "${ARARYA_USR:-/usr}/share/wayland-sessions"
     printf '[Desktop Entry]\nName=Ararya Shell\nComment=Hyprland with Ararya Shell\nExec=%s/bin/ararya-session\nType=Application\nDesktopNames=Hyprland\n' "$local_" | sudo tee "${ARARYA_USR:-/usr}/share/wayland-sessions/ararya.desktop" >/dev/null
+    # scripts name these two by their place, which Guix System leaves empty
+    [ -e "${ARARYA_USR:-/usr}/bin/python3" ] || { sudo mkdir -p "${ARARYA_USR:-/usr}/bin"; sudo ln -sfn "$nixdesk/bin/python3" "${ARARYA_USR:-/usr}/bin/python3"; }
+    [ -e /bin/bash ] || sudo ln -sfn "$(command -v bash)" /bin/bash
     # its wallpapers and examples, where the shell looks for them
     [ -e "${ARARYA_USR:-/usr}/share/hypr" ] || sudo ln -sfn "$nixdesk/share/hypr" "${ARARYA_USR:-/usr}/share/hypr"
     # services of your own session that the distribution does not have
