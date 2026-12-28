@@ -1,10 +1,11 @@
 """What every part of Ararya Dev uses: folders, ports, what there is to install, and a few small helpers."""
-import os, subprocess
+import os, shutil, subprocess, sys
 from pathlib import Path
 from .places import Bin
 
 HOME = Path.home()
 SELF = Path(__file__).resolve().parents[2] / "web.py"      # what systemd starts
+PYTHON = shutil.which("python3") or sys.executable         # some systems have an old one in /usr/bin, or none
 CONF = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
 FILE = CONF / "ararya/dev.json"
 DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "ararya/dev"

@@ -8,8 +8,9 @@ def authority():
     d = DATA / "ca"
     if (d / "root.crt").exists() and (d / "root.key").exists(): return
     d.mkdir(parents=True, exist_ok=True, mode=0o700); os.chmod(d, 0o700)
-    code, said = run("openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "3650", "-subj", f"/CN=Ararya Dev on {socket.gethostname()}", "-keyout", d / "root.key", "-out", d / "root.crt",
-        "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign", "-addext", "nameConstraints=critical,permitted;DNS:localhost")
+    # a file of its own: older versions of openssl add what the system's file says as well, and then the same thing is in there twice
+    put(d / "root.cnf", "[req]\ndistinguished_name=who\nx509_extensions=ca\nprompt=no\n[who]\nCN=Ararya Dev\n[ca]\nsubjectKeyIdentifier=hash\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\nnameConstraints=critical,permitted;DNS:localhost\n")
+    code, said = run("openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "3650", "-subj", f"/CN=Ararya Dev on {socket.gethostname()}", "-config", d / "root.cnf", "-keyout", d / "root.key", "-out", d / "root.crt")
     if code: shutil.rmtree(d, ignore_errors=True); raise Stop("The certificate could not be made: " + said.splitlines()[-1])
     os.chmod(d / "root.key", 0o600)
 

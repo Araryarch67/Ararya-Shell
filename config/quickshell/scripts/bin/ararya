@@ -216,8 +216,8 @@ def main():
         if more and more[0] != "fix": stop("There is: ararya doctor, and ararya doctor fix")
         mend() if more else doctor()
     elif what == "ask" and more: sys.exit(run("qs", "ipc", "call", "assist", "ask", " ".join(more)))
-    elif what == "dev": os.execv("/usr/bin/python3", ["python3", "-I", str(SCRIPTS / "web.py"), *sys.argv[2:]])
-    elif what == "mcp": os.execv("/usr/bin/python3", ["python3", "-I", str(SCRIPTS / "assist.py"), "mcp"])
+    elif what == "dev": os.execv(sys.executable, ["python3", "-I", str(SCRIPTS / "web.py"), *sys.argv[2:]])
+    elif what == "mcp": os.execv(sys.executable, ["python3", "-I", str(SCRIPTS / "assist.py"), "mcp"])
     elif what == "open":
         app = {"assistant": "assist"}.get((more or ["hub"])[0], (more or ["hub"])[0])
         if app not in APPS: stop("There is: " + ", ".join(APPS))

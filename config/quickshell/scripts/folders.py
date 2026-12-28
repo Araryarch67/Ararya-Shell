@@ -37,8 +37,8 @@ def run(*a, t=20, **k):
     try: r = subprocess.run(a, capture_output=True, text=True, errors="replace", timeout=t, env={**os.environ, "LC_ALL": "C"}, **(k or {"stdin": subprocess.DEVNULL})); return r.returncode, r.stdout, r.stderr.strip()
     except FileNotFoundError: return 127, "", f"{a[0]} is not installed"
     except subprocess.TimeoutExpired: return 124, "", "It took too long"
-# Debian calls it smbd
-SMB = next((n for n in ("smb.service", "smbd.service") if any((Path(d) / n).exists() for d in ("/usr/lib/systemd/system", "/lib/systemd/system", "/etc/systemd/system"))), "smb.service")
+# Debian calls it smbd, and Ubuntu has the other name as a link, which systemd does not turn on
+SMB = next((n for n in ("smb.service", "smbd.service") if any((Path(d) / n).exists() and not (Path(d) / n).is_symlink() for d in ("/usr/lib/systemd/system", "/lib/systemd/system", "/etc/systemd/system"))), "smb.service")
 os.environ["PATH"] = os.environ.get("PATH", "/usr/bin") + ":/usr/sbin:/sbin:/usr/local/lib/ararya/services"      # as root it starts with a short one
 def active(u): return run("systemctl", "is-active", u)[1].strip() == "active"
 def read(p):
@@ -183,7 +183,7 @@ def main(a):
         lack = everything()["missing"]
         if lack: subprocess.run(["sudo", "pacman", "-S", "--needed", "--noconfirm", "--", *lack], check=True)
         path = "/usr/bin:/usr/sbin:/bin:/sbin:/usr/libexec:/usr/local/bin:/usr/local/sbin:/run/current-system/sw/bin:/run/current-system/profile/bin:/run/current-system/profile/sbin"          # not one that came along from Nix
-        if not shutil.which("smbd", path=path): print("Not available for this distribution: Samba. Install it the way your system does, then try again"); sys.exit(1)
+        if not any(os.path.lexists(f"{d}/smbd") for d in path.split(":")): print("Not available for this distribution: Samba. Install it the way your system does, then try again"); sys.exit(1)
         # others see the computer by its name with it; sharing works without
         if shutil.which("avahi-daemon", path=path): subprocess.run(["sudo", shutil.which("systemctl") or "systemctl", "enable", "--now", "avahi-daemon.service"])
         print("==> Sharing is ready"); return None

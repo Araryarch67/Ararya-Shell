@@ -2,7 +2,7 @@
 import contextlib, re, time
 from pathlib import Path
 from . import config, databases, extras, server, systemd
-from .base import BIN, DATA, PMA, put, run, RUN, SELF, SERVICES, short, Stop, text, UNITS
+from .base import BIN, DATA, PMA, put, PYTHON, run, RUN, SELF, SERVICES, short, Stop, text, UNITS
 
 def ready(k):
     if k == "mail": return True
@@ -27,7 +27,7 @@ def serve(k, on):
     if k == "mariadb":
         if not (d / "data/mysql").is_dir():
             code, said = run(BIN / "mariadb-install-db", "--no-defaults", f"--datadir={d / 'data'}", "--auth-root-authentication-method=normal", "--skip-test-db", t=120)
-            if code: raise Stop("MariaDB could not be set up: " + (said.splitlines() or [""])[-1][:200])
+            if code: raise Stop("MariaDB could not be set up: " + " ".join([l.split("[ERROR]")[-1].strip() for l in said.splitlines() if "[ERROR]" in l and "Aborting" not in l][:2] or said.splitlines()[-1:])[:300])
         cmd = systemd.sd(BIN / "mariadbd", "--no-defaults", f"--datadir={d / 'data'}", f"--socket={RUN}/mariadb.sock", f"--port={p}", "--bind-address=127.0.0.1", f"--pid-file={RUN}/mariadb.pid"); more = "TimeoutStopSec=60"
     elif k == "postgresql":
         v = text(d / "data/PG_VERSION").strip(); now = re.search(r"(\d+)", run(BIN / "postgres", "--version")[1])
@@ -45,7 +45,7 @@ def serve(k, on):
     elif k == "mongodb": (d / "data").mkdir(exist_ok=True); cmd = systemd.sd(BIN / "mongod", "--dbpath", d / "data", "--port", p, "--bind_ip", "127.0.0.1", "--unixSocketPrefix", RUN)
     elif k == "typesense": (d / "data").mkdir(exist_ok=True); cmd = systemd.sd(BIN / "typesense-server", f"--data-dir={d / 'data'}", "--api-key=ararya", "--listen-address=127.0.0.1", f"--listen-port={p}")
     elif k == "minio": cmd = systemd.sd(BIN / "minio", "server", d / "data", "--address", f"127.0.0.1:{p}", "--console-address", f"127.0.0.1:{p + 1}"); more = "Environment=MINIO_ROOT_USER=ararya MINIO_ROOT_PASSWORD=ararya-dev"
-    else: cmd = systemd.sd("/usr/bin/python3", "-I", SELF, "postbox", p)
+    else: cmd = systemd.sd(PYTHON, "-I", SELF, "postbox", p)
     if put(UNITS / u, systemd.service(SERVICES[k]["name"], cmd, more)): systemd.user("daemon-reload")
     systemd.user("reset-failed", u); systemd.user("start", u); t = time.time()
     while time.time() - t < (60 if k == "rabbitmq" else 25):

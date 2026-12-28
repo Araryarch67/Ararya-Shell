@@ -2,7 +2,7 @@
 import os, time
 from pathlib import Path
 from . import config, projects, server, systemd, versions
-from .base import HOME, MINE, put, SELF, SERVICES, Stop, UNITS
+from .base import HOME, MINE, put, PYTHON, SELF, SERVICES, Stop, UNITS
 
 def own(n, on):
     """Any other program as a service: a command, and the folder it starts in."""
@@ -49,6 +49,6 @@ def daily(on):
     """Every database once a day, and the last seven of each are kept."""
     u = "ararya-dev-backup"
     if on:
-        put(UNITS / (u + ".service"), "\n".join([MINE, "[Unit]", "Description=Ararya Dev: databases", "", "[Service]", "Type=oneshot", "ExecStart=" + systemd.sd("/usr/bin/python3", "-I", SELF, "db", "backup"), ""]))
+        put(UNITS / (u + ".service"), "\n".join([MINE, "[Unit]", "Description=Ararya Dev: databases", "", "[Service]", "Type=oneshot", "ExecStart=" + systemd.sd(PYTHON, "-I", SELF, "db", "backup"), ""]))
         put(UNITS / (u + ".timer"), "\n".join([MINE, "[Unit]", "Description=Ararya Dev: databases", "", "[Timer]", "OnCalendar=daily", "Persistent=true", "", "[Install]", "WantedBy=timers.target", ""])); systemd.user("daemon-reload"); systemd.user("enable", "--now", u + ".timer")
     else: systemd.user("disable", "--now", u + ".timer")

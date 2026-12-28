@@ -35,6 +35,8 @@ in {
   services.pipewire = { enable = soft true; pulse.enable = soft true; alsa.enable = soft true; jack.enable = soft true; wireplumber.enable = soft true; };
   security.rtkit.enable = soft true;
   security.polkit.enable = true;
+  # newer versions leave this one out, and then nothing can ask for the password
+  security.wrappers.pkexec = { setuid = lib.mkDefault true; owner = lib.mkDefault "root"; group = lib.mkDefault "root"; source = lib.mkDefault "${pkgs.polkit.bin}/bin/pkexec"; };
   services.upower.enable = soft true;
   services.power-profiles-daemon.enable = soft (!(config.services.tlp.enable or false) && !(config.services.tuned.enable or false));
   services.udisks2.enable = soft true;

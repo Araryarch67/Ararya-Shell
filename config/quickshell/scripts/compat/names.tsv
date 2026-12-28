@@ -94,7 +94,7 @@ composer composer composer phpPackages.composer:composer
 postgresql postgresql-server postgresql postgresql
 mariadb mariadb-server mariadb-server mariadb
 apache httpd apache2 apacheHttpd:apache-httpd
-valkey valkey valkey valkey
+valkey valkey valkey|valkey-server valkey
 github-cli gh gh
 docker moby-engine docker.io
 flatpak = =

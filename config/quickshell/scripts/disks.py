@@ -135,9 +135,13 @@ def check(plan):
     disk = next((d for d in snapshot()["disks"] if d["path"] == plan["disk"]["path"]), None)
     if not disk: raise Stop("The disk is gone")
     for k in ("serial", "ptuuid", "size", "table"):
-        if disk[k] != plan["disk"][k]: raise Stop("This is not the disk that was shown. Nothing was changed")
+        was, now = plan["disk"][k], disk[k]
+        # some systems tell only root who a disk is. Then one of the two names is enough, but never none
+        if was != now and (k in ("size", "table") or was): raise Stop(f"This is not the disk that was shown. Nothing was changed ({k}: {was or 'none'}, now {now or 'none'})")
+    if not any(disk[k] and disk[k] == plan["disk"][k] for k in ("serial", "ptuuid")) and any(disk[k] for k in ("serial", "ptuuid")): raise Stop("This is not the disk that was shown. Nothing was changed")
     keys = ("n", "start", "size", "fs", "uuid", "partuuid")
-    if [[p[k] for k in keys] for p in disk["parts"]] != [[p[k] for k in keys] for p in plan["disk"]["parts"]]: raise Stop("The disk changed in the meantime. Nothing was changed")
+    seen = {p["n"]: p for p in plan["disk"]["parts"]}
+    if [[p[k] if k not in ("uuid", "partuuid") or seen.get(p["n"], p)[k] else "" for k in keys] for p in disk["parts"]] != [[p[k] for k in keys] for p in plan["disk"]["parts"]]: raise Stop("The disk changed in the meantime. Nothing was changed")
     if not plan["ops"]: raise Stop("The plan is empty")
     now = {p["n"]: dict(p) for p in disk["parts"]}
 
@@ -197,7 +201,10 @@ def tell(dev, n):
     raise Stop(f"The system does not see the change to partition {n} yet. Restart the computer before going on")
 
 
-def settle(): subprocess.run(["udevadm", "settle", "--timeout=10"], capture_output=True)
+def udevadm(*a):
+    if at := shutil.which("udevadm", path=TOOLS + ":/lib/udev:/usr/lib/systemd"): subprocess.run([at, *a], capture_output=True)
+    else: time.sleep(1)          # Guix System has udev, but not this
+def settle(): udevadm("settle", "--timeout=10")
 
 
 def mounted(path): return subprocess.run(["findmnt", "-rno", "TARGET", "--source", path], capture_output=True, text=True).stdout.splitlines()
@@ -231,7 +238,8 @@ def make(path, fs, label):
     run(prog, *(args + [label] if label else args[:-1]), path)
     if fs in ("btrfs", "ext4", "xfs") and "PKEXEC_UID" in os.environ:       # the user should be able to write to it
         with At(path) as at: os.chown(at, int(os.environ["PKEXEC_UID"]), int(run("id", "-g", os.environ["PKEXEC_UID"])))
-    subprocess.run(["udevadm", "trigger", "--action=change", path], capture_output=True)      # so that everybody hears its new name
+    try: (Path("/sys/class/block") / os.path.basename(os.path.realpath(path)) / "uevent").write_text("change")      # so that everybody hears its new name
+    except OSError: pass
     settle()
 
 

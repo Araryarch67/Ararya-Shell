@@ -26,6 +26,7 @@ def asker():
     p = pwd.getpwuid(int(u)); drop = "import os, sys; n, u, g = sys.argv[1:4]; os.initgroups(n, int(g)); os.setgid(int(g)); os.setuid(int(u)); os.execvp(sys.argv[4], sys.argv[4:])"
     return [sys.executable, "-I", "-c", drop, p.pw_name, u, str(p.pw_gid), "env", f"HOME={p.pw_dir}", f"USER={p.pw_name}", f"LOGNAME={p.pw_name}"]
 def batches(l, n=400): return (l[i:i + n] for i in range(0, len(l), n))
+def why(*a): print("\n".join(out(*a, err=True).splitlines()[-4:]), file=sys.stderr)
 def split(text): return [l.split("\t") for l in text.splitlines()]
 
 
@@ -119,11 +120,14 @@ class Nix:
             c = next((c for c in ("/etc/ssl/ca-bundle.pem", "/etc/pki/tls/certs/ca-bundle.crt", f"{self.home}/.local/share/ararya/desktop/etc/ssl/certs/ca-bundle.crt") if os.path.exists(c)), None)
             if c: os.environ["NIX_SSL_CERT_FILE"] = c
         self.there = bool(at); self.NIX = (at or "nix", "--extra-experimental-features", "nix-command flakes"); self.own = own and f"{self.home}/.local/share/ararya/more"
+    old = None              # name: number, for a nix that counts what is in a profile
+    def add(self): return "add" if subprocess.run([*self.NIX, "profile", "add", "--help"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0 else "install"
     def at(self): return ("--profile", self.own) if self.own else ()
     def me(self): return asker()
     def profile(self):
         try: d = json.loads(out(*self.me(), *self.NIX, "profile", "list", "--json", *self.at()) or "{}").get("elements", {})
         except ValueError: return {}
+        if isinstance(d, list): self.old = {(e.get("attrPath") or f"?.{i}").split(".")[-1]: str(i) for i, e in enumerate(d)}; return {k: (d[int(i)].get("storePaths") or [""])[0] for k, i in self.old.items()}
         return {k: (e.get("storePaths") or [""])[0] for k, e in d.items()} if isinstance(d, dict) else {}
     def paths(self):
         got = {}
@@ -172,14 +176,14 @@ class Nix:
         return got
     def every(self): return [k for k in self.index() if "." not in k]
     def fetch(self, names): return [(n, 0) for n in names]
-    def install(self, names, sure): return call(*self.me(), "env", "NIXPKGS_ALLOW_UNFREE=1", *self.NIX, "profile", "add", "--impure", *self.at(), *(("-f", CHANNEL, *(n.split(":")[0] for n in names)) if self.own else ("nixpkgs#" + n.split(":")[0] for n in names)))
+    def install(self, names, sure): return call(*self.me(), "env", "NIXPKGS_ALLOW_UNFREE=1", *self.NIX, "profile", self.add(), "--impure", *self.at(), *(("-f", CHANNEL, *(n.split(":")[0] for n in names)) if self.own else ("nixpkgs#" + n.split(":")[0] for n in names)))
     def stops(self, names): return []
     def goes(self, names): return names
     def remove(self, names, sure):
         there = [n for n in names if n in self.profile()]
         if len(there) < len(names): print("This belongs to the configuration of the system: /etc/nixos"); return 1
-        return call(*self.me(), *self.NIX, "profile", "remove", *self.at(), *there)
-    def upgrade(self, sure): return call(*self.me(), *self.NIX, "profile", "upgrade", "--all", "--impure") or (root("nixos-rebuild", "switch", "--upgrade") if shutil.which("nixos-rebuild") else 0)
+        return call(*self.me(), *self.NIX, "profile", "remove", *self.at(), *(self.old[n] if self.old else n for n in there))
+    def upgrade(self, sure): return call(*self.me(), *self.NIX, "profile", "upgrade", "--all" if self.profile() and not self.old else ".*", "--impure") or (root("nixos-rebuild", "switch", "--upgrade") if shutil.which("nixos-rebuild") else 0)
     def newer(self): return []
 
 
@@ -199,7 +203,7 @@ class Suse(Fedora):
         return list(got.values())
     def offered(self, names): return self.table("--match-exact", *names) if names else []
     def every(self): return [p["Name"] for p in self.table()]
-    def search(self, words): return self.table("--match-all", *words)
+    def search(self, words): return [p for p in self.table(max(words, key=len).replace("\\", "")) if all(re.search(w, p["Name"], re.I) for w in words)]
     def install(self, names, sure): return root("zypper", *(["-n"] if sure or self.alone else []), "install", "--", *names)
     def remove(self, names, sure): return root("zypper", *(["-n"] if sure or self.alone else []), "remove", "--clean-deps", "--", *names)
     # Tumbleweed wants dup, Leap update
@@ -214,12 +218,13 @@ class Plain:
     def shelf(self, words): return []         # (name, version, description) of what can be installed
     def stock(self):
         """all that can be installed. Reading that takes some of these tools many seconds, so it is remembered for an hour"""
-        f = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / f"ararya/stock-{self.key}.json"
-        if os.geteuid() == 0: return self.shelf([])
+        own = next((a[5:] for a in asker() if a.startswith("HOME=")), "") if self.person else ""
+        f = Path(own or os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / (".cache" if own else "") / f"ararya/stock-{self.key}.json"
+        if os.geteuid() == 0 and not own: return self.shelf([])
         try:
             if time.time() - f.stat().st_mtime < 3600: return json.loads(f.read_text())
         except (OSError, ValueError): pass
-        if l := self.shelf([]):
+        if (l := self.shelf([])) and os.geteuid():
             try: f.parent.mkdir(parents=True, exist_ok=True); new = f.with_suffix(f".{os.getpid()}"); new.write_text(json.dumps(l)); new.replace(f)
             except OSError: pass
         return l
@@ -365,7 +370,10 @@ class Guix(Plain):
         got = {}
         for p in ("/run/current-system/profile", next((a[5:] for a in asker() if a.startswith("HOME=")), str(Path.home())) + "/.guix-profile"): got |= {x[0]: (x[1], "") for x in split(out("guix", "package", "-p", p, "-I")) if len(x) > 1}
         return got
-    def shelf(self, words): return [(x[0], x[1], "") for x in split(out(*asker(), "guix", "package", "-A")) if len(x) > 1]
+    def shelf(self, words):
+        l = [(x[0], x[1], "") for x in split(out(*asker(), "guix", "package", "-A")) if len(x) > 1]
+        if not l: why(*asker(), "guix", "package", "-A", "^tree$")
+        return l
     def owner(self, f): m = re.match(r"/gnu/store/[a-z0-9]{32}-(.+)", os.path.realpath(f)); return cut(m[1].split("/")[0])[0] if m else ""
 
 

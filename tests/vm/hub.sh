@@ -39,9 +39,10 @@ echo "       $PATH"; command -v pkexec
 echo "-- Store, Updates"
 reads "Store: its front page" 'd' store front
 reads "Store: what is installed" 'len(str(d)) > 200' store mine
-w=htop; [[ $1 != Slackware* ]] || w=vim        # its own tool knows only the packages of Slackware
+w=htop; [[ $1 != Slackware* ]] || w=vim; [[ $1 != Rocky ]] || w=vim        # its own tool knows only the packages of Slackware
 reads "Store: a search" '"'$w'" in str(d["apps"]).lower()' store search -- $w
 { time pacman -Ss -- $w; } 2>&1 | grep -v ^$ | head -8 | cut -c1-160 | sed "s/^/       /"
+! command -v zypper >/dev/null || zypper -q --no-refresh se -s --type package $w 2>&1 | head -5 | cut -c1-160 | sed "s/^/       /"
 ! command -v guix >/dev/null || { time guix package -A "^tree$"; } 2>&1 | head -12 | sed "s/^/       /"
 pkg=$(case $1 in Slackware*) echo "";; Gentoo) echo tree;; *) echo tree;; esac)
 if [ -n "$pkg" ]; then
@@ -90,7 +91,7 @@ if job "Dev" "pacman tee systemctl trust rm mkdir install update-ca-certificates
     ok "Dev: set up"; grep -E "belong to|in use" "$O/out"
     mkdir -p "$HOME/Sites/blog"; echo '<?php $d = new PDO("sqlite::memory:"); echo "hi ", $d->query("select 6*7")->fetchColumn(), " ", extension_loaded("mbstring") ? "mb" : "";' > "$HOME/Sites/blog/index.php"
     p web start blog > "$O/out" 2>&1 || true; sleep 2; url=$(p web state | python3 -Ic 'import json,sys; print(next(s["url"] for s in json.load(sys.stdin)["sites"] if s["name"]=="blog"))' 2>> "$O/out")
-    port=$(sed -E 's|.*:([0-9]+).*|\1|;t;s|.*|80|' <<< "$url"); echo "address $url" >> "$O/out"; curl -sSm 10 --resolve "blog.localhost:$port:127.0.0.1" "$url" >> "$O/out" 2>&1; grep -q "hi 42 mb" "$O/out" && ok "Dev: a PHP site at $url" || { p web log >> "$O/out" 2>&1; no "Dev: a PHP site at $url"; }
+    port=$(sed -E 's|.*:([0-9]+).*|\1|;t;s|.*|80|' <<< "$url"); echo "address $url" >> "$O/out"; curl -sSm 10 --resolve "blog.localhost:$port:127.0.0.1" "$url" >> "$O/out" 2>&1; grep -q "hi 42 mb" "$O/out" && ok "Dev: a PHP site at $url" || { p web log >> "$O/out" 2>&1; { sudo journalctl -q -n 12 --no-pager -o cat -u "ararya-dev-*"; cat /etc/systemd/system/ararya-dev-http.service | grep Exec; } >> "$O/out" 2>&1; no "Dev: a PHP site at $url"; }
     p web secure blog > "$O/out" 2>&1; curl -skSm 10 --resolve blog.localhost:8443:127.0.0.1 https://blog.localhost:8443/ >> "$O/out" 2>&1; grep -q "hi 42" "$O/out" && ok "Dev: HTTPS" || no "Dev: HTTPS"
     job "Trust" "pacman tee systemctl trust rm mkdir install update-ca-certificates" python3 -I "$S/web.py" trust && ok "Dev: trusts its certificates" || no "Dev: trusts its certificates"
     p web service start mail > "$O/out" 2>&1; grep -qi done "$O/out" && ok "Dev: mail" || no "Dev: mail"
@@ -119,5 +120,5 @@ truncate -s 10M "$HOME/empty.iso"; [ -w /dev/kvm ] || sudo chmod 666 /dev/kvm 2>
 reads "Emulator: nothing is missing" 'not d["missing"] or d["missing"]' emu list; p emu list | grep -o '"missing": \[[^]]*\]'
 df -BG --output=avail "$HOME" | tail -1
 p emu create try '{"kind":"linux","iso":"'"$HOME"'/empty.iso","ram":1,"cpus":1,"disk":16,"net":false}' 2>&1 | tail -2; command -v qemu-system-x86_64
-if [ -c /dev/kvm ]; then p emu start try > "$O/out" 2>&1; sleep 4; reads "Emulator: a machine runs" 'd["machines"][0]["on"]' emu list; cat "$XDG_RUNTIME_DIR/ararya-vm/try/log" 2>/dev/null | tail -5; else echo "none Emulator: a machine runs (this test computer has no virtualization inside)"; [ -d "$HOME/VMs/try" ] && ok "Emulator: makes a machine" || no "Emulator: makes a machine"; fi
+if [ -c /dev/kvm ]; then p emu start try > "$O/start" 2>&1; sleep 4; cut -c1-400 "$O/start" | tail -4; reads "Emulator: a machine runs" 'd["machines"][0]["on"]' emu list; cat "$XDG_RUNTIME_DIR/ararya-vm/try/log" 2>/dev/null | tail -5; else echo "none Emulator: a machine runs (this test computer has no virtualization inside)"; [ -d "$HOME/VMs/try" ] && ok "Emulator: makes a machine" || no "Emulator: makes a machine"; fi
 rm -rf "$O"; exit $bad

@@ -86,8 +86,8 @@ def add(name, address):
     return {"done": name}
 
 
-# a service has to belong to the system: a program that came along from Nix is not one
-def there(prog): return shutil.which(prog, path="/usr/bin:/usr/sbin:/bin:/sbin:/usr/libexec:/usr/local/bin:/usr/local/sbin:/run/current-system/sw/bin:/run/current-system/profile/bin:/run/current-system/profile/sbin")
+# a service has to belong to the system: a program that came along from Nix is not one. Some systems let only root run it, so being there is enough
+def there(prog): return any(os.path.lexists(f"{d}/{prog}") for d in "/usr/bin:/usr/sbin:/bin:/sbin:/usr/libexec:/usr/local/bin:/usr/local/sbin:/run/current-system/sw/bin:/run/current-system/profile/bin:/run/current-system/profile/sbin".split(":"))
 def asroot(*a): return ["sudo", shutil.which(a[0]) or a[0], *a[1:]]          # sudo looks in fewer places than you do
 def setup():
     """inside a job: sudo is the job's own, with one password"""
