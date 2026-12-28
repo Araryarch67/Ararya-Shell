@@ -172,7 +172,8 @@ withnix() {
     [ ${#own[@]} != 2 ] || own=(apps)
     [ -z "$apps" ] || [ ${#own[@]} = 0 ] || fromnix "${own[0]}" "$data/ararya/nixapps" || true
     sudo mkdir -p "$etc/ararya"; sudo cp "$nixdesk/share/ararya/packages" "$etc/ararya/packages"
-    mkdir -p "$data/fonts" "$data/dbus-1/services"; ln -sfn "$nixdesk/share/fonts" "$data/fonts/ararya"
+    mkdir -p "$data/fonts" "$data/dbus-1/services"; ln -sfn "$nixdesk/share/fonts" "$data/fonts/ararya-desktop"
+    [ ! -L "$data/fonts/ararya" ] || rm "$data/fonts/ararya"        # the place where Ararya Fonts puts yours
     export PATH="$nixdesk/bin:$PATH:$data/ararya/nixapps/bin"; hash -r
     fc-cache -f "$data/fonts" 2>/dev/null || true
     export XDG_DATA_DIRS="$nixdesk/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
@@ -183,13 +184,13 @@ ground() {
     local want=() on=() u
     case "$(osid like)" in
         *void*) want=(dbus eudev elogind polkit rtkit NetworkManager bluez upower udisks2 mesa-dri chrony); on=(dbus elogind polkitd NetworkManager bluetoothd chronyd);;
-        *alpine*|*postmarketos*) want=(dbus elogind polkit-elogind polkit rtkit chrony networkmanager networkmanager-wifi networkmanager-cli bluez upower udisks2 eudev udev-init-scripts linux-pam shadow util-linux-login); on=(chronyd dbus elogind polkit networkmanager bluetooth udev udev-trigger);;
+        *alpine*|*postmarketos*) want=(dbus elogind polkit-elogind polkit rtkit chrony networkmanager networkmanager-wifi networkmanager-cli bluez upower udisks2 eudev udev-init-scripts linux-pam shadow util-linux util-linux-login e2fsprogs tzdata); on=(chronyd dbus elogind polkit networkmanager bluetooth udev udev-trigger);;
         *gentoo*) want=(sys-apps/dbus sys-auth/polkit sys-auth/rtkit net-misc/networkmanager net-wireless/bluez sys-power/upower sys-fs/udisks); [ -d /run/systemd/system ] || want+=(sys-auth/elogind); on=(dbus elogind NetworkManager bluetooth);;
         *slackware*) :;;       # a full installation has them all
         *solus*) want=(network-manager bluez upower udisks polkit rtkit); on=(NetworkManager bluetooth);;
-        *suse*) want=(NetworkManager bluez upower udisks2 polkit rtkit sddm); on=(NetworkManager bluetooth);;
+        *suse*) want=(NetworkManager bluez upower udisks2 polkit pkexec rtkit sddm); on=(NetworkManager bluetooth);;
         *rhel*|*centos*|*fedora*) want=(NetworkManager NetworkManager-wifi bluez upower udisks2 polkit rtkit); on=(NetworkManager bluetooth);;
-        *debian*|*ubuntu*) want=(network-manager bluez upower udisks2 polkitd rtkit sddm); on=(NetworkManager bluetooth);;
+        *debian*|*ubuntu*) want=(network-manager bluez upower udisks2 polkitd pkexec rtkit sddm); on=(NetworkManager bluetooth);;
         *clear-linux*) want=(network-basic bluetooth desktop-locales); on=(NetworkManager bluetooth);;
     esac
     for u in ${want[@]+"${want[@]}"}; do raw "$u" >/dev/null 2>&1 || echo "   Not available here: $u"; done
@@ -281,7 +282,7 @@ export QT_FFMPEG_DECODING_HW_DEVICE_TYPES="${QT_FFMPEG_DECODING_HW_DEVICE_TYPES:
 start=start-hyprland; command -v $start >/dev/null || start=Hyprland
 if [ -z "${XDG_RUNTIME_DIR:-}" ]; then XDG_RUNTIME_DIR=/tmp/run-$(id -u); mkdir -pm700 "$XDG_RUNTIME_DIR"; [ -O "$XDG_RUNTIME_DIR" ] || exit 1; export XDG_RUNTIME_DIR; fi
 # what D-Bus and systemd start for you, such as the file dialogs, has to find the same places
-[ ! -d /run/systemd/system ] || systemctl --user import-environment PATH XDG_DATA_DIRS XDG_CONFIG_DIRS GI_TYPELIB_PATH GSETTINGS_SCHEMA_DIR ${FONTCONFIG_FILE:+FONTCONFIG_FILE} ${LOCALE_ARCHIVE:+LOCALE_ARCHIVE} 2>/dev/null
+[ ! -d /run/systemd/system ] || systemctl --user import-environment PATH XDG_DATA_DIRS XDG_CONFIG_DIRS GI_TYPELIB_PATH GSETTINGS_SCHEMA_DIR ${FONTCONFIG_FILE:+FONTCONFIG_FILE} ${SSL_CERT_FILE:+SSL_CERT_FILE NIX_SSL_CERT_FILE} ${LOCALE_ARCHIVE:+LOCALE_ARCHIVE} 2>/dev/null
 [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || exec dbus-run-session --config-file="$d/share/dbus-1/session.conf" -- $start
 exec $start
 S

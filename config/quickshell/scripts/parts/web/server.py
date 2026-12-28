@@ -8,7 +8,7 @@ def authority():
     d = DATA / "ca"
     if (d / "root.crt").exists() and (d / "root.key").exists(): return
     d.mkdir(parents=True, exist_ok=True, mode=0o700); os.chmod(d, 0o700)
-    code, said = run("openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-noenc", "-days", "3650", "-subj", f"/CN=Ararya Dev on {socket.gethostname()}", "-keyout", d / "root.key", "-out", d / "root.crt",
+    code, said = run("openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "3650", "-subj", f"/CN=Ararya Dev on {socket.gethostname()}", "-keyout", d / "root.key", "-out", d / "root.crt",
         "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign", "-addext", "nameConstraints=critical,permitted;DNS:localhost")
     if code: shutil.rmtree(d, ignore_errors=True); raise Stop("The certificate could not be made: " + said.splitlines()[-1])
     os.chmod(d / "root.key", 0o600)
@@ -28,7 +28,7 @@ def apply(c, start=False):
         if not p["fpm"]: raise Stop(f"PHP {k} has no FPM. Install its -fpm package")
         versions.around(k, c); d = DATA / "php" / k
         a = put(d / "fpm.conf", "\n".join(["; " + MINE[2:], "[global]", "error_log=syslog", "daemonize=no", "[www]", f"listen={RUN}/php-{k}.sock", "listen.mode=0600", "pm=ondemand", "pm.max_children=16", "pm.process_idle_timeout=60s", "clear_env=no", "catch_workers_output=yes", "decorate_workers_output=no", ""]))
-        b = put(UNITS / fpm(k), systemd.service(f"PHP {k}", systemd.sd(p["fpm"], "-F", "-y", d / "fpm.conf"), f"Environment={systemd.sd('PHP_INI_SCAN_DIR=:' + str(d / 'conf'))}"))
+        b = put(UNITS / fpm(k), systemd.service(f"PHP {k}", systemd.sd(p["fpm"], "-F", "-y", d / "fpm.conf"), f"Environment={systemd.sd('PHP_INI_SCAN_DIR=' + versions.scan(k))}"))
         stamp = put(d / "used", text(d / "conf/ararya.ini")); fresh |= b
         if a or b or stamp: again.append(fpm(k))
     back = []

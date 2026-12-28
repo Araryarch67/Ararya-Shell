@@ -39,6 +39,7 @@ def run(*a, t=20, **k):
     except subprocess.TimeoutExpired: return 124, "", "It took too long"
 # Debian calls it smbd
 SMB = next((n for n in ("smb.service", "smbd.service") if any((Path(d) / n).exists() for d in ("/usr/lib/systemd/system", "/lib/systemd/system", "/etc/systemd/system"))), "smb.service")
+os.environ["PATH"] = os.environ.get("PATH", "/usr/bin") + ":/usr/sbin:/sbin:/usr/local/lib/ararya/services"      # as root it starts with a short one
 def active(u): return run("systemctl", "is-active", u)[1].strip() == "active"
 def read(p):
     try: return p.read_text(errors="replace")
@@ -142,7 +143,11 @@ def root(d):
             shutil.copy2(MAIN, MAIN.with_name("smb.conf.before-ararya")); MAIN.write_text(text.rstrip() + f"\n\n# folders shared in Ararya Shell Settings\n{LINE}\n")
         OURS.write_text(MADE + (", password set" if word or known else "") + "\n" + "".join(f"[{n}]\n   path = {p}\n   valid users = {user}\n   force user = {user}\n   read only = {'no' if w else 'yes'}\n   browseable = yes\n" for n, p, w in folders))
         code, _, err = run("testparm", "-s", str(MAIN))
-        if code: raise ValueError("Samba does not accept its settings: " + (err.splitlines() or ["?"])[-1])
+        # some distributions make its folders only when it starts
+        if code and (lack := re.findall(r"directory (/(?:var|run)/\S+) does not exist", err)):
+            for d_ in lack: Path(d_).mkdir(parents=True, exist_ok=True)
+            code, _, err = run("testparm", "-s", str(MAIN))
+        if code: raise ValueError("Samba does not accept its settings: " + next((l for l in err.splitlines() if "ERROR" in l), (err.splitlines() or ["?"])[-1]))
         if word:
             code, _, err = run("smbpasswd", "-s", "-a", user, input=f"{word}\n{word}\n")
             if code: raise ValueError(err.splitlines()[-1] if err else "The password was not accepted")
@@ -177,7 +182,11 @@ def main(a):
     if what == "setup":
         lack = everything()["missing"]
         if lack: subprocess.run(["sudo", "pacman", "-S", "--needed", "--noconfirm", "--", *lack], check=True)
-        subprocess.run(["sudo", shutil.which("systemctl") or "systemctl", "enable", "--now", "avahi-daemon.service"], check=True); print("==> Sharing is ready"); return None
+        path = os.environ.get("PATH", "") + ":/usr/bin:/usr/sbin:/sbin:/run/current-system/sw/bin:/run/current-system/profile/sbin"
+        if not shutil.which("smbd", path=path): print("Not available for this distribution: Samba. Install it the way your system does, then try again"); sys.exit(1)
+        # others see the computer by its name with it; sharing works without
+        if shutil.which("avahi-daemon", path=path): subprocess.run(["sudo", shutil.which("systemctl") or "systemctl", "enable", "--now", "avahi-daemon.service"])
+        print("==> Sharing is ready"); return None
     if what in ("share", "root") and len(a) > 1:
         try:
             d = json.loads(a[1])

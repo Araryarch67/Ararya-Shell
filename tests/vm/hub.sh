@@ -38,11 +38,12 @@ timeout 20 pkexec true > "$O/out" 2>&1 && ok "pkexec" || no "pkexec"
 echo "-- Store, Updates"
 reads "Store: its front page" 'd' store front
 reads "Store: what is installed" 'len(str(d)) > 200' store mine
-reads "Store: a search" '"htop" in str(d).lower()' store search -- htop
+w=htop; [[ $1 != Slackware* ]] || w=vim        # its own tool knows only the packages of Slackware
+reads "Store: a search" '"'$w'" in str(d["apps"]).lower()' store search -- $w
 pkg=$(case $1 in Slackware*) echo "";; Gentoo) echo tree;; *) echo tree;; esac)
 if [ -n "$pkg" ]; then
-    if job "Get $pkg" pacman python3 -I "$S/store.py" get pacman $pkg; then hash -r; { command -v $pkg || PATH=$PATH:/run/current-system/profile/bin:$HOME/.guix-profile/bin command -v $pkg; } >/dev/null && ok "Store: installs $pkg" || no "Store: $pkg is not there"
-        job "Drop $pkg" pacman python3 -I "$S/store.py" drop pacman $pkg && ok "Store: removes $pkg" || no "Store: removes $pkg"
+    if job "Get $pkg" pacman python3 -I "$S/store.py" get arch $pkg; then hash -r; { command -v $pkg || PATH=$PATH:/run/current-system/profile/bin:$HOME/.guix-profile/bin command -v $pkg; } >/dev/null && ok "Store: installs $pkg" || no "Store: $pkg is not there"
+        job "Drop $pkg" pacman python3 -I "$S/store.py" drop arch $pkg && ok "Store: removes $pkg" || no "Store: removes $pkg"
     else no "Store: installs $pkg"; fi
 fi
 reads "Updates: looks" 'isinstance(d, (dict, list))' updates
@@ -71,7 +72,7 @@ d=$(lsblk -dno PATH,SERIAL | awk '$2 == "more" {print $1}'); [ -n "$d" ] || d=/d
 sudo env ROOT=1 true; plan() { p disks list | python3 -Ic 'import json,sys; s=json.load(sys.stdin); x=next(d for d in s["disks"] if d["path"]==sys.argv[1]); print(json.dumps({"disk":x,"ops":[{"do":"create","n":None,"start":2048,"size":2097152*2,"fs":"ext4","label":"Copies"}]}))' "$d"; }
 [ -n "$(lsblk -dno PTTYPE "$d")" ] || echo 'label: gpt' | sudo env PATH="$PATH:/usr/sbin:/sbin" sfdisk -q "$d" > "$O/out" 2>&1; sleep 2
 plan > "$O/plan" 2> "$O/out" && systemd-inhibit --what=sleep --who=x --why=y pkexec python3 -I "$S/disks.py" apply "$(cat "$O/plan")" > "$O/out" 2>&1; sleep 3
-part=$(lsblk -rno PATH,LABEL "$d" | awk '$2 == "Copies" {print $1}'); [ -n "$part" ] && ok "Disks: makes a partition" || no "Disks: makes a partition"
+part=$(lsblk -rno PATH,LABEL "$d" | awk '$2 == "Copies" {print $1}'); [ -n "$part" ] && ok "Disks: makes a partition" || { lsblk -o PATH,LABEL,FSTYPE,SERIAL "$d" >> "$O/out" 2>&1; udevadm info "${d}1" >> "$O/out" 2>&1; no "Disks: makes a partition"; }
 p disks mount "$part" > "$O/out" 2>&1; at=$(lsblk -rno MOUNTPOINTS "$part" | head -1); [ -n "$at" ] && ok "Disks: opens it" || no "Disks: opens it"
 [ -z "$at" ] || sudo chown rara "$at"
 u=$(lsblk -rno UUID "$part"); echo "a letter" > "$HOME/letter.txt"

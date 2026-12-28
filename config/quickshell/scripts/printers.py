@@ -86,13 +86,17 @@ def add(name, address):
     return {"done": name}
 
 
+def there(prog): return shutil.which(prog, path=os.environ.get("PATH", "") + ":/usr/bin:/usr/sbin:/sbin:/usr/libexec:/run/current-system/sw/bin:/run/current-system/profile/sbin")
 def asroot(*a): return ["sudo", shutil.which(a[0]) or a[0], *a[1:]]          # sudo looks in fewer places than you do
 def setup():
     """inside a job: sudo is the job's own, with one password"""
     lack = missing()
     if lack: subprocess.run(["sudo", "pacman", "-S", "--needed", "--noconfirm", "--", *lack], check=True)
-    if not mdns(): subprocess.run(["sudo", "sed", "-i.before-printing", r"/^hosts:/s/\(resolve\|dns\)\b/mdns_minimal [NOTFOUND=return] \1/", str(NAMES)], check=True)      # finds printers by their .local name
-    subprocess.run(asroot("systemctl", "enable", "--now", "cups.socket", "avahi-daemon.service"), check=True)
+    if not there("cupsd"): print("Not available for this distribution: CUPS, the print service. Install it the way your system does, then try again"); sys.exit(1)
+    finds = bool(there("avahi-daemon"))
+    if not finds: print("Printers on the network are not found by themselves here, because Avahi is missing. Add them by their address")
+    if finds and not mdns(): subprocess.run(["sudo", "sed", "-i.before-printing", r"/^hosts:/s/\(resolve\|dns\)\b/mdns_minimal [NOTFOUND=return] \1/", str(NAMES)], check=True)      # finds printers by their .local name
+    subprocess.run(asroot("systemctl", "enable", "--now", "cups.socket", *(["avahi-daemon.service"] if finds else [])), check=True)
     print("==> Printing is ready")
 
 

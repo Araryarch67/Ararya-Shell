@@ -52,7 +52,7 @@ in {
   programs.nix-ld.enable = soft true;
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
-  environment.systemPackages = p.tools ++ lib.optionals (builtins.pathExists ./apps) p.apps ++ looks ++ [ answers ];
+  environment.systemPackages = p.tools ++ [ p.pactl ] ++ lib.optionals (builtins.pathExists ./apps) p.apps ++ looks ++ [ answers ];
   environment.pathsToLink = [ "/share" "/libexec" ];
   environment.etc."ararya/packages".text = p.arch;
   environment.etc."ararya/style".text = "Qt programs have the style built in\n";

@@ -44,7 +44,7 @@ if in_ 'pgrep -x "sddm|gdm|gdm3|lightdm|slim" >/dev/null'; then echo "It has a l
 else echo "It has a console"; keys $'\n'; sleep 2; keys $'rara\n'; sleep 3; keys $'guest\n'; sleep 4; keys "$(in_ 'command -v ararya-session >/dev/null || test -x /usr/local/bin/ararya-session' && if [ "$name" = Guix ]; then echo /usr/local/bin/ararya-session; else echo ararya-session; fi || echo start-hyprland)"; shot 2-console; keys $'\n'; fi
 sleep 40; shot 3-desktop
 bad=0; t() { if in_ "bash -c '${*:2}'" > out 2>&1; then echo "ok   $1"; else echo "FAIL $1"; head -20 out | cut -c1-300; bad=1; fi; }
-hy='export PATH=$HOME/.local/share/ararya/desktop/bin:/usr/local/bin:$PATH; p=$(pgrep -o -x "qs|quickshell|.quickshell-wra"); while IFS= read -r -d "" e; do case $e in XDG_RUNTIME_DIR=*|HYPRLAND_INSTANCE_SIGNATURE=*|DBUS_SESSION_BUS_ADDRESS=*|WAYLAND_DISPLAY=*|GSETTINGS_SCHEMA_DIR=*|XDG_DATA_DIRS=*|DISPLAY=*) export "$e";; esac; done < /proc/$p/environ; : ${XDG_RUNTIME_DIR:=/run/user/$(id -u)}; export XDG_RUNTIME_DIR HYPRLAND_INSTANCE_SIGNATURE=$(ls -t $XDG_RUNTIME_DIR/hypr | head -1);'
+hy='export PATH=$HOME/.local/share/ararya/desktop/bin:/usr/local/bin:$PATH; p=$(pgrep -o -x "qs|quickshell|.quickshell-wra"); while IFS= read -r -d "" e; do case $e in PWD=*|OLDPWD=*|SHLVL=*|_=*|BASH_*) ;; [A-Za-z_]*) export "$e";; esac; done < /proc/$p/environ; : ${XDG_RUNTIME_DIR:=/run/user/$(id -u)}; export XDG_RUNTIME_DIR HYPRLAND_INSTANCE_SIGNATURE=$(ls -t $XDG_RUNTIME_DIR/hypr | head -1);'
 echo "== what runs"
 t "Hyprland runs" "$hy hyprctl version"
 t "its settings have no mistakes" "$hy e=\$(hyprctl configerrors); echo \"\$e\"; [ -z \"\$(echo \$e)\" ]"
@@ -77,7 +77,7 @@ open_() { in_ "bash -c '$hy qs ipc call $*'" >> ipc.log 2>&1 || { echo "FAIL qs 
 for w in hub settings store updates monitor disks fonts game emulator runner assist dev backup phone arcade quick theme notifs dashboard launcher clipboard session displays; do open_ $w toggle; sleep 3; shot "hub-$w"; open_ $w toggle; sleep .6; done
 for w in startup printers folders network bluetooth sound displays drivers checkup system secure lock look; do open_ settings open $w; sleep 2; shot "set-$w"; done; open_ settings toggle
 in_ "bash -c '$hy qs log'" > shell.log 2>&1 || true
-t "no window has a mistake" "$hy ! qs log | grep -E \"ReferenceError|TypeError|is not a type|is not installed|Cannot assign|SyntaxError|could not be found\" | sort | uniq -c"
+t "no window has a mistake" "$hy ! qs log | grep -E \"ReferenceError|TypeError|is not a type|is not installed|Cannot assign|SyntaxError|could not be found\""
 echo "== what the apps do"
 if in_ 'cat > hub.sh' < "$here/hub.sh" && in_ "bash -c '$hy timeout 3000 bash hub.sh $name'" > hub.log 2>&1; then :; else bad=1; fi; cat hub.log
 in_ 'tail -n 30 /run/user/*/ararya-units/*.log /tmp/run-*/ararya-units/*.log 2>/dev/null' > units.log 2>&1 || true

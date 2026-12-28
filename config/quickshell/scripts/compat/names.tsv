@@ -39,7 +39,7 @@ kdeconnect kde-connect kdeconnect
 sshfs fuse-sshfs sshfs
 gcc gcc-c++ g++
 pkgconf pkgconf-pkg-config pkgconf
-pipewire-pulse pipewire-pulseaudio pipewire-pulse
+pipewire-pulse pipewire-pulseaudio,pulseaudio-utils pipewire-pulse,pulseaudio-utils
 pipewire-jack pipewire-jack-audio-connection-kit pipewire-jack
 jack pipewire-jack-audio-connection-kit pipewire-jack
 networkmanager NetworkManager,NetworkManager-wifi network-manager

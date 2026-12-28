@@ -88,7 +88,12 @@ def booted():
 
 def snapshot():
     cols = "NAME,PATH,TYPE,SIZE,START,FSTYPE,LABEL,PARTLABEL,PARTTYPE,PARTUUID,PTUUID,PTTYPE,MOUNTPOINTS,FSUSED,MODEL,SERIAL,TRAN,RM,RO,UUID,PARTN,LOG-SEC"
-    data = json.loads(run("lsblk", "-J", "-b", "-o", cols))["blockdevices"]
+    try: data = json.loads(run("lsblk", "-J", "-b", "-o", cols))["blockdevices"]
+    except Stop as e:
+        if "unknown column" not in str(e): raise
+        # util-linux before 2.39 leaves two of them to the kernel
+        data = json.loads(run("lsblk", "-J", "-b", "-o", cols.replace("START,", "").replace("PARTN,", "")))["blockdevices"]
+        for p in (x for d in data for x in every(d)): at = Path("/sys/class/block") / p["name"]; p["start"], p["partn"] = (int(read(at / f) or 0) for f in ("start", "partition"))
     kept = ours()
     table = [l.split()[0] for l in read(FSTAB).splitlines() if l.strip() and not l.lstrip().startswith("#")]
     table += [os.path.realpath(t) for t in table if t.startswith("/dev/")]          # also /dev/disk/by-uuid/... and the like
@@ -225,6 +230,7 @@ def make(path, fs, label):
     run(prog, *(args + [label] if label else args[:-1]), path)
     if fs in ("btrfs", "ext4", "xfs") and "PKEXEC_UID" in os.environ:       # the user should be able to write to it
         with At(path) as at: os.chown(at, int(os.environ["PKEXEC_UID"]), int(run("id", "-g", os.environ["PKEXEC_UID"])))
+    subprocess.run(["udevadm", "trigger", "--action=change", path], capture_output=True)      # so that everybody hears its new name
     settle()
 
 

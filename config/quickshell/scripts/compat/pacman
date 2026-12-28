@@ -137,19 +137,34 @@ class Nix:
         return got
     def wanted(self): return list(self.profile())
     def lone(self): return []
+    # reading all of nixpkgs takes minutes, so that happens once in the background. Until then the exact name is found
+    CHANNELS = "/nix/var/nix/profiles/per-user/root/channels/nixos"
+    def source(self): return ("-f", self.CHANNELS) if os.path.exists(self.CHANNELS) else ()
+    def index(self):
+        f = Path(self.home) / ".cache/ararya/nixpkgs.json"; new = f.with_suffix(".new")
+        if not f.exists() or time.time() - f.stat().st_mtime > 14 * 86400:
+            free = re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text())
+            if os.geteuid() and (not new.exists() or time.time() - new.stat().st_mtime > 1800) and free and int(free[1]) > 4_000_000:
+                f.parent.mkdir(parents=True, exist_ok=True); new.touch()
+                what = [*self.NIX, "search", *self.source(), "" if self.source() else "nixpkgs", "^", "--json"]
+                subprocess.Popen(["nice", "sh", "-c", 'to=$1; shift; "$@" > "$to.new" 2>/dev/null && mv "$to.new" "$to"', "sh", str(f.with_suffix("")) + ".json", *what], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        try: d = json.loads(f.read_text())
+        except (OSError, ValueError): return {}
+        return {re.sub(r"^(legacyPackages|packages)\.[^.]+\.", "", k): v for k, v in d.items()}
     def search(self, words):
-        try: d = json.loads(out(*self.me(), *self.NIX, "search", "nixpkgs", *words, "--json") or "{}")
-        except ValueError: return []
-        return [{"Repository": "nixpkgs", "Name": k.split(".", 2)[-1], "Version": v.get("version", ""), "Description": v.get("description", ""), "URL": "", "Licenses": "", "down": 0, "size": 0} for k, v in d.items()][:300]
+        d = self.index()
+        if not d: return self.offered(list(dict.fromkeys([*words, "-".join(words)])))
+        hit = [(k, v) for k, v in d.items() if all(re.search(w, k + " " + v.get("description", ""), re.I) for w in words)]
+        return [{"Repository": "nixpkgs", "Name": k, "Version": v.get("version", ""), "Description": v.get("description", ""), "URL": "", "Licenses": "", "down": 0, "size": 0} for k, v in sorted(hit, key=lambda x: (x[0] not in words, len(x[0])))][:300]
     def offered(self, names):
         got = []
         for n in names:
             if not re.fullmatch(r"[\w.+-]+", n): continue
-            try: m = json.loads(out(*self.me(), *self.NIX, "eval", "--json", "nixpkgs#" + n, "--apply", 'p: { v = p.version or ""; d = p.meta.description or ""; u = p.meta.homepage or ""; }'))
+            try: m = json.loads(out(*self.me(), *self.NIX, "eval", "--json", *(self.source() + (n,) if self.source() else ("nixpkgs#" + n,)), "--apply", 'p: { v = p.version or ""; d = p.meta.description or ""; u = p.meta.homepage or ""; }'))
             except ValueError: continue
             got.append({"Repository": "nixpkgs", "Name": n, "Version": m["v"], "Description": m["d"], "URL": m["u"] if isinstance(m["u"], str) else "", "Licenses": "", "down": 0, "size": 0})
         return got
-    def every(self): return []
+    def every(self): return [k for k in self.index() if "." not in k]
     def fetch(self, names): return [(n, 0) for n in names]
     def install(self, names, sure): return call(*self.me(), "env", "NIXPKGS_ALLOW_UNFREE=1", *self.NIX, "profile", "add", "--impure", *self.at(), *(("-f", CHANNEL, *(n.split(":")[0] for n in names)) if self.own else ("nixpkgs#" + n.split(":")[0] for n in names)))
     def stops(self, names): return []
