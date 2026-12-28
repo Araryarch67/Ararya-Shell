@@ -1,5 +1,10 @@
 # Changes
 
+## Next
+
+### Fixed
+- OpenVPN also works where another program holds the cable, as on Ubuntu for servers.
+
 ## 1.16.1
 
 - **Every app passes on openSUSE** now, which makes 11 of the 14 tested systems. Still open: MariaDB in Ararya Dev and OpenVPN on Ubuntu, VPNs on Gentoo, and Ararya Dev on Guix System.
@@ -7,7 +12,6 @@
 ### Fixed
 - Wi-Fi and internet was empty where another program holds the connection, as on Gentoo. It now says so, with a button that turns NetworkManager on.
 - VPN on Ubuntu for servers and others that keep it away from NetworkManager: asks for your password once and lets it in.
-- OpenVPN has been tested with a real server. It also works where another program holds the cable, and says when the name or the password is wrong.
 - The fastest server on Ubuntu is also looked for in your country, not only where Ubuntu suggests.
 - Ararya Dev: sites at port 80 on openSUSE, and the setup on Guix System.
 - DNS works on systems without getent.
