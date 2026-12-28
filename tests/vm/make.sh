@@ -39,7 +39,7 @@ case $name in
             for s in sshd dhcpcd udevd agetty-tty1; do ln -sfn /etc/sv/\$s /etc/runit/runsvdir/default/; done; $person; xbps-reconfigure -fa >/dev/null 2>&1 || true"
         boot 'vmlinuz-*' 'initramfs-*' ""; disk;;
     Slackware)
-        container vbatts/slackware:15.0 "echo 'https://slackware.osuosl.org/slackware64-15.0/' > /etc/slackpkg/mirrors; sed -i 's/^\(CHECKGPG\|BATCH\|DEFAULT_ANSWER\)=.*//' /etc/slackpkg/slackpkg.conf; printf 'CHECKGPG=off\nBATCH=on\nDEFAULT_ANSWER=y\nDIALOG=off\nPOSTINST=off\n' >> /etc/slackpkg/slackpkg.conf
+        container vbatts/slackware:15.0 "echo 'http://mirrors.kernel.org/slackware/slackware64-15.0/' > /etc/slackpkg/mirrors; sed -i 's/^\(CHECKGPG\|BATCH\|DEFAULT_ANSWER\)=.*//' /etc/slackpkg/slackpkg.conf; printf 'CHECKGPG=off\nBATCH=on\nDEFAULT_ANSWER=y\nDIALOG=off\nPOSTINST=off\n' >> /etc/slackpkg/slackpkg.conf
             touch /var/lib/slackpkg/current; slackpkg -batch=on update || true; for s in a ap d l n x xap; do slackpkg -batch=on -default_answer=y install \$s || true; done
             $person; chmod +x /etc/rc.d/rc.sshd /etc/rc.d/rc.inet1; echo 'USE_DHCP[0]=\"yes\"' >> /etc/rc.d/rc.inet1.conf; ls /boot; ldconfig"
         boot 'vmlinuz-huge-*' "" "rootfstype=ext4"; disk;;
@@ -49,7 +49,9 @@ case $name in
         if [ -n "$r" ]; then mkdir -p rf; mount -o loop,ro "$r" rf; cp -a rf/. "$R/"; umount rf; else cp -a sq/. "$R/"; fi
         cp "$(find iso -name 'kernel*' -o -name 'vmlinuz*' | head -1)" vmlinuz; cp "$(find iso -name 'initrd*' | head -1)" initrd; umount sq iso; rm s.iso
         cp key.pub "$R/key.pub"; echo ararya > "$R/etc/hostname"; echo '/dev/vda / ext4 rw,relatime 0 1' > "$R/etc/fstab"
-        chroot "$R" /bin/bash -c "[ -e /etc/sudoers ] || printf 'root ALL=(ALL) ALL\n@includedir /etc/sudoers.d\n' > /etc/sudoers; $person; systemctl enable sshd"; rm "$R/key.pub"
+        for d in proc sys dev; do mount --rbind /$d "$R/$d"; mount --make-rslave "$R/$d"; done; rm -f "$R/etc/resolv.conf"; echo 'nameserver 1.1.1.1' > "$R/etc/resolv.conf"
+        chroot "$R" /bin/bash -c "[ -e /etc/sudoers ] || printf 'root ALL=(ALL) ALL\n@includedir /etc/sudoers.d\n' > /etc/sudoers; $person; eopkg update-repo -y; eopkg install -y openssh-server || true; f=\$(command -v sshd || ls /usr/sbin/sshd /usr/lib*/openssh/sshd 2>/dev/null | head -1); printf '[Unit]\nAfter=network.target\n[Service]\nExecStart=%s -D\n[Install]\nWantedBy=multi-user.target\n' \"\$f\" > /etc/systemd/system/ssh-test.service; systemctl enable ssh-test"
+        rm "$R/key.pub"; for d in proc sys dev; do umount -R -l "$R/$d"; done; [ -z "$(ls -A "$R/proc")" ]
         echo "root=/dev/vda rw console=ttyS0 console=tty0" > cmdline; disk;;
     NixOS)
         cat > configuration.nix <<N
@@ -67,7 +69,7 @@ let pkgs = import <nixpkgs> { }; config = (import <nixpkgs/nixos> { configuratio
 in import <nixpkgs/nixos/lib/make-disk-image.nix> { inherit pkgs config; lib = pkgs.lib; format = "raw"; diskSize = 30000; copyChannel = true;
   contents = [ { source = ./configuration.nix; target = "/etc/nixos/configuration.nix"; mode = "644"; } { source = ./hardware-configuration.nix; target = "/etc/nixos/hardware-configuration.nix"; mode = "644"; } ]; }
 N
-        docker run --rm --device /dev/kvm -v "$PWD:/w" nixos/nix sh -ec 'cd /w; nix-build image.nix -I nixpkgs=https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz --option system-features "kvm nixos-test" --option sandbox false -o /r; cp /r/nixos.img disk.img' > make.log 2>&1 || { tail -40 make.log; exit 1; };;
+        docker run --rm --device /dev/kvm -v "$PWD:/w" nixos/nix sh -ec 'cd /w; nix-build image.nix -I nixpkgs=https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz --option system-features "kvm nixos-test" --option sandbox false -o /r; cp /r/nixos.img disk.img; chmod 644 disk.img' > make.log 2>&1 || { tail -40 make.log; exit 1; };;
     *) echo "No machine for $name"; exit 1;;
 esac
 cat > user-data <<U

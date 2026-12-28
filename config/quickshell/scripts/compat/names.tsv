@@ -3,6 +3,7 @@ arch fedora debian
 hyprland = hyprland,hyprland-guiutils
 quickshell = quickshell
 matugen = -
+starship - =
 hyprpolkitagent = =
 xdg-desktop-portal-hyprland = =
 qt6-multimedia qt6-qtmultimedia qml6-module-qtmultimedia
@@ -98,3 +99,4 @@ github-cli gh gh
 docker moby-engine docker.io
 flatpak = =
 gnome-keyring gnome-keyring gnome-keyring,libpam-gnome-keyring
+sddm = sddm,xserver-xorg

@@ -16,6 +16,7 @@ up; in_ '! command -v cloud-init >/dev/null || cloud-init status --wait >/dev/nu
 case $name in
     Fedora|Rocky) in_ 'sudo dnf install -y -q kernel-modules-$(uname -r) || sudo dnf install -y -q kernel-modules' > prepare.log 2>&1;;
     openSUSE) in_ 'sudo zypper -n install curl xz tar gzip; sudo zypper -n install --force-resolution kernel-default; uname -r' > prepare.log 2>&1 || true;;
+    Gentoo) in_ "sudo getuto; echo EMERGE_DEFAULT_OPTS=--getbinpkg | sudo tee -a /etc/portage/make.conf" > prepare.log 2>&1 || true;;
     # no Linux From Scratch can be downloaded. This one has the programs of the books, and nobody to ask for packages
     From-Scratch) in_ 'sudo apt-get update; sudo apt-get install -y network-manager bluez upower udisks2 polkitd pkexec rtkit xz-utils python3; for f in $(ls /usr/bin/apt* /usr/bin/dpkg*); do sudo mv $f $f.gone; done
         sudo rm /etc/os-release; printf "NAME=\"Linux From Scratch\"\nVERSION=13\nID=lfs\nPRETTY_NAME=\"Linux From Scratch 13\"\n" | sudo tee /etc/os-release' > prepare.log 2>&1;;
@@ -24,6 +25,8 @@ if [ -s prepare.log ] && [ "$name" = openSUSE ]; then in_ sudo reboot || true; s
 echo "== the installation"; start=$SECONDS
 in_ "bash -c 'export ARARYA_REF=$ref; [ -n \"\$ARARYA_REF\" ] || unset ARARYA_REF; bash <(curl -fsSL https://raw.githubusercontent.com/Araryarch67/Ararya-Shell/${ref:-main}/install.sh) --yes --theme nord < /dev/null'" > install.log 2>&1 || { tail -60 install.log | cut -c1-300; exit 1; }
 grep -vE 'copying path|^ *Installing|scriptlet' install.log | tail -32 | cut -c1-240; echo "took $((SECONDS - start)) s"
+# LightDM shows the session you had last: like somebody who chose ours in its menu
+[ "$name" != Solus ] || in_ 'sudo mkdir -p /var/lib/AccountsService/users; printf "[User]\nSession=ararya\nXSession=ararya\nSystemAccount=false\n" | sudo tee /var/lib/AccountsService/users/rara' >/dev/null
 echo "== restart"; was=$(in_ cat /proc/sys/kernel/random/boot_id); in_ sudo reboot || true
 for _ in $(seq 70); do now=$(in_ cat /proc/sys/kernel/random/boot_id || true); [ -n "$now" ] && [ "$now" != "$was" ] && break; sleep 3; done
 sleep 25; shot 1-login
@@ -31,7 +34,7 @@ if in_ 'pgrep -x "sddm|gdm|gdm3|lightdm|slim" >/dev/null'; then echo "It has a l
 else echo "It has a console"; keys $'\n'; sleep 2; keys $'rara\n'; sleep 3; keys $'guest\n'; sleep 4; keys "$(in_ 'command -v ararya-session >/dev/null || test -x /usr/local/bin/ararya-session' && echo ararya-session || echo start-hyprland)"; shot 2-console; keys $'\n'; fi
 sleep 40; shot 3-desktop
 bad=0; t() { if in_ "bash -c '${*:2}'" > out 2>&1; then echo "ok   $1"; else echo "FAIL $1"; head -20 out | cut -c1-300; bad=1; fi; }
-hy='export PATH=$HOME/.local/share/ararya/desktop/bin:/usr/local/bin:$PATH; p=$(pgrep -o -x "Hyprland|.Hyprland-wrapp"); while IFS= read -r -d "" e; do case $e in XDG_RUNTIME_DIR=*|HYPRLAND_INSTANCE_SIGNATURE=*|DBUS_SESSION_BUS_ADDRESS=*) export "$e";; esac; done < /proc/$p/environ; : ${XDG_RUNTIME_DIR:=/run/user/$(id -u)}; export XDG_RUNTIME_DIR HYPRLAND_INSTANCE_SIGNATURE=$(ls -t $XDG_RUNTIME_DIR/hypr | head -1);'
+hy='export PATH=$HOME/.local/share/ararya/desktop/bin:/usr/local/bin:$PATH; p=$(pgrep -o -x "qs|quickshell|.quickshell-wra"); while IFS= read -r -d "" e; do case $e in XDG_RUNTIME_DIR=*|HYPRLAND_INSTANCE_SIGNATURE=*|DBUS_SESSION_BUS_ADDRESS=*|WAYLAND_DISPLAY=*) export "$e";; esac; done < /proc/$p/environ; : ${XDG_RUNTIME_DIR:=/run/user/$(id -u)}; export XDG_RUNTIME_DIR HYPRLAND_INSTANCE_SIGNATURE=$(ls -t $XDG_RUNTIME_DIR/hypr | head -1);'
 echo "== what runs"
 t "Hyprland runs" "$hy hyprctl version"
 t "its settings have no mistakes" "$hy e=\$(hyprctl configerrors); echo \"\$e\"; [ -z \"\$(echo \$e)\" ]"
@@ -41,6 +44,6 @@ t "sound" "$hy pactl info || wpctl status"
 t "the network" "$hy nmcli -t -f STATE general | grep -q connected"
 in_ "bash -c '$hy hyprctl layers; hyprctl clients | head -12; echo \"-- shell\"; qs log | grep -E \"ERROR|WARN\" | sort | uniq -c | sort -rn | head -25; echo \"-- units\"; systemctl --failed --no-legend; systemctl --user --failed --no-legend; echo \"-- errors\"; sudo journalctl -b -p err --no-pager | tail -25; echo \"-- denied\"; sudo journalctl -b --no-pager | grep -i \"avc.*denied\" | tail -10; echo \"-- check-up\"; ~/.local/bin/ararya doctor < /dev/null'" > desktop.log 2>&1 || true
 cat desktop.log | cut -c1-260
-in_ 'ls ~/.cache/hyprland/ /run/user/*/hypr/* 2>/dev/null; cat $(ls -t /run/user/*/hypr/*/hyprland.log /tmp/run-*/hypr/*/hyprland.log 2>/dev/null | head -1) | tail -400' > hyprland.log 2>&1 || true
+in_ 'cat ~/.cache/hyprland/*.txt 2>/dev/null | head -80; ls /run/user/*/hypr/* 2>/dev/null; cat $(ls -t /run/user/*/hypr/*/hyprland.log /tmp/run-*/hypr/*/hyprland.log 2>/dev/null | head -1) | tail -400' > hyprland.log 2>&1 || true
 in_ "bash -c '$hy hyprctl dispatch \"hl.dsp.exec_cmd([[kitty]])\"'" > out 2>&1 || true; sleep 8; shot 4-terminal
 exit $bad

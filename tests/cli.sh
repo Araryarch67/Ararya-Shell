@@ -33,7 +33,7 @@ snap | grep -v "own.lua\|\.key\|/installed\|backup-" | awk '{print $2}' > "$T/n"
 a restore last --yes > "$T/out" 2>&1 || { tail "$T/out"; no "back"; }
 grep -q -- "-- mine" "$c/hypr/hyprland.lua" && grep -q '"mine"' "$c/quickshell/settings.json" && grep -q best "$XDG_STATE_HOME/ararya/score.json" && [ -e "$c/hypr/gui-data.lua" ] && ok "and back to how you had it" || no "not back"
 [ "$(a backups | wc -l)" -ge 3 ] && ok "every step kept a backup" || no "backups"
-mkdir "$T/evil"; echo x > "$T/evil/x"; tar czf "$T/evil.tar.gz" -C "$T/evil" --transform 's,^x,.bashrc,' x; a restore "$T/evil.tar.gz" --yes > "$T/out" 2>&1 && no "took a strange file" || { [ ! -e "$HOME/.bashrc" ] && ok "refuses a file that is no backup" || no "wrote .bashrc"; }
+mkdir "$T/evil"; echo x > "$T/evil/x"; tar czf "$T/evil.tar.gz" -C "$T/evil" --transform 's,^x,.bashrc,' x; a restore "$T/evil.tar.gz" --yes > "$T/out" 2>&1 && no "took a strange file" || { ! grep -qx x "$HOME/.bashrc" && ok "refuses a file that is no backup" || no "wrote .bashrc"; }
 a install > "$T/out" 2>&1 && grep -q '"mine"' "$c/quickshell/settings.json" && ok "install keeps settings" || { tail "$T/out"; no "install again"; }
 echo '[{"tag_name":"v0.9.0"}]' > "$T/rel"; ARARYA_RELEASES=file://$T/rel a update > "$T/out"; grep -q "newest one" "$T/out" && ok "update knows when there is nothing" || no "update"
 git init -q "$T/new" && cp -r "$here"/{install.sh,config,data,qtstyle,tools} "$T/new/" && echo 99.0.0 > "$T/new/config/quickshell/VERSION" && git -C "$T/new" add -A && git -C "$T/new" -c user.name=t -c user.email=t@t commit -qm x && git -C "$T/new" tag v99.0.0

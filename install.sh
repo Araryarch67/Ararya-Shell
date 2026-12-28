@@ -68,7 +68,7 @@ say() { printf '\033[1;36m::\033[0m %s\n' "$*"; }
 packages=(
     hyprland hyprlock hypridle hyprpolkitagent quickshell matugen xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
     qt6-multimedia qt6-multimedia-ffmpeg qt6-5compat qt6-svg qt6-wayland qt5-wayland qt5ct qt6ct breeze
-    kitty neovim ripgrep lazygit nodejs npm tree-sitter-cli jq unzip 7zip dolphin ark ffmpegthumbs kio-extras fastfetch btop htop vim
+    kitty starship neovim ripgrep lazygit nodejs npm tree-sitter-cli jq unzip 7zip dolphin ark ffmpegthumbs kio-extras fastfetch btop htop vim
     pipewire wireplumber pipewire-pulse pavucontrol networkmanager network-manager-applet bluez blueman upower power-profiles-daemon brightnessctl
     fd poppler grim slurp wl-clipboard wf-recorder hyprsunset tesseract tesseract-data-eng pacman-contrib pciutils libnotify xdg-utils udisks2 python-gobject alsa-utils libsecret restic kdeconnect sshfs dosfstools efibootmgr python gcc pkgconf qt6-base
     xdg-user-dirs qt6-imageformats rtkit wireless-regdb adwaita-cursors xorg-xrandr mesa-utils
@@ -101,7 +101,7 @@ done
 # the password once is enough, however long the download takes
 stay() {
     [ -z "${awake:-}" ] || return 0
-    sudo -v || { echo "This needs sudo, and your user has to be allowed to use it."; exit 1; }
+    sudo -n true 2>/dev/null || sudo -v || { echo "This needs sudo, and your user has to be allowed to use it."; exit 1; }
     while sudo -n true && kill -0 $$; do sleep 50; done < /dev/null > /dev/null 2>&1 & awake=$!
 }
 
@@ -304,6 +304,7 @@ if [ ! -e "$HOME/.vimrc" ]; then put "$here/config/vim/vimrc" "$HOME/.vim/vimrc"
 if [ -e "$conf/hypr/hyprland.conf" ]; then
     mkdir -p "$backup/.config/hypr"; mv "$conf/hypr/hyprland.conf" "$backup/.config/hypr/"      # the Lua file takes over
 fi
+. "$here/tools/prompt.sh"; prompt
 [ -e "$conf/kitty/ararya.conf" ] || printf 'font_family Iosevka Nerd Font\nfont_size 12.0\nbackground_opacity 1.00\n' > "$conf/kitty/ararya.conf"
 for f in "$conf/dolphinrc" "$conf/qt6ct/qt6ct.conf" "$conf/qt5ct/qt5ct.conf" "$data/user-places.xbel" "$conf/kdeglobals"; do
     [ ! -e "$f" ] || { mkdir -p "$backup/$(dirname "${f#"$HOME"/}")"; cp -a "$f" "$backup/${f#"$HOME"/}"; }

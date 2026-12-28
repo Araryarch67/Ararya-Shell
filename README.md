@@ -129,7 +129,7 @@ The theme behind it is an arcade after closing time: Pac-Man shows your workspac
 <details>
 <summary><b>Your other apps in the same style</b></summary>
 
-Dolphin has its own folders and line icons, Firefox comes without ads and widgets, VLC has a wavy progress bar, Neovim is set up for web development with completion, tests and a debugger, and btop and htop follow the colors.
+Dolphin has its own folders and line icons, Firefox comes without ads and widgets, VLC has a wavy progress bar, the terminal has a Starship prompt, Neovim is set up for web development with completion, tests and a debugger, and btop and htop follow the colors.
 
 | Firefox | Neovim |
 | :---: | :---: |
@@ -458,6 +458,7 @@ If a lock screen theme misbehaves, press `F12` for the built-in one. To take the
 - [Dolphin](https://apps.kde.org/dolphin/): `dolphinui.rc`
 - [emojibase](https://emojibase.dev) (MIT): emoji names from Unicode CLDR
 - Cinzel (SIL Open Font License): font of the lock screen
+- [Starship](https://starship.rs) (ISC): the prompt of the terminal, based on its preset Jetpack
 - [Wallpaper-Bank](https://github.com/JaKooLit/Wallpaper-Bank): wallpapers you can download, which belong to their makers
 
 The wallpaper in the screenshots comes with Hyprland.

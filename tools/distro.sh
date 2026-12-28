@@ -14,7 +14,9 @@ raw() {
     elif have zypper; then sudo zypper -n install "$@"
     elif have xbps-install; then sudo xbps-install -Sy "$@"
     elif have apk; then sudo apk add "$@"
-    elif have emerge; then sudo emerge --noreplace "$@"
+    elif have emerge; then
+        [ -e /var/db/repos/gentoo/profiles/repo_name ] || sudo emerge-webrsync || return 1
+        sudo emerge --noreplace --autounmask=y --autounmask-write=y --autounmask-continue=y "$@"
     elif have eopkg; then sudo eopkg install -y "$@"
     elif have slackpkg; then sudo slackpkg -batch=on -default_answer=y install "$@" || [ $? -eq 20 ]
     elif have swupd; then sudo swupd bundle-add "$@"
@@ -57,12 +59,23 @@ copr() {
 # ---- what the distributions with Hyprland do not have
 fetch() { mkdir -p "$(dirname "$2")"; if curl -fsSL --connect-timeout 15 --retry 3 --retry-all-errors -o "$2.part" "$1"; then mv "$2.part" "$2"; else rm -f "$2.part"; echo "   Could not download ${1##*/}. Run this again later."; return 1; fi; }
 extras() {
-    local t; t=$(mktemp -d)
+    local t w; t=$(mktemp -d)
     if ! have matugen; then
         say "Getting matugen, which makes the colors"
         if [ "$(uname -m)" = x86_64 ] && fetch https://github.com/InioX/matugen/releases/download/v4.2.0/matugen-4.2.0-x86_64.tar.gz "$t/m.tgz" && echo "a2e3b50e49ed6439999ba3c252ed04fabd98ee4e9d12e5e5dff2e66370569751  $t/m.tgz" | sha256sum -c --quiet; then
             tar -xzf "$t/m.tgz" -C "$t"; sudo install -m755 "$(find "$t" -name matugen -type f | head -1)" "$local_/bin/matugen"
         else echo "   Without it colors do not follow the wallpaper. The themes work."; fi
+    fi
+    if ! have starship && [ "$(uname -m)" = x86_64 ]; then
+        say "Getting Starship, the prompt of the terminal"
+        if fetch https://github.com/starship/starship/releases/download/v1.28.1/starship-x86_64-unknown-linux-musl.tar.gz "$t/s.tgz" && echo "e37c84a07c3ed34da273934c2474380ddac1f1c67a6593051e8a938b04e3e168  $t/s.tgz" | sha256sum -c --quiet; then
+            tar -xzf "$t/s.tgz" -C "$t" starship; sudo install -m755 "$t/starship" "$local_/bin/starship"
+        else echo "   The terminal keeps its plain prompt."; fi
+    fi
+    # the wallpaper of the first start: Debian and Ubuntu leave it out of the package
+    if [ -z "$(ls /usr/share/hypr/wall*.png 2>/dev/null)" ]; then
+        w="$HOME/Pictures"
+        [ -n "$(ls "$w/Wallpapers" 2>/dev/null)" ] || { say "Getting a wallpaper"; fetch https://raw.githubusercontent.com/hyprwm/Hyprland/v0.57.2/assets/install/wall0.png "$w/Wallpapers/hyprland.png" || true; }
     fi
     have fd || ! have fdfind || sudo ln -sfn "$(command -v fdfind)" "$local_/bin/fd"
     have qs || ! have quickshell || sudo ln -sfn "$(command -v quickshell)" "$local_/bin/qs"
@@ -214,11 +227,13 @@ export XDG_CONFIG_DIRS="${XDG_CONFIG_DIRS:-/etc/xdg}:$d/etc/xdg" XDG_CURRENT_DES
 [ -e /etc/ssl/certs/ca-certificates.crt ] || export SSL_CERT_FILE="$d/etc/ssl/certs/ca-bundle.crt" NIX_SSL_CERT_FILE="$d/etc/ssl/certs/ca-bundle.crt"
 start=start-hyprland; command -v $start >/dev/null || start=Hyprland
 if [ -z "${XDG_RUNTIME_DIR:-}" ]; then XDG_RUNTIME_DIR=/tmp/run-$(id -u); mkdir -pm700 "$XDG_RUNTIME_DIR"; [ -O "$XDG_RUNTIME_DIR" ] || exit 1; export XDG_RUNTIME_DIR; fi
-[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || exec dbus-run-session -- $start
+[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || exec dbus-run-session --config-file="$d/share/dbus-1/session.conf" -- $start
 exec $start
 S
     sudo chmod 755 "$local_/bin/ararya-session"; sudo mkdir -p "${ARARYA_USR:-/usr}/share/wayland-sessions"
     printf '[Desktop Entry]\nName=Ararya Shell\nComment=Hyprland with Ararya Shell\nExec=%s/bin/ararya-session\nType=Application\nDesktopNames=Hyprland\n' "$local_" | sudo tee "${ARARYA_USR:-/usr}/share/wayland-sessions/ararya.desktop" >/dev/null
+    # its wallpapers and examples, where the shell looks for them
+    [ -e "${ARARYA_USR:-/usr}/share/hypr" ] || sudo ln -sfn "$nixdesk/share/hypr" "${ARARYA_USR:-/usr}/share/hypr"
     # services of your own session that the distribution does not have
     if [ -d /run/systemd/system ]; then
         local u; mkdir -p "$conf/systemd/user"

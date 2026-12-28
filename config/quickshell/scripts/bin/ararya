@@ -128,7 +128,7 @@ def defaults():
 def bring(name):
     f = next(iter(backups()), None) if name == "last" else Path(name).expanduser()
     if not f or not f.is_file(): stop("There is no backup yet." if name == "last" else f"There is no file {name}.")
-    ok = {CONF.relative_to(HOME) / d for d in "quickshell hypr ararya-lock matugen kitty btop htop fastfetch gtk-3.0 gtk-4.0 xdg-desktop-portal nvim".split()} | {STATE.relative_to(HOME), DATA.relative_to(HOME), Path(".vim"), Path(".local/state/dolphinstaterc")}
+    ok = {CONF.relative_to(HOME) / d for d in "quickshell hypr ararya-lock matugen kitty btop htop fastfetch gtk-3.0 gtk-4.0 xdg-desktop-portal nvim".split()} | {STATE.relative_to(HOME), DATA.relative_to(HOME), Path(".vim"), CONF.relative_to(HOME) / "starship.toml", Path(".local/state/dolphinstaterc")}
     try:
         with tarfile.open(f) as t:
             all_ = t.getmembers()

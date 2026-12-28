@@ -1,5 +1,15 @@
 # Changes
 
+## Next
+
+### New
+- **The terminal**: a new window greets you with the ghost and facts about the computer (fastfetch), and has a Starship prompt in the colors of the theme. For Bash, Zsh and fish. A prompt or greeting of your own stays as it is.
+- **The logo of your distribution** in the bar, the dashboard and the settings.
+
+### Fixed
+- On Fedora and others that start as text, the login screen now opens after the installation, and has its theme.
+- The installer no longer asks for a password that sudo does not need.
+
 ## 1.14.0
 
 ### New

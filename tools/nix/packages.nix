@@ -32,7 +32,7 @@ in rec {
 
   # Hyprland itself is not in the list: on NixOS its own module brings it
   tools = [ quickshell python ] ++ must [ "matugen" "hyprlock" "hypridle" "kitty" "jq" "git" "curl" "grim" "slurp" "wl-clipboard" ] ++ may [
-    "hyprpolkitagent" "hyprsunset" "neovim" "ripgrep" "lazygit" "nodejs" "tree-sitter" "unzip" "_7zz" "fastfetch" "btop" "htop" "vim"
+    "hyprpolkitagent" "hyprsunset" "starship" "neovim" "ripgrep" "lazygit" "nodejs" "tree-sitter" "unzip" "_7zz" "fastfetch" "btop" "htop" "vim"
     "kdePackages.dolphin" "kdePackages.ark" "kdePackages.ffmpegthumbs" "kdePackages.kio-extras" "kdePackages.breeze" "kdePackages.breeze-icons"
     "kdePackages.qt6ct" "kdePackages.qtwayland" "libsForQt5.qt5ct" "pavucontrol" "networkmanagerapplet" "blueman" "brightnessctl"
     "fontconfig" "fd" "poppler-utils" "wf-recorder" "tesseract" "pciutils" "libnotify" "xdg-utils" "alsa-utils" "libsecret" "restic" "sshfs" "ffmpeg"
@@ -47,7 +47,7 @@ in rec {
   arch = ''
     hyprland hyprlock hypridle hyprpolkitagent quickshell matugen xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
     qt6-multimedia qt6-multimedia-ffmpeg qt6-5compat qt6-svg qt6-wayland qt5-wayland qt6-imageformats qt6-virtualkeyboard qt6-base qt5ct qt6ct breeze
-    kitty neovim ripgrep lazygit nodejs npm tree-sitter-cli jq unzip 7zip dolphin ark ffmpegthumbs kio-extras fastfetch btop htop vim
+    kitty starship neovim ripgrep lazygit nodejs npm tree-sitter-cli jq unzip 7zip dolphin ark ffmpegthumbs kio-extras fastfetch btop htop vim
     pipewire wireplumber pipewire-pulse pipewire-jack jack pavucontrol networkmanager network-manager-applet bluez blueman upower power-profiles-daemon brightnessctl
     fd poppler grim slurp wl-clipboard wf-recorder hyprsunset tesseract tesseract-data-eng pacman-contrib pciutils libnotify xdg-utils udisks2
     python-gobject alsa-utils libsecret restic sshfs dosfstools efibootmgr python gcc pkgconf xdg-user-dirs rtkit wireless-regdb adwaita-cursors
