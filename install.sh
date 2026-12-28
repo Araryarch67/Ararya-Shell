@@ -124,7 +124,7 @@ if command -v pacman >/dev/null && pacman -Qq tlp >/dev/null 2>&1; then for i in
 greeter() { systemctl is-enabled -q display-manager 2>/dev/null; }
 # how to get in from here
 next() {
-    if systemctl is-active -q display-manager 2>/dev/null; then echo "Log out and choose Hyprland."
+    if systemctl is-active -q display-manager 2>/dev/null; then echo "Log out and choose $([ "$way" = nix ] && echo "Ararya Shell" || echo Hyprland)."
     elif greeter; then echo "Restart the computer, and log in to Hyprland."
     elif [ "$way" = nix ]; then echo "Choose Ararya Shell on the login screen. Without one, log in on the console and start it with: $(case ":$path0:" in *:/usr/local/bin:*) ;; *) echo /usr/local/bin/;; esac)ararya-session"
     else echo "Log in on the console and start it with: start-hyprland"; fi
