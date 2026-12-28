@@ -213,6 +213,8 @@ PATH=\$PATH:/usr/bin:/bin:/run/current-system/profile/bin
 mkdir -p /run/wrappers/bin
 ln -sfn "$(readlink -f "$data/ararya/gl")" /run/opengl-driver
 for f in /run/privileged/bin/unix_chkpwd /usr/sbin/unix_chkpwd /sbin/unix_chkpwd /usr/bin/unix_chkpwd /usr/lib/security/unix_chkpwd; do [ ! -x \$f ] || { ln -sfn \$f /run/wrappers/bin/unix_chkpwd; break; }; done
+# Linux up to 5.15 in a virtual machine without 3D: the second door to its graphics card can not make pictures, and Hyprland ends. Both lead to the first
+case \$(uname -r) in 4.*|5.[0-9].*|5.1[0-5].*) [ -e /dev/dri/card1 ] || ! dmesg | grep -q 'features: -virgl' || ln -sfn card0 /dev/dri/renderD128;; esac
 B
     sudo chmod 755 "$local_/lib/ararya/boot"; sudo "$local_/lib/ararya/boot"
     # The lock screen from Nix has the modules of Linux-PAM only, and reads only /etc/pam.d. The rules of the distribution may name others, or be elsewhere
@@ -267,6 +269,7 @@ export QT_FFMPEG_DECODING_HW_DEVICE_TYPES="${QT_FFMPEG_DECODING_HW_DEVICE_TYPES:
 [ -e /etc/ssl/certs/ca-certificates.crt ] || export SSL_CERT_FILE="$d/etc/ssl/certs/ca-bundle.crt" NIX_SSL_CERT_FILE="$d/etc/ssl/certs/ca-bundle.crt"
 # the system did not run this at its start: Guix System without the line for it in config.scm
 [ -e /run/opengl-driver ] || [ ! -t 0 ] || sudo /usr/local/lib/ararya/boot
+[ "$(readlink /dev/dri/renderD128)" != card0 ] || export ARARYA_SOFTWARE=1      # see lib/ararya/boot
 start=start-hyprland; command -v $start >/dev/null || start=Hyprland
 if [ -z "${XDG_RUNTIME_DIR:-}" ]; then XDG_RUNTIME_DIR=/tmp/run-$(id -u); mkdir -pm700 "$XDG_RUNTIME_DIR"; [ -O "$XDG_RUNTIME_DIR" ] || exit 1; export XDG_RUNTIME_DIR; fi
 # what D-Bus and systemd start for you, such as the file dialogs, has to find the same places
