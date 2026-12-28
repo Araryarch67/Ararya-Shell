@@ -1,6 +1,6 @@
 # Changes
 
-## Next
+## 1.14.0
 
 ### New
 - **From an empty Arch to the desktop with one command**: `bash <(curl -fsSL https://raw.githubusercontent.com/Araryarch67/Ararya-Shell/main/install.sh)` gets the newest release by itself, also without git.
