@@ -17,7 +17,7 @@ container() {
     rmdir "$R/pk" 2>/dev/null || true; rm -f "$R/.dockerenv" "$R/key.pub"; echo ararya > "$R/etc/hostname"; printf '127.0.0.1 localhost ararya\n' > "$R/etc/hosts"
     echo '/dev/vda / ext4 rw,relatime 0 1' > "$R/etc/fstab"; [ -s "$R/etc/resolv.conf" ] || echo 'nameserver 10.0.2.3' > "$R/etc/resolv.conf"
 }
-disk() { rm -f disk.img; truncate -s 30G disk.img; mkfs.ext4 -q -d "$R" disk.img; rm -rf "$R"; }
+disk() { rm -f disk.img; truncate -s 60G disk.img; mkfs.ext4 -q -d "$R" disk.img; rm -rf "$R"; }
 boot() { cp "$(ls "$R"/boot/$1 | sort -V | tail -1)" vmlinuz; [ -z "$2" ] || cp "$(ls "$R"/boot/$2 | sort -V | tail -1)" initrd; echo "root=/dev/vda rw console=ttyS0 console=tty0 $3" > cmdline; }
 
 case $name in

@@ -81,7 +81,9 @@ sh -n "$T/local/bin/ararya-session" && sh -n "$T/local/lib/ararya/boot" && ok "w
 
 cp "$T/bin/nix-build" "$T/nb"; f nix-build 'echo x >> "$T/tries"; [ "$(wc -l < "$T/tries")" -ge 3 ] || exit 1; exec bash "$T/nb" "$@"'
 rm -f "$T/tries"; ARARYA_WAIT=0 bash "$here/install.sh" --yes < /dev/null > "$T/out" 2>&1 && grep -q "try 3 of 4" "$T/out" && ok "a broken connection does not end the installation" || no "a broken connection"
-mv "$T/nb" "$T/bin/nix-build"
+f nix-build 'echo x >> "$T/tries"; exit 1'; f df 'printf "a b c d e f\n/dev/x 9 9 90000 99%% /\n"'; rm -f "$T/tries"
+ARARYA_WAIT=0 bash "$here/install.sh" --yes < /dev/null > "$T/out" 2>&1 && no "went on with a full disk"; grep -q "The disk is full: 87 MB" "$T/out" && [ "$(wc -l < "$T/tries")" = 1 ] && ok "a full disk is called by its name, and not tried again" || no "a full disk"
+rm "$T/bin/df"; mv "$T/nb" "$T/bin/nix-build"; hash -r
 
 echo "== Linux From Scratch"
 start $'ID=lfs\nNAME="Linux From Scratch"'; rm "$T"/bin/xbps-*; hash -r

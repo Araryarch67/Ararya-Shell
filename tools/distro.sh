@@ -141,9 +141,11 @@ nixos() {
 nixdesk="$data/ararya/desktop"
 # fromnix WHAT FOLDER : a bad connection breaks 3 GB more than once. What is already here stays, so every try gets further
 fromnix() {
-    local try
+    local try at=/nix free; [ -d /nix ] || at=/
     for try in 1 2 3 4; do
         ! nix-build "$here/tools/nix" -A "$1" -o "$2" || return 0
+        free=$(df -Pk "$at" 2>/dev/null | awk 'NR == 2 {print $4}')
+        [ "${free:-9999999}" -gt 2000000 ] || { echo "   The disk is full: $((free / 1024)) MB left for /nix. Make room, about 15 GB, and run this again"; return 1; }
         [ $try = 4 ] || { echo "   That broke off. It goes on where it stopped, try $((try + 1)) of 4"; sleep "${ARARYA_WAIT:-15}"; }
     done
     return 1
