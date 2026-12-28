@@ -18,9 +18,9 @@ def fixed(): return os.path.realpath(ROOTDIR).startswith(("/nix/store", "/gnu/st
 def sockets():
     """Ports 80 and 443 belong to the system. A small helper of systemd hands them on, so the web server itself never needs more rights than you have."""
     out = {}; at = near(("systemctl", "lib/systemd/systemd-socket-proxyd"), "/usr/lib/systemd/systemd-socket-proxyd", "/lib/systemd/systemd-socket-proxyd")
-    # SELinux lets the helper listen on a few ports only, and goes by the program that a service starts
-    go = lambda b: f"/bin/sh -c 'exec {at} --exit-idle-time=5min 127.0.0.1:{b}'" if Path("/sys/fs/selinux/enforce").exists() else f"{at} --exit-idle-time=5min 127.0.0.1:{b}"
-    # and it may only keep its port from the start of the service on, when nothing forbids it to change its rights there
+    # SELinux lets the helper have a few ports only, and goes by the program that a service starts. Started through the loader it is one like any other
+    ld = next((str(p) for d in ("/lib64", "/lib") for p in sorted(Path(d).glob("ld-linux*.so*"))), "") if Path("/sys/fs/selinux/enforce").exists() else ""
+    go = lambda b: f"/bin/sh -c 'exec {ld} {at} --exit-idle-time=5min 127.0.0.1:{b}'" if ld else f"{at} --exit-idle-time=5min 127.0.0.1:{b}"
     guard = "User=nobody" if Path("/sys/fs/selinux/enforce").exists() else "DynamicUser=yes\nNoNewPrivileges=yes"
     for n, a, b in (("http", 80, HTTP), ("https", 443, HTTPS)):
         out[f"ararya-dev-{n}.socket"] = f"{MINE}\n[Unit]\nDescription=Ararya Dev: port {a}, only from this computer\n\n[Socket]\nListenStream=127.0.0.1:{a}\nListenStream=[::1]:{a}\n\n[Install]\nWantedBy=sockets.target\n"

@@ -105,7 +105,8 @@ class Vpn:
             if self.trying is not t: return
             if new == int(S.ACTIVATED): self.answered(ac, c) if t["vpn"] == WIREGUARD else self.over(True)
             elif new in (int(S.DEACTIVATED), int(S.DEACTIVATING)):
-                why, text = WHY.get(W(reason), ("other", "The VPN did not connect"))
+                if new == int(S.DEACTIVATING) and reason not in set(map(int, WHY)): return          # why comes with the last step
+                why, text = WHY.get(W(reason), ("server", "The VPN server ended the connection. Check the name and the password") if about(c)["account"] else ("other", "The VPN did not connect"))
                 if t.get("ask"): why = "login"
                 self.over(False, why, text)
         t["hooks"].append((ac, ac.connect("state-changed", state))); state(ac, int(ac.get_state()), int(ac.get_state_reason()))
