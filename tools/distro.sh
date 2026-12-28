@@ -204,7 +204,7 @@ B
     sudo chmod 755 "$local_/lib/ararya/boot"; sudo "$local_/lib/ararya/boot"
     # The lock screen from Nix has the modules of Linux-PAM only, and reads only /etc/pam.d. The rules of the distribution may name others, or be elsewhere
     for u in ararya-lock hyprlock; do
-        [ -e "$etc/pam.d/$u" ] || { sudo mkdir -p "$etc/pam.d"; printf '# Written by the installer of Ararya Shell: how its lock screen checks your password\nauth     required pam_unix.so nullok\naccount  required pam_unix.so\n' | sudo tee "$etc/pam.d/$u" >/dev/null; }
+        [ -e "$etc/pam.d/$u" ] || { sudo mkdir -p "$etc/pam.d"; printf '# Written by the installer of Ararya Shell: how its lock screen checks your password\nauth     required pam_unix.so nullok\naccount  required pam_unix.so\n' | sudo tee "$etc/pam.d/$u" >/dev/null 2>&1 || true; }     # Guix System lets nobody write there, and has rules that fit
     done
     if [ -d /run/systemd/system ]; then
         sudo mkdir -p "$etc/systemd/system"

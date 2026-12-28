@@ -58,6 +58,7 @@ locked='pgrep -f "[-]p .*/[a]rarya-lock" >/dev/null'
 t "the screen locks" "$locked"
 keys $'wrong\n'; sleep 6; t "a wrong password does not open it" "$locked"
 keys $'guest\n'; sleep 7; t "your password opens it" "! $locked && ! pgrep -x \"hyprlock|.hyprlock-wrapp\""; shot 9-open
+in_ 'for d in ~/.cache/quickshell/crashes/*/; do ls -la $d; for f in $d*; do case $f in *.dmp*|*core*) ;; *) echo "-- $f"; tail -c 9000 "$f";; esac; done; done; env | grep -iE "gst|qt|qml|xdg|ld_"; cat /etc/pam.d/login' > crash.log 2>&1 || true
 # the apps, each on a screen of its own, to look at their colors, font and icons
 app() { in_ "bash -c '$hy hyprctl dispatch \"hl.dsp.focus({ workspace = $2 })\"; hyprctl dispatch \"hl.dsp.exec_cmd([[$3]])\"'" >> apps.log 2>&1 || true; sleep "${4:-12}"; shot "$1"; }
 app 5-dolphin 2 dolphin; app 6-vlc 3 "vlc --no-qt-privacy-ask > /tmp/vlc.log 2>&1"; app 7-firefox 4 firefox 20
