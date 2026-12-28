@@ -178,6 +178,7 @@ ground() {
     if [ -d /run/systemd/system ]; then for u in systemd-networkd dhcpcd connman iwd; do ! systemctl is-active -q $u || on=("${on[@]/NetworkManager/}"); done; fi
     for u in ${on[@]+"${on[@]}"}; do
         [ -n "$u" ] || continue
+        [ "$u" != elogind ] || [ ! -d /run/systemd/system ] || continue      # systemd has its own
         if [ -d /run/systemd/system ]; then sudo systemctl enable --now "$u" >/dev/null 2>&1
         elif [ -d /etc/sv ] && [ -d /var/service ]; then [ ! -d "/etc/sv/$u" ] || [ -e "/var/service/$u" ] || sudo ln -s "/etc/sv/$u" /var/service/
         elif have rc-update; then sudo rc-update add "$u" default >/dev/null 2>&1 && sudo rc-service "$u" start >/dev/null 2>&1
