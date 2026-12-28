@@ -1,4 +1,5 @@
-#!/usr/bin/env -S python3 -I
+#!/bin/sh
+''''exec python3 -I "$0" "$@" # sh starts Python, wherever it is: the env of BusyBox cannot take options '''
 """Asks the shell what to share. xdg-desktop-portal-hyprland starts this in place of hyprland-share-picker (see hypr/xdph.conf).
 What can be shared comes in through the environment, the answer goes out as one line. Without the shell the usual picker opens."""
 import json, os, shutil, signal, subprocess, sys, tempfile, time

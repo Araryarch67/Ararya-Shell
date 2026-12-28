@@ -1,9 +1,10 @@
 # Changes
 
-## Next
+## 1.15.0
 
 ### New
-- **The apps on other distributions**: a test now installs the shell on whole machines with 14 systems, opens every window, and uses the apps: installs and removes a package, makes a partition, backs up a file and gives it back, runs a PHP site with a database, sets up printing and shared folders, and restarts.
+- **The apps on other distributions**: a test now installs the shell on whole machines with 14 systems, opens every window, and uses the apps: installs and removes a package, makes a partition, backs up a file and gives it back, runs a PHP site with a database. Fedora, Void, Solus, Slackware -current and Linux From Scratch pass it.
+- **Known gaps elsewhere**, for the next versions: MariaDB in Ararya Dev on Debian and Ubuntu, new machines in Ararya Emulator on Ubuntu, sites at port 80 on openSUSE, and what asks for the password or installs packages on NixOS and Guix System.
 - **Systems without systemd** (Void, Alpine, Slackware, Guix System, Gentoo with OpenRC): the shell brings a small stand-in, which only the shell sees. Restart and shut down, Backup, Disks, the equalizer, and the servers and timers of Ararya Dev need it.
 - **Ararya Dev and Ararya Emulator**: what a distribution lacks comes from Nix, where the installer brought that.
 - **Ararya Fonts** gets coding fonts with icons on every distribution, straight from Nerd Fonts where there are no packages of them.
@@ -11,6 +12,7 @@
 - The README is short. Details moved to `docs/install.md` and `docs/manual.md`.
 
 ### Fixed
+- The command `ararya` starts on Alpine.
 - Ararya Dev finds PHP, Apache, nginx, PostgreSQL and phpMyAdmin where other distributions put them, and gives its certificate to systems like Debian.
 - Ararya Emulator finds the UEFI of other distributions, or uses the one of QEMU.
 - Shared folders start on Debian and Ubuntu, where the service has another name.

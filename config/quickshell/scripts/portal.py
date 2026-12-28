@@ -1,4 +1,5 @@
-#!/usr/bin/env -S python3 -I
+#!/bin/sh
+''''exec python3 -I "$0" "$@" # sh starts Python, wherever it is: the env of BusyBox cannot take options '''
 """Portal backend of Ararya Shell: choosing files, choosing an app, and giving permission.
 xdg-desktop-portal calls it over D-Bus. The windows are drawn by the shell (modules/dialogs); without the shell the GTK ones open.
 Ends by itself when nothing is asked for a while; D-Bus starts it again."""

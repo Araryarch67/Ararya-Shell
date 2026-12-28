@@ -1,5 +1,6 @@
-#!/usr/bin/env -S python3 -I
-"""Ararya Shell from the terminal.
+#!/bin/sh
+''''exec python3 -I "$0" "$@" # sh starts Python, wherever it is: the env of BusyBox cannot take options '''
+__doc__ = """Ararya Shell from the terminal.
 
   ararya update             the newest version of the shell. With --all the rest of the system too
   ararya install            puts the shell in place again: repairs packages and files, keeps your settings

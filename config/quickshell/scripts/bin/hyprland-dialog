@@ -1,4 +1,5 @@
-#!/usr/bin/env -S python3 -I
+#!/bin/sh
+''''exec python3 -I "$0" "$@" # sh starts Python, wherever it is: the env of BusyBox cannot take options '''
 """Questions of Hyprland itself, such as "not responding", asked by the shell. This folder comes first in Hyprland's PATH.
 Prints the button that was pressed, like the original, which is used when the shell is not there."""
 import json, os, shutil, signal, subprocess, sys, tempfile, time
