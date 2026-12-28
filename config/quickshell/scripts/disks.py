@@ -87,6 +87,12 @@ def booted():
     return line[1].lower() if line else ""
 
 
+def serial(name):
+    """from udev itself, where lsblk was built without it"""
+    said = dict(l[2:].split("=", 1) for l in read(f"/run/udev/data/b{read(f'/sys/class/block/{name}/dev').strip()}").splitlines() if l.startswith("E:") and "=" in l)
+    return said.get("ID_SERIAL_SHORT") or said.get("ID_SERIAL") or read(f"/sys/class/block/{name}/serial").strip() or read(f"/sys/class/block/{name}/device/serial").strip()
+
+
 def snapshot():
     cols = "NAME,PATH,TYPE,SIZE,START,FSTYPE,LABEL,PARTLABEL,PARTTYPE,PARTUUID,PTUUID,PTTYPE,MOUNTPOINTS,FSUSED,MODEL,SERIAL,TRAN,RM,RO,UUID,PARTN,LOG-SEC"
     try: data = json.loads(run("lsblk", "-J", "-b", "-o", cols))["blockdevices"]
@@ -124,7 +130,7 @@ def snapshot():
         fixed = ("Read only" if d["ro"] else "Uses the whole disk without partitions" if not parts and (d["fstype"] or any(m for m in d["mountpoints"])) else
                  "Has no partition table" if not d["pttype"] else "Uses an old MBR table, so partitions can only be formatted" if d["pttype"] != "gpt" else
                  "Has 4K sectors, which are not supported yet" if d["log-sec"] != SECTOR else "")
-        disks.append({"path": d["path"], "name": plain(d["model"] or d["name"]), "serial": d["serial"] or "", "ptuuid": d["ptuuid"] or "", "table": d["pttype"] or "", "size": total,
+        disks.append({"path": d["path"], "name": plain(d["model"] or d["name"]), "serial": d["serial"] or serial(d["name"]), "ptuuid": d["ptuuid"] or "", "table": d["pttype"] or "", "size": total,
             "first": MIB, "last": (total - 34) // MIB * MIB if d["pttype"] == "gpt" else total, "bus": d["tran"] or "", "removable": bool(d["rm"]) or d["tran"] == "usb",
             "fixed": fixed, "format": d["pttype"] in ("gpt", "dos") and not d["ro"], "parts": parts})
     return {"disks": disks, "make": [k for k, v in MAKE.items() if shutil.which(v[0], path=TOOLS)]}
@@ -137,7 +143,7 @@ def check(plan):
     for k in ("serial", "ptuuid", "size", "table"):
         was, now = plan["disk"][k], disk[k]
         # some systems tell only root who a disk is. Then one of the two names is enough, but never none
-        if was != now and (k in ("size", "table") or was): raise Stop(f"This is not the disk that was shown. Nothing was changed ({k}: {was or 'none'}, now {now or 'none'})")
+        if was != now and (k in ("size", "table") or was and now): raise Stop(f"This is not the disk that was shown. Nothing was changed ({k}: {was or 'none'}, now {now or 'none'})")
     if not any(disk[k] and disk[k] == plan["disk"][k] for k in ("serial", "ptuuid")) and any(disk[k] for k in ("serial", "ptuuid")): raise Stop("This is not the disk that was shown. Nothing was changed")
     keys = ("n", "start", "size", "fs", "uuid", "partuuid")
     seen = {p["n"]: p for p in plan["disk"]["parts"]}

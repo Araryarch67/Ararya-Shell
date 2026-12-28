@@ -58,13 +58,13 @@ Column {
         title: "Mouse"
         SetRow {
             title: "Paste with a click of the wheel"; note: "Puts in the text you selected last. Off, the click still opens links in new tabs and closes tabs"
-            Toggle { on: wheel.paste; onToggled: { wheel.paste = !wheel.paste; wheel.ask(wheel.paste ? "on" : "off"); } }
+            Toggle { on: wheel.paste; onToggled: { wheel.paste = !wheel.paste; wheel.tell(wheel.paste ? "on" : "off"); } }
         }
         Process {
             id: wheel
             property bool paste: false
-            function ask(what) { command = ["python3", "-I", Quickshell.shellPath("scripts/wheel.py"), what]; running = true; }
-            Component.onCompleted: ask("state")
+            function tell(what) { command = ["python3", "-I", Quickshell.shellPath("scripts/wheel.py"), what]; running = true; }
+            Component.onCompleted: wheel.tell("state")
             stdout: StdioCollector { onStreamFinished: try { wheel.paste = JSON.parse(text).paste; } catch (e) {} }
         }
     }
