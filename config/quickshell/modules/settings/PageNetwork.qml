@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.config
 import qs.components
 import qs.services
@@ -36,7 +37,7 @@ Column {
         Rectangle { id: bubble; x: 20; anchors.verticalCenter: parent.verticalCenter; width: 56; height: 56; radius: 20; color: Theme.accent; Icon { anchors.centerIn: parent; size: 28; filled: true; color: Theme.accentText; text: Net.now ? Net.bars(Net.now.strength) : parent.parent.cable ? "lan" : "wifi_off" } }
         Column {
             anchors { left: bubble.right; leftMargin: 18; right: web.left; rightMargin: 12; verticalCenter: parent.verticalCenter } spacing: 3
-            Label { width: parent.width; elide: Text.ElideRight; bold: true; font.pixelSize: Theme.px(18); color: Theme.selectedText; text: Net.now ? Net.now.ssid : parent.parent.cable ? "Ethernet" : root.st ? "Not connected" : Net.error ? "NetworkManager does not answer" : "Looking..." }
+            Label { width: parent.width; elide: Text.ElideRight; bold: true; font.pixelSize: Theme.px(18); color: Theme.selectedText; text: Net.now ? Net.now.ssid : parent.parent.cable ? "Ethernet" : root.st?.off ? "Another program holds the connection" : root.st ? "Not connected" : Net.error ? "NetworkManager does not answer" : "Looking..." }
             Label { width: parent.width; elide: Text.ElideRight; color: Theme.selectedText; opacity: 0.8; text: { const d = Net.now ? root.st.wifi : parent.parent.cable; return root.st?.portal ? "This network wants you to sign in on a web page" : d ? [d.address[0]?.split("/")[0], d.speed + " Mb/s", Net.now && parent.parent.cable ? "Ethernet too" : ""].filter(x => x).join(", ") : Net.trying ? "Connecting to " + Net.trying : ""; } }
         }
         Btn { id: web; visible: root.st?.portal ?? false; width: visible ? implicitWidth : 0; anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter } main: true; icon: "open_in_browser"; word: "Sign in"; onClicked: Quickshell.execDetached(["xdg-open", root.st.check || "http://detectportal.firefox.com/canonical.html"]) }
@@ -48,6 +49,20 @@ Column {
         Label { id: tell; x: 48; width: parent.width - 64; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.Wrap; text: root.said }
     }
 
+    Group {
+        visible: root.st?.off ?? false
+        title: "Turned off"
+        SetRow {
+            title: "NetworkManager is not running"
+            note: "Wi-Fi and VPNs need it. It takes over from the program that holds your connection now, which may drop for a moment"
+            Btn { main: true; enabled: !start.running; icon: start.running ? "hourglass_top" : "power_settings_new"; word: start.running ? "Turning on..." : "Turn on"; onClicked: start.running = true }
+        }
+        Process {
+            id: start
+            command: ["python3", "-I", Quickshell.shellPath("scripts/checkup.py"), "fix", "network"]
+            onExited: code => { root.fine = code === 0; root.said = code === 0 ? "NetworkManager is on" : "Nothing was changed"; hush.restart(); }
+        }
+    }
     Group {
         visible: root.wifi
         title: "Wi-Fi"

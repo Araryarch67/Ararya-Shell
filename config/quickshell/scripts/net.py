@@ -132,7 +132,7 @@ AGENT = Gio.DBusNodeInfo.new_for_xml("""<node><interface name="org.freedesktop.N
 class Net(vpn.Vpn):
     def __init__(self):
         self.c = NM.Client.new(None)
-        self.wait = 0; self.last = ""; self.trying = None; self.seen = set()
+        self.wait = 0; self.last = ""; self.trying = None; self.seen = set(); self.off = not self.c.get_nm_running()
         for s in ("notify", "device-added", "device-removed", "connection-added", "connection-removed", "active-connection-added", "active-connection-removed"): self.c.connect(s, self.soon)
         self.agent()
         self.tell()
@@ -183,6 +183,8 @@ class Net(vpn.Vpn):
 
     def tell(self):
         self.wait = 0
+        if self.off and self.c.get_nm_running(): os._exit(0)      # it was turned on: the window starts us anew, so we can sign in there
+        self.off = not self.c.get_nm_running()
         c, d = self.c, self.wifi()
         saved = self.saved(); by = {}
         for s in saved:
@@ -206,7 +208,7 @@ class Net(vpn.Vpn):
         for s in saved: s["on"] = active.get(s["uuid"]) == int(S.ACTIVATED); s["busy"] = active.get(s["uuid"]) == int(S.ACTIVATING)
         for s in saved:           # not on before the other side answered
             if self.trying and self.trying.get("vpn") and s["uuid"] == self.trying["uuid"]: s["on"], s["busy"] = False, True
-        state = {"wifi": ({"dev": d.get_iface(), "mac": d.get_hw_address(), "speed": d.get_bitrate() // 1000, "freq": now.get_frequency() if now else 0, "bssid": now.get_bssid() if now else "", "strength": now.get_strength() if now else 0, "uuid": up, "ap": bool(int(d.get_capabilities()) & int(getattr(NM, "DeviceWifiCapabilities").AP))} | ips(d)) if d else None,
+        state = {"off": self.off, "wifi": ({"dev": d.get_iface(), "mac": d.get_hw_address(), "speed": d.get_bitrate() // 1000, "freq": now.get_frequency() if now else 0, "bssid": now.get_bssid() if now else "", "strength": now.get_strength() if now else 0, "uuid": up, "ap": bool(int(d.get_capabilities()) & int(getattr(NM, "DeviceWifiCapabilities").AP))} | ips(d)) if d else None,
             "on": c.wireless_get_enabled(), "hard": c.wireless_hardware_get_enabled(), "nets": nets, "saved": saved, "wired": wired, "backend": "iwd" if CONF.exists() and "iwd" in CONF.read_text() else "wpa_supplicant", "iwd": os.path.exists("/usr/lib/iwd/iwd"),
             "portal": c.get_connectivity() == NM.ConnectivityState.PORTAL, "check": c.connectivity_check_get_uri() or "", "dnsmasq": bool(GLib.find_program_in_path("dnsmasq")), "openvpn": vpn.openvpn(), "nixos": os.path.exists("/etc/NIXOS"), "trying": self.trying["ssid"] if self.trying else ""}
         text = json.dumps(state, ensure_ascii=False)
@@ -370,6 +372,7 @@ class Net(vpn.Vpn):
     def tell_vpn(self, ok=True, **k): say(vpn=k | {"ok": ok})
 
     def order(self, line):
+        if self.off: return self.trouble("NetworkManager is not running, turn it on first")
         try: o = json.loads(line); getattr(self, "do_" + o["do"])(o)
         except GLib.Error as e: self.trouble(e.message)
         except (ValueError, KeyError, AttributeError, OSError, ET.ParseError, subprocess.TimeoutExpired) as e: self.trouble(str(e) if isinstance(e, (ValueError, OSError)) and not isinstance(e, json.JSONDecodeError) else "That did not work (" + type(e).__name__ + ")")

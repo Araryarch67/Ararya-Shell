@@ -117,6 +117,9 @@ if [ "$can" = 1 ]; then
     p dns use automatic > "$O/out" 2>&1; for _ in 1 2 3 4 5 6 7 8; do finds && break; sleep 1; done; grep -q '"now": "automatic"' "$O/out" && finds && ok "DNS: and back" || { cat /etc/resolv.conf >> "$O/out"; no "DNS: and back"; }
 fi
 [ "$1" = NixOS ] || job "OpenVPN" pacman sudo pacman -S --needed networkmanager-openvpn || { echo "none OpenVPN: the package"; say 4; }
+# where another program holds the connection: the button of the page
+if command -v nmcli >/dev/null && ! nmcli general >/dev/null 2>&1; then ARARYA_ROOT=sudo p checkup fix network > "$O/out" 2>&1; for _ in 1 2 3 4 5 6 7 8 9 10; do finds && break; sleep 2; done
+    { nmcli device; ip -br address; } >> "$O/out" 2>&1; nmcli general >/dev/null 2>&1 && finds && ok "NetworkManager: turned on, and the connection stays" || no "NetworkManager: turned on"; fi
 if command -v nmcli >/dev/null && command -v openssl >/dev/null; then timeout 300 bash "$(dirname "$0")/net.sh" here > "$O/net" 2>&1 || bad=1; sed -E "s/^(ok  |FAIL) /\\1 VPN: /" "$O/net" | cut -c1-400; else echo "none VPN: no NetworkManager here"; fi
 
 echo "-- Settings"

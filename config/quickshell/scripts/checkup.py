@@ -276,7 +276,10 @@ def network():
     return (True, "NetworkManager") if len(on) == 1 else (False, " and ".join(on) + " work against each other, connections drop")
 @fix("Repair")
 def fix_network(): return root("""systemctl enable --now NetworkManager
-for u in dhcpcd connman systemd-networkd; do systemctl is-active -q $u && systemctl disable --now $u; [ $u != systemd-networkd ] || systemctl disable --now systemd-networkd.socket 2>/dev/null; done; exit 0""").returncode == 0
+for u in dhcpcd connman systemd-networkd; do systemctl is-active -q $u && systemctl disable --now $u; [ $u != systemd-networkd ] || systemctl disable --now systemd-networkd.socket 2>/dev/null; done
+# a cable the other program had set up: NetworkManager only looks on until told, and then nobody renews the address
+for _ in 1 2 3 4 5 6 7 8 9 10; do nmcli general >/dev/null 2>&1 && break; sleep 1; done
+LC_ALL=C nmcli -t -f DEVICE,TYPE,STATE device 2>/dev/null | sed -n 's/:ethernet:connected (externally)$//p' | while read -r d; do nmcli -w 30 device connect "$d" >/dev/null 2>&1; done; exit 0""").returncode == 0
 
 # whatever shows a login screen, or starts Hyprland from the console, stays
 GREETERS = ("display-manager", "sddm", "greetd", "gdm", "lightdm", "ly", "ly@tty1", "ly@tty2", "lemurs", "plasmalogin", "cosmic-greeter")
