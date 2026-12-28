@@ -279,14 +279,29 @@ class Alpine(Plain):
 class Gentoo(Plain):
     """Reads the files of Portage: emerge itself takes long to answer. Packages are called without their category."""
     key, SURE = "gentoo", ()
+    # users and policies are no programs, though they are called like one
+    NOT = ("acct-group", "acct-user", "sec-policy")
+    # libraries of a language and add-ons come after the program of that name: git is dev-vcs/git, not dev-ruby/git
+    def rank(self, c): return (c in ("dev-ruby", "dev-perl", "dev-python", "dev-haskell", "dev-ml", "dev-lua", "dev-php", "dev-go", "app-emacs", "app-xemacs", "app-vim", "virtual"), c)
+    def full(self, n, roots):
+        """git -> dev-vcs/git, because emerge refuses a name that is there twice"""
+        if "/" in n: return n
+        c = {d.parent.name for r in roots for d in r.glob(f"*/{n}") if d.is_dir()} - set(self.NOT)
+        return f"{min(c, key=self.rank)}/{n}" if c else n
     def do(self, lines, names, sure): return super().do([[w for w in l if not (sure and w == "--ask")] for l in lines], names, sure)
+    def install(self, names, sure): return super().install([self.full(n, [*Path("/var/db/repos").glob("*")]) for n in names], sure)
+    def remove(self, names, sure):
+        have = {}
+        for d in Path("/var/db/pkg").glob("*/*"):
+            if d.parent.name not in self.NOT: have.setdefault(cut(d.name)[0], []).append(d.parent.name)
+        return super().remove([f"{min(have[n], key=self.rank)}/{n}" if n in have else n for n in names], sure)
     INSTALL, REMOVE, UPGRADE = [("emerge", "--ask", "--noreplace", "--autounmask-write", "--autounmask-continue", "{}")], [("emerge", "--ask", "--depclean", "{}")], [("emerge", "--sync"), ("emerge", "--ask", "-uDN", "@world")]
-    def here(self): return {n: (v, (d / "DESCRIPTION").read_text().strip() if (d / "DESCRIPTION").exists() else "") for d in Path("/var/db/pkg").glob("*/*") for n, v in [cut(d.name)]}
+    def here(self): return {n: (v, (d / "DESCRIPTION").read_text().strip() if (d / "DESCRIPTION").exists() else "") for d in Path("/var/db/pkg").glob("*/*") if d.parent.name not in self.NOT for n, v in [cut(d.name)]}
     def shelf(self, words):
         got = {}
         for repo in Path("/var/db/repos").glob("*"):
-            for d in repo.glob("*-*/*"):
-                if not d.is_dir() or d.name in got: continue
+            for d in sorted(repo.glob("*-*/*"), key=lambda d: self.rank(d.parent.name)):
+                if d.name in got or d.parent.name in self.NOT or not d.is_dir(): continue
                 v = sorted(e.stem[len(d.name) + 1:] for e in d.glob("*.ebuild") if not e.stem.endswith("9999"))
                 if not v: continue
                 m = next(iter(re.findall(r"^DESCRIPTION=(.*)$", (repo / "metadata/md5-cache" / d.parent.name / f"{d.name}-{v[-1]}").read_text(errors="replace"), re.M)), "") if (repo / "metadata/md5-cache" / d.parent.name / f"{d.name}-{v[-1]}").exists() else ""
