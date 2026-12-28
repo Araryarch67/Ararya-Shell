@@ -9,6 +9,9 @@ import gi
 gi.require_version("NM", "1.0")
 from gi.repository import Gio, GLib, NM
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from parts.net import vpn
+
 HOME = Path.home()
 CERTS = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "ararya/certs"
 CONF = Path("/etc/NetworkManager/conf.d/90-ararya-wifi.conf")
@@ -126,7 +129,7 @@ AGENT = Gio.DBusNodeInfo.new_for_xml("""<node><interface name="org.freedesktop.N
 <method name="SaveSecrets"><arg type="a{sa{sv}}" direction="in"/><arg type="o" direction="in"/></method><method name="DeleteSecrets"><arg type="a{sa{sv}}" direction="in"/><arg type="o" direction="in"/></method></interface></node>""")
 
 
-class Net:
+class Net(vpn.Vpn):
     def __init__(self):
         self.c = NM.Client.new(None)
         self.wait = 0; self.last = ""; self.trying = None; self.seen = set()
@@ -144,6 +147,7 @@ class Net:
             def asked(conn, sender, path, iface, method, params, call):
                 if method != "GetSecrets": return call.return_value(None)
                 who = params.unpack()[0].get("connection", {}).get("uuid")
+                if self.trying and who == self.trying["uuid"] and params.unpack()[2] == "vpn": self.trying["ask"] = [h for h in params.unpack()[3] if not h.startswith("x-")] or ["password"]
                 call.return_dbus_error("org.freedesktop.NetworkManager.SecretAgent." + ("UserCanceled" if self.trying and who == self.trying["uuid"] else "NoSecrets"), "no")
             bus.register_object("/org/freedesktop/NetworkManager/SecretAgent", AGENT.interfaces[0], asked, None, None)
             bus.call_sync("org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager/AgentManager", "org.freedesktop.NetworkManager.AgentManager", "Register", GLib.Variant("(s)", ("ararya.shell",)), None, 0, 3000, None)
@@ -174,7 +178,7 @@ class Net:
                 "ssid": name(w.get_ssid().get_data()) if w and w.get_ssid() else "", "hotspot": bool(w and w.get_mode() == "ap"), "sec": kind_of(c) if w else "", "hidden": bool(w and w.get_hidden()),
                 "mac": (w.get_cloned_mac_address() if w else (c.get_setting_wired().get_cloned_mac_address() if c.get_setting_wired() else "")) or "",
                 "ip": i4.get_method() if i4 else "auto", "address": f"{a.get_address()}/{a.get_prefix()}" if a else "", "gateway": (i4.get_gateway() or "") if i4 else "", "dns": [i4.get_dns(n) for n in range(i4.get_num_dns())] if i4 else [], "ownDns": bool(i4 and i4.get_ignore_auto_dns()), "ip6": i6.get_method() if i6 else "auto",
-                "eap": {"method": x.get_eap_method(0) if x.get_num_eap_methods() else "", "inner": x.get_phase2_autheap() or x.get_phase2_auth() or "", "identity": x.get_identity() or "", "anonymous": x.get_anonymous_identity() or "", "domain": x.get_domain_suffix_match() or "", "checked": bool(x.get_system_ca_certs() or x.get_ca_cert_scheme() != NM.Setting8021xCKScheme.UNKNOWN)} if x else None})
+                "tunnel": vpn.about(c) if t in ("vpn", "wireguard") else None, "eap": {"method": x.get_eap_method(0) if x.get_num_eap_methods() else "", "inner": x.get_phase2_autheap() or x.get_phase2_auth() or "", "identity": x.get_identity() or "", "anonymous": x.get_anonymous_identity() or "", "domain": x.get_domain_suffix_match() or "", "checked": bool(x.get_system_ca_certs() or x.get_ca_cert_scheme() != NM.Setting8021xCKScheme.UNKNOWN)} if x else None})
         return sorted(out, key=lambda c: -c["last"])
 
     def tell(self):
@@ -200,9 +204,11 @@ class Net:
         wired = [{"dev": x.get_iface(), "plugged": x.get_carrier(), "speed": x.get_speed(), "on": x.get_state() == NM.DeviceState.ACTIVATED, "mac": x.get_hw_address(), "uuid": x.get_active_connection().get_uuid() if x.get_active_connection() else ""} | ips(x) for x in c.get_devices() if x.get_device_type() == NM.DeviceType.ETHERNET]
         active = {a.get_uuid(): int(a.get_state()) for a in c.get_active_connections()}
         for s in saved: s["on"] = active.get(s["uuid"]) == int(S.ACTIVATED); s["busy"] = active.get(s["uuid"]) == int(S.ACTIVATING)
+        for s in saved:           # not on before the other side answered
+            if self.trying and self.trying.get("vpn") and s["uuid"] == self.trying["uuid"]: s["on"], s["busy"] = False, True
         state = {"wifi": ({"dev": d.get_iface(), "mac": d.get_hw_address(), "speed": d.get_bitrate() // 1000, "freq": now.get_frequency() if now else 0, "bssid": now.get_bssid() if now else "", "strength": now.get_strength() if now else 0, "uuid": up, "ap": bool(int(d.get_capabilities()) & int(getattr(NM, "DeviceWifiCapabilities").AP))} | ips(d)) if d else None,
             "on": c.wireless_get_enabled(), "hard": c.wireless_hardware_get_enabled(), "nets": nets, "saved": saved, "wired": wired, "backend": "iwd" if CONF.exists() and "iwd" in CONF.read_text() else "wpa_supplicant", "iwd": os.path.exists("/usr/lib/iwd/iwd"),
-            "portal": c.get_connectivity() == NM.ConnectivityState.PORTAL, "check": c.connectivity_check_get_uri() or "", "dnsmasq": bool(GLib.find_program_in_path("dnsmasq")), "trying": self.trying["ssid"] if self.trying else ""}
+            "portal": c.get_connectivity() == NM.ConnectivityState.PORTAL, "check": c.connectivity_check_get_uri() or "", "dnsmasq": bool(GLib.find_program_in_path("dnsmasq")), "openvpn": vpn.openvpn(), "nixos": os.path.exists("/etc/NIXOS"), "trying": self.trying["ssid"] if self.trying else ""}
         text = json.dumps(state, ensure_ascii=False)
         if text != self.last: self.last = text; say(state=state)
         return False
@@ -220,7 +226,7 @@ class Net:
         elif not ok and t.get("back"):          # a new password that did not work: the old one returns
             c = self.c.get_connection_by_uuid(t["uuid"])
             if c: c.update2(t["back"], NM.SettingsUpdate2Flags.TO_DISK, None, None, lambda s, r: self.quiet(s.update2_finish, r))
-        say(result={"ok": ok, "ssid": t["ssid"], "why": why, "text": text, "eap": t["eap"], "checked": t["checked"]}); self.soon()
+        say(result={"ok": ok, "ssid": t["ssid"], "why": why, "text": text, "eap": t["eap"], "checked": t["checked"], "uuid": t["uuid"], "vpn": t.get("vpn", ""), "ask": t.get("ask", [])}); self.soon()
 
     def follow(self, ac):
         t = self.trying
@@ -275,12 +281,14 @@ class Net:
         def done(cl, r):
             try: ac = cl.activate_connection_finish(r)
             except GLib.Error as e: return self.over(False, "settings", e.message)
-            self.follow(ac)
+            if not self.trying: return
+            self.follow_vpn(ac, c) if vpn.kind(c) else self.follow(ac)
         t = c.get_connection_type()
         self.c.activate_connection_async(c, self.wifi() if t == "802-11-wireless" else None, ap, None, done)
 
     def do_up(self, o):
         c = self.c.get_connection_by_uuid(o["uuid"]); x = c.get_setting_802_1x()
+        if self.trying and self.trying["uuid"] == o["uuid"]: return
         self.begin(o.get("ssid") or c.get_id(), c.get_uuid(), False, bool(x), bool(x and (x.get_system_ca_certs() or x.get_ca_cert_scheme() != NM.Setting8021xCKScheme.UNKNOWN))); self.up(c)
 
     def do_down(self, o):
@@ -356,10 +364,8 @@ class Net:
     def do_import(self, o):
         path = o["path"]
         if path.endswith((".eap-config", ".xml")): return say(campus=eap_config(path))
-        text = Path(path).read_text(errors="replace")[:200000]
-        kind = "wireguard" if "[Interface]" in text else "openvpn"
-        r = subprocess.run(["nmcli", "connection", "import", "type", kind, "file", path], capture_output=True, text=True, timeout=20)
-        say(note={"ok": r.returncode == 0, "text": "Added" if r.returncode == 0 else ("OpenVPN files need the package networkmanager-openvpn" if kind == "openvpn" and "plugin" in r.stderr.lower() else r.stderr.strip().split("\n")[0][:200])})
+        self.add_vpn(path)
+    def tell_vpn(self, ok=True, **k): say(vpn=k | {"ok": ok})
 
     def order(self, line):
         try: o = json.loads(line); getattr(self, "do_" + o["do"])(o)
@@ -376,12 +382,15 @@ def main():
     try: n = Net()
     except GLib.Error as e: say(state=None, error=e.message); sys.exit(1)
     loop = GLib.MainLoop()
-    ch = GLib.IOChannel.unix_new(0); ch.set_encoding("utf-8")
-    def read(c, cond):
-        st, line, *_ = c.readline() if cond & GLib.IO_IN else (None, "")
-        if not line: loop.quit(); return False
-        n.order(line); return True
-    GLib.io_add_watch(ch, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP, read)
+    left = b""
+    def read(fd, cond):
+        nonlocal left
+        got = os.read(0, 65536) if cond & GLib.IO_IN else b""
+        if not got: loop.quit(); return False
+        *lines, left = (left + got).split(b"\n")
+        for l in lines: n.order(l.decode("utf-8", "replace"))
+        return True
+    GLib.io_add_watch(0, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP, read)
     loop.run()
 
 

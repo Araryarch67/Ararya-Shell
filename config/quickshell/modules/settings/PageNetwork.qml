@@ -24,11 +24,10 @@ Column {
         target: Net
         function onNote(ok, text) { root.fine = ok; root.said = text; hush.restart(); }
         function onCampus(f) { root.campus = f; root.adding = "campus"; }
-        function onEnded(r) { if (r.ok) root.adding = ""; else if (root.adding || !root.seen.includes(r.ssid)) { root.fine = false; root.said = r.text; hush.restart(); } }
+        function onEnded(r) { if (r.ok) root.adding = ""; else if (!r.vpn && (root.adding || !root.seen.includes(r.ssid))) { root.fine = false; root.said = r.text; hush.restart(); } }
     }
     Timer { id: hush; interval: 7000; onTriggered: root.said = "" }
     FileDialog { id: campusAsk; title: "The file from your campus"; nameFilters: ["Campus files (*.eap-config *.xml)", "All files (*)"]; onAccepted: Net.go("import", { path: decodeURIComponent(String(selectedFile)).replace("file://", "") }) }
-    FileDialog { id: vpnAsk; title: "A VPN file"; nameFilters: ["VPN files (*.conf *.ovpn)", "All files (*)"]; onAccepted: Net.go("import", { path: decodeURIComponent(String(selectedFile)).replace("file://", "") }) }
 
     // what is going on now
     Rectangle {
@@ -132,22 +131,9 @@ Column {
         }
         Loader { width: root.width; active: (root.spot?.on ?? false) && hotPass.text.length > 7; visible: active; sourceComponent: WifiCode { ssid: root.spot?.ssid ?? ""; password: hotPass.text } }
     }
-    Group {
-        title: "VPN"
-        SetRow { title: "Add a VPN"; note: "A WireGuard or OpenVPN file from your provider or office"; Btn { icon: "add"; word: "Open file"; onClicked: vpnAsk.open() } }
-        Repeater {
-            model: ScriptModel { values: Net.saved.filter(s => s.type === "vpn").map(s => s.uuid) }
-            SetRow {
-                id: vpn
-                required property string modelData
-                readonly property var p: Net.profile(modelData)
-                property bool sure: false
-                title: p?.name ?? ""; note: p?.busy ? "Connecting..." : p?.on ? "Connected" : p?.vpn === "wireguard" ? "WireGuard" : "VPN"
-                Btn { danger: vpn.sure; icon: "delete"; word: vpn.sure ? "Remove it?" : ""; onClicked: { if (vpn.sure) Net.go("forget", { uuid: vpn.modelData }); else vpn.sure = true; } }
-                Toggle { anchors.verticalCenter: parent.verticalCenter; on: vpn.p?.on ?? false; onToggled: Net.go(on ? "down" : "up", { uuid: vpn.modelData }) }
-            }
-        }
-    }
+    NetVpn {}
+    NetDns {}
+    NetMirrors {}
     Group {
         visible: root.wifi
         title: "Wi-Fi engine"

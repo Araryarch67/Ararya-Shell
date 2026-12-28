@@ -382,10 +382,10 @@ class Guix(Plain):
     INSTALL, REMOVE, UPGRADE = [("guix", "install", "{}")], [("guix", "remove", "{}")], [("guix", "pull"), ("guix", "upgrade")]
     def here(self):
         got = {}
-        for p in ("/run/current-system/profile", next((a[5:] for a in asker() if a.startswith("HOME=")), str(Path.home())) + "/.guix-profile"): got |= {x[0]: (x[1], "") for x in split(out("guix", "package", "-p", p, "-I")) if len(x) > 1}
+        for p in ("/run/current-system/profile", next((a[5:] for a in asker() if a.startswith("HOME=")), str(Path.home())) + "/.guix-profile"): got |= {x[0].strip(): (x[1].strip(), "") for x in split(out("guix", "package", "-p", p, "-I")) if len(x) > 1}
         return got
     def shelf(self, words):
-        l = [(x[0], x[1], "") for x in split(out(*asker(), "guix", "package", "-A")) if len(x) > 1]
+        l = [(x[0].strip(), x[1].strip(), "") for x in split(out(*asker(), "guix", "package", "-A")) if len(x) > 1]
         if not l: why(*asker(), "guix", "package", "-A", "^tree$")
         return l
     def owner(self, f): m = re.match(r"/gnu/store/[a-z0-9]{32}-(.+)", os.path.realpath(f)); return cut(m[1].split("/")[0])[0] if m else ""
@@ -419,10 +419,10 @@ def names(key):
     at = rows[0].index(key)
     return {r[0]: [] if r[at] == "-" else [r[0]] if r[at] == "=" else r[at].split(",") for r in rows[1:] if len(r) > at}
 # the few names that matter elsewhere: services, which have to come from the distribution itself
-LOCAL = {"suse": {"libvirt": ["libvirt-daemon-qemu", "libvirt-daemon-config-network"], "qemu-desktop": ["qemu-x86", "qemu-ui-gtk", "qemu-ui-opengl"], "openbsd-netcat": ["netcat-openbsd"], "networkmanager": ["NetworkManager"]},
-    "void": {"qemu-desktop": ["qemu"], "networkmanager": ["NetworkManager"]},
+LOCAL = {"suse": {"libvirt": ["libvirt-daemon-qemu", "libvirt-daemon-config-network"], "qemu-desktop": ["qemu-x86", "qemu-ui-gtk", "qemu-ui-opengl"], "openbsd-netcat": ["netcat-openbsd"], "networkmanager": ["NetworkManager"], "networkmanager-openvpn": ["NetworkManager-openvpn"]},
+    "void": {"qemu-desktop": ["qemu"], "networkmanager": ["NetworkManager"], "networkmanager-openvpn": ["NetworkManager-openvpn"]},
     "alpine": {"libvirt": ["libvirt-daemon"], "qemu-desktop": ["qemu-system-x86_64", "qemu-ui-gtk", "qemu-hw-display-virtio-vga", "qemu-img"], "openbsd-netcat": ["netcat-openbsd"]},
-    "gentoo": {"qemu-desktop": ["qemu"]}, "solus": {"qemu-desktop": ["qemu"], "openbsd-netcat": ["netcat-openbsd"]}}
+    "gentoo": {"qemu-desktop": ["qemu"]}, "solus": {"networkmanager-openvpn": ["network-manager-openvpn"], "qemu-desktop": ["qemu"], "openbsd-netcat": ["netcat-openbsd"]}}
 def called(n): return n.split(":")[-1].split(".")[-1]          # phpPackages.composer:composer -> composer
 
 
@@ -452,7 +452,7 @@ def main(prog, args):
     def from_nix(a): return more and a in also and all(called(n) in theirs for n in also[a])
     # some names differ inside a family: Debian has firefox-esr, Ubuntu firefox
     if either := {n for l in book.values() for x in l if "|" in x for n in x.split("|")}:
-        there = either & set(o.installed()) or {p["Name"] for p in o.offered(sorted(either))}
+        have = o.installed(); there = either & set(have); there |= {p["Name"] for p in o.offered(sorted({n for l in book.values() for x in l if "|" in x and not there & set(x.split("|")) for n in x.split("|")}))}
         book = {k: [next((n for n in x.split("|") if n in there), x.split("|")[0]) for x in l] for k, l in book.items()}
     flags, rest, form, skip = [], [], "%n", False
     it = iter(args); plain = False

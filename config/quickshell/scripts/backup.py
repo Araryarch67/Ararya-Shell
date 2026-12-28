@@ -15,6 +15,9 @@
 import json, os, re, subprocess, sys, tempfile, time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from parts import mounts
+
 HOME = Path.home()
 CONF = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "ararya"
 FILE, KEY = CONF / "backup.json", CONF / "backup.key"
@@ -38,7 +41,7 @@ def store(**d): write(FILE, json.dumps(load() | d))
 def disks():
     """Partitions with a file system on any disk that does not hold the home folder."""
     tree = json.loads(subprocess.run(["lsblk", "-J", "-b", "-o", "PATH,TYPE,UUID,LABEL,SIZE,FSTYPE,MOUNTPOINTS,FSAVAIL,TRAN,RM,HOTPLUG,MODEL"], capture_output=True, text=True).stdout or '{"blockdevices":[]}')["blockdevices"]
-    mine = re.sub(r"\[.*\]$", "", subprocess.run(["findmnt", "-n", "-o", "SOURCE", "-T", str(HOME)], capture_output=True, text=True).stdout.strip())
+    mine = mounts.source(HOME)
     found = []
     def under(n): return [n] + [x for k in n.get("children", []) for x in under(k)]
     for d in tree:

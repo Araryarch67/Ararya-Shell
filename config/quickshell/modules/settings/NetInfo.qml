@@ -16,7 +16,6 @@ Column {
     property bool sure: false
     property bool code: false
     property string ip: p?.ip ?? "auto"
-    readonly property var fast: [{ name: "Automatic", value: "" }, { name: "Cloudflare", value: "1.1.1.1 1.0.0.1" }, { name: "Google", value: "8.8.8.8 8.8.4.4" }, { name: "Quad9", value: "9.9.9.9 149.112.112.112" }, { name: "AdGuard", value: "94.140.14.14 94.140.15.15" }]
     width: parent?.width ?? 0
     function put(o) { Net.go("change", Object.assign({ uuid }, o)); }
     function address() { return { ip, address: addr.text, gateway: gate.text, dns: dns.text.split(/[\s,;]+/).filter(x => x) }; }
@@ -44,10 +43,9 @@ Column {
         Field { id: gate; width: 180; value: root.p?.gateway ?? ""; hint: "Router, 192.168.1.1" }
         Btn { main: true; word: "Apply"; onClicked: root.put(root.address()) }
     }
-    PickRow { title: "DNS, finds the addresses of websites"; value: (root.p?.dns ?? []).join(" "); options: root.fast; onPicked: v => { dns.text = v; root.put(root.address()); } }
     Row {
         x: 18; spacing: 8; bottomPadding: 10
-        Field { id: dns; width: 398; value: (root.p?.dns ?? []).join(" "); hint: "Or your own, like 1.1.1.1 9.9.9.9" }
+        Field { id: dns; width: 398; value: (root.p?.dns ?? []).join(" "); hint: "DNS only for this network, like 192.168.1.5" }
         Btn { word: "Apply"; onClicked: root.put(root.address()) }
     }
     SetRow {

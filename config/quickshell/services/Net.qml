@@ -14,6 +14,7 @@ Singleton {
     property bool swapping: false         // changing between wpa_supplicant and iwd
     signal ended(var r)
     signal note(bool ok, string text)
+    signal vpn(var v)                     // a VPN was added, or what it lacks
     signal campus(var file)               // what an .eap-config file says
     readonly property var nets: state?.nets ?? []
     readonly property var saved: state?.saved ?? []
@@ -37,6 +38,7 @@ Singleton {
                 if (m.state !== undefined) { root.state = m.state; root.error = m.error ?? ""; }
                 if (m.result) { root.result = m.result; root.ended(m.result); }
                 if (m.note) root.note(m.note.ok, m.note.text);
+                if (m.vpn) root.vpn(m.vpn);
                 if (m.campus) root.campus(m.campus);
                 if (m.password) root.secrets = Object.assign({}, root.secrets, { [m.password.uuid]: m.password.text });
             }

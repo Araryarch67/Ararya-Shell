@@ -41,7 +41,7 @@
 
 - **Check-up** finds common problems with screen sharing, sleep, NVIDIA, sound, Bluetooth and more. Most come with a button that repairs them.
 - **Displays**: arrange screens by dragging, with resolution, refresh rate, scale and HDR. Changes undo themselves unless you confirm.
-- **Network**: Wi-Fi, campus and office networks (WPA Enterprise, eduroam), hotspot, VPN and DNS.
+- **Network**: Wi-Fi, campus and office networks (WPA Enterprise, eduroam), hotspot, VPN (WireGuard and OpenVPN), encrypted DNS for the whole computer, and the fastest server for packages, measured against yours.
 - **Printers**: found on the network or a cable and added without a driver, with a test page and what is waiting.
 - **Network folders**: open those of Windows, a NAS or a server, and share your own with a password.
 - **Startup apps**: what starts when you log in, with a switch for each.

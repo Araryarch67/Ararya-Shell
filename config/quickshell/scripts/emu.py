@@ -11,6 +11,9 @@ import contextlib, json, os, re, resource, shutil, signal, socket, subprocess, s
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from parts import confined
+
 HOME = Path.home()
 ROOT = Path(os.environ.get("ARARYA_VMS") or HOME / "VMs")
 RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "ararya-vm"
@@ -319,7 +322,7 @@ def start(name):
     if len(str(run / "tpm")) > 100: raise Stop("The name is too long")
     shutil.rmtree(run, ignore_errors=True); run.mkdir(parents=True, mode=0o700)
     (ROOT / name / "tpm").mkdir(exist_ok=True)
-    subprocess.run(["swtpm", "socket", "--tpm2", "--tpmstate", f"dir={ROOT / name / 'tpm'}", "--ctrl", f"type=unixio,path={run / 'tpm'}", "--terminate", "--daemon", "--pid", f"file={run / 'swtpm.pid'}"], check=True, capture_output=True)
+    subprocess.run([str(confined.free("swtpm", ROOT / ".programs")), "socket", "--tpm2", "--tpmstate", f"dir={ROOT / name / 'tpm'}", "--ctrl", f"type=unixio,path={run / 'tpm'}", "--terminate", "--daemon", "--pid", f"file={run / 'swtpm.pid'}"], check=True, capture_output=True)
     log = open(run / "log", "w")
     env = os.environ | {"GDK_BACKEND": "wayland" if os.environ.get("WAYLAND_DISPLAY") else "x11"}
     def chip():

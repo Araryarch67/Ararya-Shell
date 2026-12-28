@@ -10,6 +10,9 @@ The old partition table is saved in /var/backups/ararya-disks first."""
 import json, os, pwd, re, shutil, signal, subprocess, sys, tempfile, time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from parts import mounts
+
 # also where NixOS and Guix System keep them
 TOOLS = "/usr/bin:/usr/sbin:/bin:/sbin:/run/current-system/sw/bin:/run/current-system/sw/sbin:/run/current-system/profile/bin:/run/current-system/profile/sbin"
 SECTOR, MIB = 512, 2048                 # sizes and places are in sectors of 512 bytes
@@ -213,7 +216,7 @@ def udevadm(*a):
 def settle(): udevadm("settle", "--timeout=10")
 
 
-def mounted(path): return subprocess.run(["findmnt", "-rno", "TARGET", "--source", path], capture_output=True, text=True).stdout.splitlines()
+def mounted(path): return mounts.targets(path)
 
 
 def let_go(path):
@@ -401,7 +404,7 @@ def write_fstab(before, lines):
     to = os.path.realpath(FSTAB); new = to + ".ararya"
     with open(new, "w") as f: f.write("\n".join(lines) + "\n"); f.flush(); os.fsync(f.fileno())
     os.chmod(new, 0o644)
-    fine = lambda f: subprocess.run(["findmnt", "--verify", "--tab-file", f], capture_output=True).returncode == 0
+    fine = lambda f: not shutil.which("findmnt") or subprocess.run(["findmnt", "--verify", "--tab-file", f], capture_output=True).returncode == 0
     if fine(FSTAB) and not fine(new): os.unlink(new); raise Stop("The new /etc/fstab would not be right, so the old one stays")
     os.replace(new, to); subprocess.run(["systemctl", "daemon-reload"], capture_output=True)
 

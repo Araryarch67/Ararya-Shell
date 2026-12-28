@@ -3,7 +3,7 @@
 function hit(x, q) { const all = (x.name + " " + (x.find ?? "") + " " + (x.note ?? "")).toLowerCase().split(/[\s,]+/), name = x.name.toLowerCase(); return q.split(/\s+/).filter(w => w).every(w => name.includes(w) || all.some(a => a.startsWith(w))); }
 // The pages of Ararya Shell Settings, also for the search in Ararya Hub
 var list = [
-    { id: "network", name: "Wi-Fi and internet", icon: "wifi", file: "PageNetwork.qml", part: "System", find: "wifi wireless network ethernet vpn hotspot campus eduroam enterprise dns ip password iwd qr code share phone internet" },
+    { id: "network", name: "Wi-Fi and internet", icon: "wifi", file: "PageNetwork.qml", part: "System", find: "wifi wireless network ethernet vpn hotspot campus eduroam enterprise dns mirror mirrors fastest server reflector download speed wireguard openvpn cloudflare encrypted ip password iwd qr code share phone internet" },
     { id: "bluetooth", name: "Bluetooth", icon: "bluetooth", file: "PageBluetooth.qml", find: "headphones mouse controller pair" },
     { id: "sound", name: "Sound", icon: "volume_up", file: "PageSound.qml", find: "audio volume microphone speaker equalizer" },
     { id: "displays", name: "Displays", icon: "desktop_windows", file: "PageDisplays.qml", find: "monitor screen resolution hz scale hdmi night light rotation" },

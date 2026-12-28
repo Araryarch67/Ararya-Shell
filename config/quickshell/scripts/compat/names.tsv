@@ -44,6 +44,8 @@ pipewire-jack pipewire-jack-audio-connection-kit pipewire-jack
 jack pipewire-jack-audio-connection-kit pipewire-jack
 networkmanager NetworkManager,NetworkManager-wifi network-manager
 network-manager-applet = network-manager-applet
+networkmanager-openvpn NetworkManager-openvpn network-manager-openvpn
+systemd-resolved systemd-resolved systemd-resolved
 bluez-utils bluez bluez
 openssh openssh-clients,openssh-server openssh-client,openssh-server
 xorg-xrandr xrandr x11-xserver-utils

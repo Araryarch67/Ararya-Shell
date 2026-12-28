@@ -79,7 +79,8 @@ for w in startup printers folders network bluetooth sound displays drivers check
 in_ "bash -c '$hy qs log'" > shell.log 2>&1 || true
 t "no window has a mistake" "$hy ! qs log | grep -E \"ReferenceError|TypeError|is not a type|is not installed|Cannot assign|SyntaxError|could not be found\""
 echo "== what the apps do"
-if in_ 'cat > hub.sh' < "$here/hub.sh" && in_ "bash -c '$hy timeout 3000 bash hub.sh $name'" > hub.log 2>&1; then :; else bad=1; fi; cat hub.log
+in_ 'cat > net.sh' < "$here/../net.sh"; long=3600; [ "$name" != Gentoo ] || long=5400
+if in_ 'cat > hub.sh' < "$here/hub.sh" && in_ "bash -c '$hy timeout $long bash hub.sh $name'" > hub.log 2>&1; then :; else bad=1; fi; cat hub.log
 in_ 'tail -n 30 /run/user/*/ararya-units/*.log /tmp/run-*/ararya-units/*.log 2>/dev/null' > units.log 2>&1 || true
 # the button in the menu of the shell
 was=$(in_ cat /proc/sys/kernel/random/boot_id); in_ "bash -c '$hy hyprctl dispatch \"hl.dsp.exec_cmd([[systemctl reboot]])\"'" > out 2>&1 || true; now=$was

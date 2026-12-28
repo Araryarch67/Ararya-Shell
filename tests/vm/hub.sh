@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # hub.sh DISTRIBUTION : inside the machine, in the session of the user. Does what the apps of Ararya Hub do, with their own scripts.
 # What a distribution can not have is not a failure when the app says so in words: those lines begin with "none".
-set -u; S=$HOME/.config/quickshell/scripts; O=$(mktemp -d); bad=0; J=$XDG_RUNTIME_DIR/ararya-jobs
+set -u; [ "$1" != Gentoo ] || LONG=2700; S=$HOME/.config/quickshell/scripts; O=$(mktemp -d); bad=0; J=$XDG_RUNTIME_DIR/ararya-jobs
 export PATH=$PATH:$HOME/.local/share/ararya/nixapps/bin:$HOME/.local/share/ararya/more/bin:$HOME/.nix-profile/bin; [ -d /run/systemd/system ] || export PATH=$PATH:/usr/local/lib/ararya/services:/usr/sbin:/sbin
 say() { cut -c1-300 "$O/out" | tail -"${1:-14}" | sed 's/^/       /'; }
 ok() { echo "ok   $1"; }; no() { echo "FAIL $1"; say; bad=1; }; none() { echo "none $1"; say 12; }
@@ -15,7 +15,7 @@ reads() {
 # job TITLE ONLY COMMAND... : like a button that installs. Leaves its last lines in out
 job() {
     local d; d=$(python3 -Ic 'import json,sys; o=dict(title=sys.argv[1], cmd=sys.argv[3:], tag="test"); o.update(only=sys.argv[2].split()) if sys.argv[2] else None; print(json.dumps(o))' "$@")
-    timeout 900 python3 -I "$S/job.py" start "$d" > "$O/job" 2>&1 & local w=$!
+    timeout ${LONG:-900} python3 -I "$S/job.py" start "$d" > "$O/job" 2>&1 & local w=$!
     while kill -0 $w 2>/dev/null; do python3 -I - "$J" "$1" <<'Q' | while read -r i; do python3 -I "$S/job.py" answer "$i" y; done
 import json, pathlib, sys
 for f in pathlib.Path(sys.argv[1]).glob("*.json"):
@@ -91,7 +91,7 @@ if job "Dev" "pacman tee systemctl trust rm mkdir install update-ca-certificates
     ok "Dev: set up"; grep -E "belong to|in use" "$O/out"
     mkdir -p "$HOME/Sites/blog"; echo '<?php $d = new PDO("sqlite::memory:"); echo "hi ", $d->query("select 6*7")->fetchColumn(), " ", extension_loaded("mbstring") ? "mb" : "";' > "$HOME/Sites/blog/index.php"
     p web start blog > "$O/out" 2>&1 || true; sleep 2; url=$(p web state | python3 -Ic 'import json,sys; print(next(s["url"] for s in json.load(sys.stdin)["sites"] if s["name"]=="blog"))' 2>> "$O/out")
-    port=$(sed -E 's|.*:([0-9]+).*|\1|;t;s|.*|80|' <<< "$url"); echo "address $url" >> "$O/out"; curl -sSm 10 --resolve "blog.localhost:$port:127.0.0.1" "$url" >> "$O/out" 2>&1; grep -q "hi 42 mb" "$O/out" && ok "Dev: a PHP site at $url" || { p web log >> "$O/out" 2>&1; { sudo journalctl -q -n 12 --no-pager -o cat -u "ararya-dev-*"; cat /etc/systemd/system/ararya-dev-http.service | grep Exec; } >> "$O/out" 2>&1; no "Dev: a PHP site at $url"; }
+    port=$(sed -E 's|.*:([0-9]+).*|\1|;t;s|.*|80|' <<< "$url"); echo "address $url" >> "$O/out"; curl -sSm 10 --resolve "blog.localhost:$port:127.0.0.1" "$url" >> "$O/out" 2>&1; grep -q "hi 42 mb" "$O/out" && ok "Dev: a PHP site at $url" || { p web log >> "$O/out" 2>&1; { sudo dmesg | grep -i avc | tail -6; sudo journalctl -q -b --no-pager -o cat _TRANSPORT=audit | grep -i avc | tail -6; cat /sys/fs/selinux/enforce; sudo journalctl -q -n 12 --no-pager -o cat -u "ararya-dev-*"; cat /etc/systemd/system/ararya-dev-http.service | grep Exec; } >> "$O/out" 2>&1; no "Dev: a PHP site at $url"; }
     p web secure blog > "$O/out" 2>&1; curl -skSm 10 --resolve blog.localhost:8443:127.0.0.1 https://blog.localhost:8443/ >> "$O/out" 2>&1; grep -q "hi 42" "$O/out" && ok "Dev: HTTPS" || no "Dev: HTTPS"
     job "Trust" "pacman tee systemctl trust rm mkdir install update-ca-certificates" python3 -I "$S/web.py" trust && ok "Dev: trusts its certificates" || no "Dev: trusts its certificates"
     p web service start mail > "$O/out" 2>&1; grep -qi done "$O/out" && ok "Dev: mail" || no "Dev: mail"
@@ -103,6 +103,20 @@ if job "Dev" "pacman tee systemctl trust rm mkdir install update-ca-certificates
     done
     p web cron '{"name":"tick","cmd":"date > '"$HOME"'/tick","every":"minute"}' > "$O/out" 2>&1; for _ in $(seq 70); do [ -s "$HOME/tick" ] && break; sleep 1; done; [ -s "$HOME/tick" ] && ok "Dev: a timer" || no "Dev: a timer"; p web cron '{"name":"tick","remove":true}' >/dev/null 2>&1
 else no "Dev: set up"; fi
+
+echo "-- Network"
+reads "Servers for packages" '"able" in d' mirrors state; cut -c1-200 "$O/out"
+if grep -q '"able": true' "$O/out"; then was=$(grep -o '"now": \["[^"]*' "$O/out"); p mirrors find > "$O/out" 2>&1; tail -1 "$O/out" | cut -c1-300; grep -q '"done"' "$O/out" && ok "Servers: compares them" || no "Servers: compares them"
+    best=$(tail -1 "$O/out" | python3 -Ic 'import json,sys; print(json.load(sys.stdin)["done"]["best"])' 2>/dev/null); [ -z "$best" ] || { p mirrors use "$best" > "$O/out" 2>&1; grep -q '"ok": true' "$O/out" && ok "Servers: changes to $best" || no "Servers: changes"; case $1 in Ubuntu) sudo apt-get update;; Alpine) sudo apk update;; Void) sudo xbps-install -S;; *) true;; esac > "$O/out" 2>&1 && ok "Servers: packages come from there" || no "Servers: packages come from there"; }
+fi
+reads "DNS" '"list" in d' dns state; can=$(grep -c '"able": true' "$O/out"); p dns test 2>&1 | tail -6 | cut -c1-120
+if [ "$can" = 1 ]; then
+    p dns use cloudflare > "$O/out" 2>&1; cut -c1-160 "$O/out"
+    if grep -q '"ok": true' "$O/out"; then getent ahosts wikipedia.org >/dev/null && ok "DNS: Cloudflare$(grep -q '"safe": true' "$O/out" && echo ", encrypted")" || no "DNS: names are not found"; else { cat /etc/resolv.conf; sudo resolvectl status; sudo journalctl -q -n 12 --no-pager -o cat -u systemd-resolved; } >> "$O/out" 2>&1; no "DNS: Cloudflare"; fi
+    p dns use automatic > "$O/out" 2>&1; for _ in 1 2 3 4 5 6 7 8; do getent ahosts wikipedia.org >/dev/null && break; sleep 1; done; grep -q '"now": "automatic"' "$O/out" && getent ahosts wikipedia.org >/dev/null && ok "DNS: and back" || { cat /etc/resolv.conf >> "$O/out"; no "DNS: and back"; }
+fi
+[ "$1" = NixOS ] || job "OpenVPN" pacman pacman -S --needed networkmanager-openvpn || { echo "none OpenVPN: the package"; say 4; }
+if command -v nmcli >/dev/null && command -v openssl >/dev/null; then timeout 300 bash "$(dirname "$0")/net.sh" here > "$O/net" 2>&1 || bad=1; sed -E "s/^(ok  |FAIL) /\\1 VPN: /" "$O/net" | cut -c1-400; else echo "none VPN: no NetworkManager here"; fi
 
 echo "-- Settings"
 hand() { grep -qE "no service called|Not available for this distribution|config.scm|/etc/nixos" "$O/out"; }

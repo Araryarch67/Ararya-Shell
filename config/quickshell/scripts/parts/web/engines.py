@@ -1,12 +1,22 @@
 """Databases, cache, search and mail: starting and stopping them."""
 import contextlib, re, time
 from pathlib import Path
+from .. import confined
 from . import config, databases, extras, server, systemd
 from .base import BIN, DATA, PMA, put, PYTHON, run, RUN, SELF, SERVICES, short, Stop, text, UNITS
 
 def ready(k):
     if k == "mail": return True
     return (BIN / SERVICES[k]["app"]).exists()
+
+def mariadb():
+    """the server, and the folder it belongs to. A copy of it finds everything else where it always is"""
+    base = DATA / "mariadb/program"; app = confined.free(BIN / "mariadbd", base / "sbin")
+    if app.parent != base / "sbin": return app, []
+    usr = Path(BIN / "mariadb-install-db").resolve().parent.parent
+    for n in ("bin", "share", "lib", "lib64"):
+        if (usr / n).is_dir() and not (base / n).is_symlink(): (base / n).symlink_to(usr / n)
+    return app, [f"--basedir={base}"]
 
 def serve(k, on):
     if k in config.load()["own"]: return extras.own(k, on)
@@ -25,10 +35,11 @@ def serve(k, on):
         c["ports"][k] = p; c["on"] = sorted({*c.get("on", []), k})
     more = ""
     if k == "mariadb":
+        app, base = mariadb()
         if not (d / "data/mysql").is_dir():
-            code, said = run(BIN / "mariadb-install-db", "--no-defaults", f"--datadir={d / 'data'}", "--auth-root-authentication-method=normal", "--skip-test-db", t=120)
+            code, said = run(BIN / "mariadb-install-db", "--no-defaults", *base, f"--datadir={d / 'data'}", "--auth-root-authentication-method=normal", "--skip-test-db", t=120)
             if code: raise Stop("MariaDB could not be set up: " + " ".join([l.split("[ERROR]")[-1].strip() for l in said.splitlines() if "[ERROR]" in l and "Aborting" not in l][:2] or said.splitlines()[-1:])[:300])
-        cmd = systemd.sd(BIN / "mariadbd", "--no-defaults", f"--datadir={d / 'data'}", f"--socket={RUN}/mariadb.sock", f"--port={p}", "--bind-address=127.0.0.1", f"--pid-file={RUN}/mariadb.pid"); more = "TimeoutStopSec=60"
+        cmd = systemd.sd(app, "--no-defaults", *base, f"--datadir={d / 'data'}", f"--socket={RUN}/mariadb.sock", f"--port={p}", "--bind-address=127.0.0.1", f"--pid-file={RUN}/mariadb.pid"); more = "TimeoutStopSec=60"
     elif k == "postgresql":
         v = text(d / "data/PG_VERSION").strip(); now = re.search(r"(\d+)", run(BIN / "postgres", "--version")[1])
         if v and now and v != now[1]: raise Stop(f"Your databases were made with PostgreSQL {v}, and {now[1]} is installed now. Move {short(d / 'data')} away, start again and import your backups")
