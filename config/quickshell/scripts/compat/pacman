@@ -95,7 +95,21 @@ class Debian:
     def fetch(self, names):
         l = re.findall(r"^Inst (\S+)", out("apt-get", "-s", "install", "--", *names), re.M) if names else []
         return [(p["Name"], p["down"]) for p in self.offered(l)]
-    def install(self, names, sure): return root("env", *(["DEBIAN_FRONTEND=noninteractive"] if sure else []), "apt-get", "install", *(["-y"] if sure else []), "--", *names)
+    # Debian starts a server the moment it is installed, and at every start of the computer. The shell runs its own, only for you, so these stay off, as on Arch
+    SERVER = re.compile(r"mariadb-server|postgresql|valkey-server|redis-server|apache2|nginx|memcached|rabbitmq-server|php[\d.]*-fpm")
+    QUIET = """p=/usr/sbin/policy-rc.d
+if [ ! -e $p ]; then
+    trap 'rm -f $p' EXIT; trap 'exit 130' INT TERM HUP
+    printf '#!/bin/sh\\ncase $1 in mariadb*|mysql*|postgresql*|valkey*|redis*|apache2*|nginx*|memcached*|rabbitmq*|php*-fpm*) exit 101;; esac\\nexit 0\\n' > $p; chmod 755 $p
+fi
+"$@"
+"""
+    def install(self, names, sure):
+        had = self.installed()
+        code = root("sh", "-c", self.QUIET, "sh", "env", *(["DEBIAN_FRONTEND=noninteractive"] if sure else []), "apt-get", "install", *(["-y"] if sure else []), "--", *names)
+        new = [n.removesuffix("-server") if n.startswith("mariadb") else n for n in self.installed() if n not in had and self.SERVER.fullmatch(n)]
+        if new and os.path.isdir("/run/systemd/system"): root("systemctl", "disable", *(n + ".service" for n in new))
+        return code
     def stops(self, names): return sorted(set(re.findall(r"^Remv (\S+)", out("apt-get", "-s", "remove", "--", *names), re.M)) - set(names))
     def goes(self, names): return re.findall(r"^Remv (\S+)", out("apt-get", "-s", "remove", "--autoremove", "--", *names), re.M)
     def remove(self, names, sure): return root("apt-get", "remove", "--autoremove", *(["-y"] if sure else []), "--", *names)

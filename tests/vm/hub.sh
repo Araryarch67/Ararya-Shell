@@ -96,8 +96,8 @@ if job "Dev" "pacman tee systemctl trust rm mkdir install update-ca-certificates
     job "Trust" "pacman tee systemctl trust rm mkdir install update-ca-certificates" python3 -I "$S/web.py" trust && ok "Dev: trusts its certificates" || no "Dev: trusts its certificates"
     p web service start mail > "$O/out" 2>&1; grep -qi done "$O/out" && ok "Dev: mail" || no "Dev: mail"
     for k in mariadb postgresql valkey; do
-        job "$k" "pacman tee systemctl trust rm mkdir install update-ca-certificates" python3 -I "$S/web.py" setup $k || { no "Dev: gets $k"; continue; }
-        p web service start $k > "$O/out" 2>&1; grep -qi done "$O/out" || { no "Dev: $k starts"; continue; }
+        job "$k" "pacman tee systemctl trust rm mkdir install update-ca-certificates" python3 -I "$S/web.py" setup $k || { sudo journalctl -q -n 10 --no-pager -o cat -u "$k*" >> "$O/out" 2>&1; no "Dev: gets $k"; continue; }
+        p web service start $k > "$O/out" 2>&1; grep -qi done "$O/out" || { { [ ! -d /etc/apparmor.d ] || grep -l "$k" /etc/apparmor.d/*; sudo dmesg | grep -i denied | tail -4; } >> "$O/out" 2>&1; no "Dev: $k starts"; continue; }
         [ $k = valkey ] || { p web db create shop --on $k > "$O/out" 2>&1; grep -qi done "$O/out" || { no "Dev: a database in $k"; continue; }; }
         ok "Dev: $k"; p web service stop $k > /dev/null 2>&1
     done
