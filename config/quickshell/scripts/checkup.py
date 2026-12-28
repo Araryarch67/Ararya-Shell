@@ -29,14 +29,18 @@ def pkg(n):
     return n in _pk
 def user(unit): return run("systemctl", "--user", "is-active", unit)[1].strip() == "active"
 def system(unit, what="is-active"): return run("systemctl", what, unit)[1].strip()
-def running(*names):
-    me, out = os.getuid(), []
+SYSTEMD = Path("/run/systemd/system").is_dir()
+def comms(uid=None):
+    """names of what runs; the kernel keeps 15 letters, and Nix calls a program .name-wrapped"""
     for p in Path("/proc").iterdir():
         if not p.name.isdigit(): continue
         try:
-            if p.stat().st_uid == me and read(p / "comm").strip() in [n[:15] for n in names]: out.append(read(p / "comm").strip())
+            if uid is None or p.stat().st_uid == uid: yield read(p / "comm").strip()
         except OSError: pass
-    return sorted(set(out))
+def running(*names):
+    all_ = set(comms(os.getuid()))
+    return sorted({n for n in names if {n[:15], f".{n}-wrapped"[:15]} & all_})
+def daemon(name, *also): return system(name) == "active" if SYSTEMD else bool({n[:15] for n in (name, *also)} & set(comms()))
 # in a terminal and in the installer sudo asks, with a window pkexec
 def root(script, *a): return subprocess.run([*(os.environ.get("ARARYA_ROOT") or "pkexec").split(), "bash", "-c", script, "ararya", *a], stdin=subprocess.DEVNULL, capture_output=True, text=True)
 def limit(who):
@@ -57,7 +61,10 @@ def fix(word, ident=None):
 @check("Desktop", "Screen sharing and file dialogs")
 def portal():
     if not pkg("xdg-desktop-portal-hyprland"): return False, "Sharing your screen needs a package", "xdg-desktop-portal-hyprland"
-    if not user("xdg-desktop-portal"): return False, "The portal is not running, so sharing and file dialogs fail"
+    # it starts when the first app asks for it
+    if not user("xdg-desktop-portal") and run("busctl", "--user", "status", "org.freedesktop.portal.Desktop")[0] and run("dbus-send", "--session", "--print-reply", "--reply-timeout=8000", "--dest=org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.StartServiceByName", "string:org.freedesktop.portal.Desktop", "uint32:0")[0]:
+        return False, "The portal is not running, so sharing and file dialogs fail"
+    if not SYSTEMD: return True, "Works"
     env = run("systemctl", "--user", "show-environment")[1]
     if "WAYLAND_DISPLAY=" not in env or "XDG_CURRENT_DESKTOP=Hyprland" not in env: return False, "Background services do not know which desktop runs"
     return True, "Works"
@@ -98,8 +105,7 @@ def doubles():
 @check("Desktop", "Locks by itself")
 def idle():
     if not has("hypridle"): return False, "The package hypridle is missing", "hypridle"
-    n = len([1 for p in Path("/proc").iterdir() if p.name.isdigit() and read(p / "comm").strip() == "hypridle"])
-    return (True, "hypridle is running") if n else (False, "hypridle is not running, so the screen never locks")
+    return (True, "hypridle is running") if running("hypridle") else (False, "hypridle is not running, so the screen never locks")
 @fix("Start it")
 def fix_idle():
     f = CONF / "hypr/idle-data.conf"
@@ -112,7 +118,7 @@ def fits():
     try: v = json.loads(out).get("version") or json.loads(out).get("tag", "").lstrip("v")
     except ValueError: return None, "Hyprland gave no answer"
     p = re.search(r"^hyprland\S* (\d[\d.]*)", run("pacman", "-Q", "hyprland")[1], re.M)
-    return (True, "Version " + v) if not p or v.startswith(p[1]) else (False, f"{v} runs, {p[1]} is installed. Log out and in again")
+    return (True, "Version " + v) if not p or "." not in p[1] or v.startswith(p[1]) else (False, f"{v} runs, {p[1]} is installed. Log out and in again")
 
 @check("Desktop", "Settings files")
 def configs():
@@ -220,13 +226,18 @@ def x11():
 
 @check("Sound and Bluetooth", "Sound")
 def sound():
-    down = [u for u in ("pipewire", "wireplumber", "pipewire-pulse") if not user(u)]
+    down = [u for u in ("pipewire", "wireplumber", "pipewire-pulse") if not (user(u) or running(u) or u == "pipewire-pulse" and re.search(r"Server Name:.*PipeWire", run("pactl", "info")[1]))]
     if down: return False, "Not running: " + ", ".join(down)
     s = run("wpctl", "status")[1].split("Video")[0]
     if "Dummy Output" in s: return False, "No sound card was found, only a dummy", "" if pkg("sof-firmware") else "sof-firmware"
     return True, "PipeWire is running"
 @fix("Restart it")
-def fix_sound(): return subprocess.run(["systemctl", "--user", "restart", "pipewire", "pipewire-pulse", "wireplumber"]).returncode == 0
+def fix_sound():
+    if not SYSTEMD:
+        for u in ("pipewire", "wireplumber", "pipewire-pulse"):
+            if not running(u): subprocess.Popen(["setsid", "-f", u], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
+        return True
+    return subprocess.run(["systemctl", "--user", "restart", "pipewire", "pipewire-pulse", "wireplumber"]).returncode == 0
 
 @check("Sound and Bluetooth", "Sound works in the background without glitches")
 def rtkit(): return (True, "rtkit gives it priority") if pkg("rtkit") else (None, "Sound can crackle when the computer is busy", "rtkit")
@@ -260,7 +271,7 @@ def fix_blue(): return root("systemctl enable --now bluetooth").returncode == 0
 
 @check("Network", "One program manages the network")
 def network():
-    on = [u for u in ("NetworkManager", "systemd-networkd", "dhcpcd", "connman") if system(u) == "active"]
+    on = [u for u in ("NetworkManager", "systemd-networkd", "dhcpcd", "connman") if daemon(u, "connmand" if u == "connman" else u)]
     if "NetworkManager" not in on: return False, "NetworkManager is not running, so the Wi-Fi list stays empty"
     return (True, "NetworkManager") if len(on) == 1 else (False, " and ".join(on) + " work against each other, connections drop")
 @fix("Repair")
@@ -290,7 +301,7 @@ def fix_login():
 
 @check("Network", "Clock")
 def clock():
-    on = run("timedatectl", "show", "-P", "NTP")[1].strip() == "yes"
+    on = run("timedatectl", "show", "-P", "NTP")[1].strip() == "yes" or not SYSTEMD and bool({"chronyd", "ntpd", "openntpd"} & set(comms()))
     return on, "Set from the internet" if on else "Not set by itself. Websites fail when it is wrong"
 @fix("Turn on")
 def fix_clock(): return (root("timedatectl set-ntp true") if os.environ.get("ARARYA_ROOT") else subprocess.run(["timedatectl", "set-ntp", "true"])).returncode == 0

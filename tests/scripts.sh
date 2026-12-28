@@ -259,6 +259,8 @@ q greet "" && is "" && [ ! -e "$D/two" ] && [ -d "$D/maya" ] && ok "back to the 
 printf '[Theme]' > "$C"; rm "$T/sys/etc/sddm.conf"; q greet one && is one && ok "a file without a line end" || no "line end"
 ln -s /etc/hostname "$Q/themes/one/link"; q greet one && [ ! -e "$D/one/link" ] && ok "links are not followed" || no "link"
 q greet ../one 2>/dev/null || q login ../../x 2>/dev/null && no "took a strange name" || ok "only names of themes"
+sed "s/^FIRST = .*/FIRST = 'one'/" "$S/qylock.py" > "$T/first.py"; w() { python3 -I "$T/first.py" "$@"; }; q greet "" ; rm -f "$C"; mkdir -p "$T/sys/usr/lib/sddm/sddm.conf.d"; printf '[Theme]\nCurrent=budgie\n' > "$T/sys/usr/lib/sddm/sddm.conf.d/d.conf"
+w first && is one && printf '[Theme]\nCurrent=maya\n' > "$C" && w first && is maya && w first new && is one && ok "the look of the distribution gives way, your choice stays" || no "first"
 unset ARARYA_SDDM; q login one 2>/dev/null && no "ran without rights" || ok "needs an administrator"
 
 echo "== boot looks"

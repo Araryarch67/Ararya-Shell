@@ -10,7 +10,7 @@ from pathlib import Path
 
 HOME = Path.home()
 OURS = Path(__file__).resolve().parent.parent / "assets/firefox"
-ROOTS = [Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "mozilla/firefox", HOME / ".mozilla/firefox", HOME / ".var/app/org.mozilla.firefox/.mozilla/firefox", HOME / ".var/app/org.mozilla.firefox/config/mozilla/firefox"]
+ROOTS = [Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "mozilla/firefox", HOME / ".mozilla/firefox", HOME / "snap/firefox/common/.mozilla/firefox", HOME / ".var/app/org.mozilla.firefox/.mozilla/firefox", HOME / ".var/app/org.mozilla.firefox/config/mozilla/firefox"]
 OPEN, CLOSE = "// Ararya Shell: lets Firefox read chrome/userChrome.css", "// Ararya Shell: end"
 LOOK = {"toolkit.legacyUserProfileCustomizations.stylesheets": (True, False)}
 ADDON, FIREFOX = "browser/extensions/gemini@ararya.shell.xpi", next((p for p in map(Path, ("/usr/lib/firefox", "/usr/lib64/firefox", "/usr/lib/firefox-esr")) if p.is_dir()), Path("/usr/lib/firefox"))

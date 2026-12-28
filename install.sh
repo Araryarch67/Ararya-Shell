@@ -252,7 +252,7 @@ if { [ -n "$getpkg${ARARYA_SETUP:-}" ] || [ "$ready" = yes ]; } && [ "$ready" !=
         if [ "$ready" = yes ]; then step 71 Plugging everything in; say "Turning on what is missing"; ARARYA_ROOT="sudo${room:+ -n}" care ready || true; fi
     fi
     # Fedora and Debian turn on a new login screen themselves: then it was not in the list, and has no theme yet
-    case " ${lacks[*]:-} " in *" sddm "*) ! greeter || python3 -I "$here/config/quickshell/scripts/qylock.py" first >/dev/null 2>&1 || echo "   The login screen has its plain look for now. Themes are in Settings, Lock and login";; esac
+    case " ${lacks[*]:-} " in *" sddm "*) ! greeter || python3 -I "$here/config/quickshell/scripts/qylock.py" first new >/dev/null 2>&1 || echo "   The login screen has its plain look for now. Themes are in Settings, Lock and login";; esac
 fi
 
 # what we installed last time: checksum and file
@@ -311,7 +311,9 @@ for f in "$conf/dolphinrc" "$conf/qt6ct/qt6ct.conf" "$conf/qt5ct/qt5ct.conf" "$d
 done
 step 78 Building the Qt style
 say "Building the Qt style"
-if [ "$way" != arch ] && ! pkg-config --exists Qt6Widgets 2>/dev/null; then echo "   Qt cannot be built against here; Qt apps use Breeze instead."
+[ "$way" != native ] || older
+if [ "$way" = nix ] || [ "$way" = nixos ]; then echo "   Nix already built it into the Qt apps."
+elif [ "$way" != arch ] && ! pkg-config --exists Qt6Widgets 2>/dev/null; then echo "   Qt cannot be built against here; Qt apps use Breeze instead."
 else "$here/qtstyle/build.sh" || echo "   That did not work; Qt apps use Breeze instead."; fi
 python3 -I "$conf/quickshell/scripts/icons.py" >/dev/null || true
 python3 -W ignore "$here/tools/qt-look.py" "$HOME"

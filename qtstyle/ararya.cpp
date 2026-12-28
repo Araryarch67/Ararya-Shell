@@ -144,7 +144,9 @@ private:
         if (a == soft) return;
         const auto mix = [&](qreal t) { return QColor::fromRgbF(base.redF() + (a.redF() - base.redF()) * t, base.greenF() + (a.greenF() - base.greenF()) * t, base.blueF() + (a.blueF() - base.blueF()) * t); };
         for (auto g : {QPalette::Active, QPalette::Inactive}) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
             p.setColor(g, QPalette::Accent, a);         // folders keep the full color
+#endif
             p.setColor(g, QPalette::Highlight, mix(g == QPalette::Active ? 0.36 : 0.22));
             p.setColor(g, QPalette::HighlightedText, p.color(QPalette::Text));
         }

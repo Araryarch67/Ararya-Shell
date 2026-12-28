@@ -1,7 +1,7 @@
 name: Desktop
 # Whole machines: installs Ararya Shell, restarts, logs in, and keeps pictures of what is on the screen. Which ones: tests/vm/which
 on:
-  push: { branches: [vm-desktop] }
+  push: { branches: ["vm-desktop*"] }
   workflow_dispatch: { inputs: { which: { description: "Distributions, or empty for all", default: "" } } }
 permissions: { contents: read }
 concurrency: { group: "desktop-${{ github.ref }}", cancel-in-progress: true }

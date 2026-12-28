@@ -25,6 +25,25 @@ in rec {
       [ -e $out/bin/qs ] || ln -s quickshell $out/bin/qs
     '';
   };
+  # the Qt style of the shell for the Qt of these programs, and the parts that read its colors. Only programs from here get it:
+  # another Qt in the same program would crash it
+  source = if builtins.pathExists ./qtstyle then ./qtstyle else ../../qtstyle;
+  style = v: base: pkgs.stdenv.mkDerivation {
+    name = "ararya-style-qt${v}"; src = source; nativeBuildInputs = [ pkgs.pkg-config ]; buildInputs = [ base ]; dontWrapQtApps = true;
+    buildPhase = "OUT=$out/lib/ararya-qt${v}/styles QT=${v} bash build.sh"; installPhase = "test -e $out/lib/ararya-qt${v}/styles/*.so";
+  };
+  plugins6 = [ "${style "6" pkgs.kdePackages.qtbase}/lib/ararya-qt6" ] ++ map (p: "${p}/lib/qt-6/plugins") (may [ "kdePackages.qt6ct" "kdePackages.breeze" "kdePackages.qtsvg" ]);
+  plugins5 = [ "${style "5" pkgs.libsForQt5.qtbase}/lib/ararya-qt5" ] ++ map (p: "${p}/${pkgs.libsForQt5.qtbase.qtPluginPrefix}") (may [ "libsForQt5.qt5ct" "libsForQt5.qtsvg" ]);
+  dressed = plugins: p: pkgs.symlinkJoin {
+    name = "ararya-${lib.getName p}"; paths = [ p ]; nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      for f in $out/bin/*; do wrapProgram $f --prefix QT_PLUGIN_PATH : ${lib.concatStringsSep ":" plugins}; done
+      # these start the program by its place
+      for f in $out/share/applications/*.desktop $out/share/dbus-1/services/*.service; do
+        [ -e "$f" ] || continue; cp --remove-destination "$(readlink -f "$f")" "$f"; chmod +w "$f"; sed -i "s#${p}/bin/#$out/bin/#g" "$f"
+      done
+    '';
+  };
   python = pkgs.python3.withPackages (p: [ p.pygobject3 ]);
   # Python asks NetworkManager through these
   typelibs = lib.makeSearchPath "lib/girepository-1.0" [ (lib.getLib pkgs.networkmanager) (lib.getLib pkgs.glib) pkgs.gobject-introspection ];
@@ -33,16 +52,20 @@ in rec {
   # Hyprland itself is not in the list: on NixOS its own module brings it
   tools = [ quickshell python ] ++ must [ "matugen" "hyprlock" "hypridle" "kitty" "jq" "git" "curl" "grim" "slurp" "wl-clipboard" ] ++ may [
     "hyprpolkitagent" "hyprsunset" "starship" "neovim" "ripgrep" "lazygit" "nodejs" "tree-sitter" "unzip" "_7zz" "fastfetch" "btop" "htop" "vim"
-    "kdePackages.dolphin" "kdePackages.ark" "kdePackages.ffmpegthumbs" "kdePackages.kio-extras" "kdePackages.breeze" "kdePackages.breeze-icons"
+    "kdePackages.ffmpegthumbs" "kdePackages.kio-extras" "kdePackages.breeze" "kdePackages.breeze-icons"
     "kdePackages.qt6ct" "kdePackages.qtwayland" "libsForQt5.qt5ct" "pavucontrol" "networkmanagerapplet" "blueman" "brightnessctl"
     "fontconfig" "fd" "poppler-utils" "wf-recorder" "tesseract" "pciutils" "libnotify" "xdg-utils" "alsa-utils" "libsecret" "restic" "sshfs" "ffmpeg"
     "dosfstools" "efibootmgr" "gcc" "pkg-config" "xdg-user-dirs" "xrandr" "mesa-demos" "glib" "psmisc" "procps" "file" "sound-theme-freedesktop"
     "adwaita-icon-theme" "adw-gtk3" "tela-circle-icon-theme" "shared-mime-info" "desktop-file-utils" "hicolor-icon-theme"
-  ];
-  apps = may [ "firefox" "vlc" ];
+  ] ++ map (dressed plugins6) (may [ "kdePackages.dolphin" "kdePackages.ark" ]);
+  apps = may [ "firefox" ] ++ map (dressed plugins5) (may [ "vlc" ]);
   fonts = must [ "material-symbols" "nerd-fonts.iosevka" "noto-fonts" ] ++ may [ "nerd-fonts.jetbrains-mono" "noto-fonts-color-emoji" "noto-fonts-cjk-sans" ];
   # for a distribution that has no Hyprland that is new enough
-  compositor = must [ "hyprland" "xdg-desktop-portal" "xdg-desktop-portal-hyprland" "xdg-desktop-portal-gtk" ] ++ may [ "hyprland-guiutils" "pipewire" "wireplumber" "dbus" "glibcLocalesUtf8" "cacert" ];
+  compositor = must [ "hyprland" "xdg-desktop-portal" "xdg-desktop-portal-hyprland" "xdg-desktop-portal-gtk" ] ++ may [ "hyprland-guiutils" "pipewire" "wireplumber" "dbus" "glibcLocalesUtf8" "cacert" ] ++ [ pactl ];
+  # only the command: it must not start PulseAudio itself, PipeWire answers here
+  pactl = pkgs.runCommand "ararya-pactl" { nativeBuildInputs = [ pkgs.makeWrapper ]; } ''
+    mkdir -p $out/bin; echo "autospawn = no" > $out/client.conf; makeWrapper ${pkgs.pulseaudio}/bin/pactl $out/bin/pactl --set-default PULSE_CLIENTCONFIG $out/client.conf
+  '';
   # names on Arch of what all this stands for: Ararya Store and the check-up then do not ask for it
   arch = ''
     hyprland hyprlock hypridle hyprpolkitagent quickshell matugen xdg-desktop-portal-hyprland xdg-desktop-portal-gtk

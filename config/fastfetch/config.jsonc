@@ -28,7 +28,7 @@
     },
     {
       "type": "os",
-      "key": "{#90}│\u001b7\u001b[47C│\u001b8 {#34}󰣇 {#0;37}distro   ",
+      "key": "{#90}│\u001b7\u001b[47C│\u001b8 {#34}󰇄 {#0;37}distro   ",
       "keyColor": "default",
       "format": "{name:33}"
     },

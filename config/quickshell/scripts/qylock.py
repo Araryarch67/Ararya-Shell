@@ -147,8 +147,9 @@ def greet(name):
 
 
 FIRST = "pixel-dusk-city"      # small, dark, and an arcade could be around the corner
-def first():
-    if not any(name for _, name in said()): greet(FIRST)
+def first(new=False):
+    """for a login screen without a choice of yours. What stands in /usr/lib came with the distribution; right after the installation all of it did"""
+    if new or not any(name for f, name in said() if SYS / "usr/lib" not in f.parents): greet(FIRST)
 
 
 def login(name):
@@ -187,7 +188,7 @@ def remove(name):
 
 try:
     if sys.argv[1:] == ["list"]: listing()
-    elif sys.argv[1:] == ["first"]: first()
+    elif sys.argv[1] == "first" and sys.argv[2:] in ([], ["new"]): first(bool(sys.argv[2:]))
     elif len(sys.argv) == 3 and sys.argv[1] in ("use", "greet", "login", "fetch", "remove"): {"use": use, "greet": greet, "login": login, "fetch": fetched, "remove": remove}[sys.argv[1]](sys.argv[2])
     else: sys.exit(__doc__)
 except (OSError, ValueError) as e: sys.exit(f"{type(e).__name__}: {e}")

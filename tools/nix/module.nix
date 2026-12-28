@@ -52,9 +52,10 @@ in {
   programs.nix-ld.enable = soft true;
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
-  environment.systemPackages = p.tools ++ looks ++ [ answers ];
+  environment.systemPackages = p.tools ++ lib.optionals (builtins.pathExists ./apps) p.apps ++ looks ++ [ answers ];
   environment.pathsToLink = [ "/share" "/libexec" ];
   environment.etc."ararya/packages".text = p.arch;
+  environment.etc."ararya/style".text = "Qt programs have the style built in\n";
   environment.sessionVariables = { GI_TYPELIB_PATH = p.typelibs; GSETTINGS_SCHEMA_DIR = p.schemas; };
   # the same places as on other distributions
   systemd.tmpfiles.rules = [ "d /usr/share 0755 root root -" "L+ /usr/share/hypr - - - - ${new.hyprland}/share/hypr" ]

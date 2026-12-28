@@ -18,6 +18,9 @@ def put(path,vals):
                 lines.insert(b,f'{k}={v}')
     path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text('\n'.join(lines)+'\n',encoding='utf-8')
+# built by qtstyle/build.sh, or built into the programs from Nix
+built=any(p.exists() for p in (h/'.local/share/ararya/desktop/share/ararya/style',Path('/etc/ararya/style')))
+styled={v:built or (h/'.local/lib/qt6/plugins/styles'/f).exists() for v,f in (('5','ararya5.so'),('6','ararya.so'))}
 # written by config/quickshell/scripts/icons.py
 icons='Ararya' if (h/'.local/share/icons/Ararya/index.theme').exists() else 'Tela-circle-dark'
 put(h/'.config/dolphinrc',{
@@ -30,11 +33,11 @@ put(h/'.config/dolphinrc',{
  'MainWindow':{'MenuBar':'Disabled','ToolBarsMovable':'Disabled'},
  'MainWindow][Toolbar mainToolBar':{'ToolButtonStyle':'IconOnly','IconSize':'20'}})
 put(h/'.config/kservicemenurc',{'Show':{'tagsfileitemaction':'false','kactivitymanagerd_fileitem_linking_plugin':'false'}})
-put(h/'.config/kdeglobals',{'KDE':{'widgetStyle':'Ararya' if (h/'.local/lib/qt6/plugins/styles/ararya.so').exists() else 'Breeze'},'Icons':{'Theme':icons},'General':{'TerminalApplication':'kitty','TerminalService':'kitty.desktop'}})
+put(h/'.config/kdeglobals',{'KDE':{'widgetStyle':'Ararya' if styled['6'] else 'Breeze'},'Icons':{'Theme':icons},'General':{'TerminalApplication':'kitty','TerminalService':'kitty.desktop'}})
 for v in ('5','6'):
     q=h/f'.config/qt{v}ct/qt{v}ct.conf'
     if True:
-        style='Fusion' if v=='5' else 'Ararya' if (h/'.local/lib/qt6/plugins/styles/ararya.so').exists() else 'Breeze'
+        style='Ararya' if styled[v] else 'Fusion' if v=='5' else 'Breeze'
         put(q,{'Appearance':{'color_scheme_path':str(h/f'.config/qt{v}ct/colors/matugen.conf'),'custom_palette':'true','icon_theme':icons,'standard_dialogs':'default','style':style}})
         f='Space Grotesk,11,-1,5,500,0,0,0,0,0,0,0,0,0,0,1'; m='Iosevka Nerd Font,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1'
         if v=='5': f='Space Grotesk,11,-1,5,57,0,0,0,0,0'; m='Iosevka Nerd Font,11,-1,5,50,0,0,0,0,0'

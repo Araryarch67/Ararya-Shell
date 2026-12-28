@@ -96,16 +96,24 @@ extras() {
     rm -rf "$t"
 }
 
+# VLC still comes with Qt 5 on some distributions: the style is built for that one too
+older() {
+    local f; f=$(find /usr/lib /usr/lib64 -path '*vlc/plugins/gui/libqt_plugin.so' 2>/dev/null | head -1)
+    [ -n "$f" ] && ldd "$f" | grep -q Qt5Widgets && ! pkg-config --exists Qt5Widgets || return 0
+    if have apt-get; then raw qtbase5-dev; elif have dnf; then raw qt5-qtbase-devel; fi >/dev/null 2>&1 || true
+}
+
 # ---- NixOS: the system is described in files
 nixos() {
     local at="$etc/nixos" t
     [ -e "$at/configuration.nix" ] || { echo "There is no $at/configuration.nix. Add the folder $here/tools/nix to your configuration yourself, then run this again with --no-packages."; return 1; }
     say "Putting Ararya Shell in $at/ararya"
-    t=$(mktemp -d); cp "$here"/tools/nix/packages.nix "$t/"; cp "$here/tools/nix/module.nix" "$t/default.nix"; cp -r "$here/config/quickshell/scripts/compat" "$t/compat"
+    t=$(mktemp -d); cp "$here"/tools/nix/packages.nix "$t/"; cp "$here/tools/nix/module.nix" "$t/default.nix"; cp -r "$here/config/quickshell/scripts/compat" "$t/compat"; cp -r "$here/qtstyle" "$t/qtstyle"
     # the look of the login screen: downloaded as you, built into the system
     local look; look=$(sed -n 's/^FIRST = "\([^"]*\)".*/\1/p' "$here/config/quickshell/scripts/qylock.py")
     if if have python3; then python3 -I "$here/config/quickshell/scripts/qylock.py" fetch "$look"; else nix-shell -p python3 --run "python3 -I '$here/config/quickshell/scripts/qylock.py' fetch '$look'"; fi; then mkdir -p "$t/login"; cp -r "$data/ararya/qylock/themes/$look" "$t/login/$look"
     else echo "   The login screen has its plain look for now. Run this again later."; fi
+    [ -z "$apps" ] || touch "$t/apps"      # Firefox and VLC too
     sudo rm -rf "$at/ararya.old"; [ ! -d "$at/ararya" ] || sudo mv "$at/ararya" "$at/ararya.old"
     sudo mkdir -p "$at"; sudo cp -r "$t" "$at/ararya"; sudo chmod -R a+rX "$at/ararya"; rm -rf "$t"
     if [ -e "$at/flake.nix" ]; then
@@ -143,7 +151,7 @@ withnix() {
     [ -z "$apps" ] || have firefox || nix-build "$here/tools/nix" -A apps -o "$data/ararya/apps" || true
     sudo mkdir -p "$etc/ararya"; sudo cp "$nixdesk/share/ararya/packages" "$etc/ararya/packages"
     mkdir -p "$data/fonts" "$data/dbus-1/services"; ln -sfn "$nixdesk/share/fonts" "$data/fonts/ararya"
-    export PATH="$nixdesk/bin:$PATH"; hash -r
+    export PATH="$nixdesk/bin:$PATH:$data/ararya/apps/bin"; hash -r
     fc-cache -f "$data/fonts" 2>/dev/null || true
     . "$nixdesk/share/ararya/env"
 }
@@ -151,8 +159,8 @@ withnix() {
 ground() {
     local want=() on=() u
     case "$(osid like)" in
-        *void*) want=(dbus eudev elogind polkit rtkit NetworkManager bluez upower udisks2 mesa-dri); on=(dbus elogind polkitd NetworkManager bluetoothd);;
-        *alpine*|*postmarketos*) want=(dbus elogind polkit-elogind polkit rtkit networkmanager networkmanager-wifi networkmanager-cli bluez upower udisks2 eudev udev-init-scripts linux-pam shadow util-linux-login); on=(dbus elogind polkit networkmanager bluetooth udev udev-trigger);;
+        *void*) want=(dbus eudev elogind polkit rtkit NetworkManager bluez upower udisks2 mesa-dri chrony); on=(dbus elogind polkitd NetworkManager bluetoothd chronyd);;
+        *alpine*|*postmarketos*) want=(dbus elogind polkit-elogind polkit rtkit chrony networkmanager networkmanager-wifi networkmanager-cli bluez upower udisks2 eudev udev-init-scripts linux-pam shadow util-linux-login); on=(chronyd dbus elogind polkit networkmanager bluetooth udev udev-trigger);;
         *gentoo*) want=(sys-apps/dbus sys-auth/polkit sys-auth/rtkit net-misc/networkmanager net-wireless/bluez sys-power/upower sys-fs/udisks); [ -d /run/systemd/system ] || want+=(sys-auth/elogind); on=(dbus elogind NetworkManager bluetooth);;
         *slackware*) :;;       # a full installation has them all
         *solus*) want=(networkmanager bluez upower udisks polkit rtkit); on=(NetworkManager bluetooth);;
@@ -264,7 +272,7 @@ distro() {
     if [ -e "${ARARYA_ROOTDIR:-}/run/ostree-booted" ] || [ "$(osid)" = steamos ] || case "$(osid)" in *microos*|*aeon*|*kalpa*) true;; *) false;; esac; then echo "This system is read only: programs can not be added to it the usual way, so Ararya Shell can not be installed here. Nothing was changed."; exit 1; fi
     stay
     # an update of the shell alone: nothing to fetch again unless the list of programs changed
-    local stamp now; stamp="$data/ararya/programs"; now=$(cat "$here"/tools/nix/*.nix "$here"/config/quickshell/scripts/compat/* | sha256sum | cut -c1-64)
+    local stamp now; stamp="$data/ararya/programs"; now=$(cat "$here"/tools/nix/*.nix "$here"/qtstyle/* "$here"/config/quickshell/scripts/compat/* | sha256sum | cut -c1-64)
     if [ -n "${ARARYA_UPDATE:-}" ] && [ -e "$nixdesk/bin/qs" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$now" ]; then way=nix; export PATH="$nixdesk/bin:$PATH"; return 0; fi
     basics || exit 1; translator || exit 1
     case "$(osid like)" in *" debian "*|*" ubuntu "*) sudo apt-get update || true;; esac

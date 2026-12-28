@@ -12,6 +12,7 @@ in {
       { echo "export GI_TYPELIB_PATH=${p.typelibs}"; echo "export GSETTINGS_SCHEMA_DIR=${p.schemas}"
         # a system without a desktop may have no settings for fonts at all
         echo "[ -e /etc/fonts/fonts.conf ] || export FONTCONFIG_FILE=${pkgs.makeFontsConf { fontDirectories = p.fonts; }}"; } > $out/share/ararya/env
+      touch $out/share/ararya/style      # its Qt programs have the style built in
       cat > $out/share/ararya/packages <<'P'
       ${p.arch}
       P

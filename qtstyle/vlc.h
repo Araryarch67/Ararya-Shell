@@ -23,6 +23,7 @@
 #include <QToolButton>
 #include <QTreeWidget>
 #include <QVariantAnimation>
+#include "qt5.h"
 
 class VlcLook : public QObject
 {
@@ -316,7 +317,7 @@ QSlider::handle:vertical { height: 4px; margin: 0 -7px; border-radius: 2px; back
         static QHash<qint64, QString> seen;
         const auto k = i.cacheKey();
         if (seen.contains(k)) return seen.value(k);
-        return seen[k] = match(i.pixmap(QSize(32, 32), 1.0, QIcon::Normal, QIcon::Off).toImage());
+        return seen[k] = match(iconPixmap(i, QSize(32, 32)).toImage());
     }
     static QString match(const QImage &img)
     {
@@ -328,7 +329,7 @@ QSlider::handle:vertical { height: 4px; margin: 0 -7px; border-radius: 2px; back
                     "sidebar/sd/jamendo", "sidebar/sd/icecast", "sidebar/sd/freebox", "sidebar/sd/fmc", "sidebar/sd/assembleenationale", "sidebar/sd/fr", "sidebar/sd/appletrailers"})
             {
                 const QString path = QLatin1String(n), file = path.mid(path.lastIndexOf(QLatin1Char('/')) + 1);
-                known.insert(path.startsWith(QLatin1String("sidebar/")) ? QLatin1String("side_") + file : file, QIcon(QLatin1String(":/") + path + QLatin1String(".svg")).pixmap(QSize(32, 32), 1.0).toImage());
+                known.insert(path.startsWith(QLatin1String("sidebar/")) ? QLatin1String("side_") + file : file, iconPixmap(QIcon(QLatin1String(":/") + path + QLatin1String(".svg")), QSize(32, 32)).toImage());
             }
         for (auto it = known.cbegin(); it != known.cend(); ++it) if (!it->isNull() && *it == img) return it.key();
         return {};
@@ -343,13 +344,13 @@ QSlider::handle:vertical { height: 4px; margin: 0 -7px; border-radius: 2px; back
             {"side_music", "music_note"}, {"side_pictures", "image"}, {"side_jamendo", "library_music"}, {"side_icecast", "radio"}};
         return m.value(n);
     }
-    static bool symbols() { static const bool has = QFontDatabase::hasFamily(QStringLiteral("Material Symbols Rounded")); return has; }
+    static bool symbols() { static const bool has = hasFamily(QStringLiteral("Material Symbols Rounded")); return has; }
     static void glyph(QPainter &p, const QRectF &r, const QString &name, qreal size, const QColor &c, bool fill)
     {
         QFont f(QStringLiteral("Material Symbols Rounded"));
         f.setPixelSize(qRound(size));
-        f.setVariableAxis(QFont::Tag("FILL"), fill ? 1.f : 0.f);
-        f.setVariableAxis(QFont::Tag("wght"), 450.f);
+        axis(f, "FILL", fill ? 1.f : 0.f);
+        axis(f, "wght", 450.f);
         p.setFont(f); p.setPen(c); p.setBrush(Qt::NoBrush);
         p.drawText(r, Qt::AlignCenter, name);
     }
@@ -461,7 +462,7 @@ QSlider::handle:vertical { height: 4px; margin: 0 -7px; border-radius: 2px; back
     {
         const QPalette q = QGuiApplication::palette();
         const QColor accent = q.color(QPalette::Active, QPalette::Highlight), base = q.color(QPalette::Active, QPalette::Window);
-        const QPixmap m = l->pixmap();
+        const QPixmap m = labelPixmap(l);
         QPainter p(l);
         p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
         const qreal side = qMin(l->width(), l->height()) - 20.0;
@@ -527,13 +528,13 @@ QSlider::handle:vertical { height: 4px; margin: 0 -7px; border-radius: 2px; back
     {
         if (!symbols()) return false;
         static QHash<QString, QImage> known;
-        const QImage now = l->pixmap().toImage();
+        const QImage now = labelPixmap(l).toImage();
         if (now.isNull()) return false;
         // compare by the slider and the picture: the muted one differs from the other three
         QString s = QStringLiteral("volume_up");
         const auto *sl = l->parentWidget()->findChild<QAbstractSlider *>();
         const int v = sl ? sl->value() : 100;
-        if (known.isEmpty()) for (const char *n : {"volume-muted"}) known.insert(QLatin1String(n), QIcon(QStringLiteral(":/toolbar/%1.svg").arg(QLatin1String(n))).pixmap(QSize(64, 64), 1.0).toImage());
+        if (known.isEmpty()) for (const char *n : {"volume-muted"}) known.insert(QLatin1String(n), iconPixmap(QIcon(QStringLiteral(":/toolbar/%1.svg").arg(QLatin1String(n))), QSize(64, 64)).toImage());
         if (alike(now, known.value(QStringLiteral("volume-muted"))) || v == 0) s = QStringLiteral("volume_off"); else if (v < 50) s = QStringLiteral("volume_down");
         QPainter p(l);
         p.setRenderHint(QPainter::Antialiasing);
