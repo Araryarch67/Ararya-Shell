@@ -1,4 +1,4 @@
-#!/usr/bin/python3 -I
+#!/usr/bin/env -S python3 -I
 """Ararya Shell from the terminal.
 
   ararya update             the newest version of the shell. With --all the rest of the system too

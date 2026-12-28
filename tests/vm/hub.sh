@@ -114,6 +114,7 @@ elif hand; then none "Folders: shared"; else no "Folders: set up"; fi
 timedatectl show -P Timezone > "$O/out" 2>&1; [ -s "$O/out" ] && timedatectl list-timezones | grep -q Asia/Jakarta && ok "Date and time" || no "Date and time"
 hostnamectl hostname > "$O/out" 2>&1 && ok "Name of the computer" || no "Name of the computer"
 
+"$S/bin/ararya" --help > "$O/out" 2>&1 && ok "The command ararya" || no "The command ararya"
 echo "-- Emulator"
 job "Machines" "pacman" python3 -I "$S/virt.py" machines && ok "Emulator: gets QEMU" || no "Emulator: gets QEMU"; say 6
 truncate -s 10M "$HOME/empty.iso"; [ -w /dev/kvm ] || sudo chmod 666 /dev/kvm 2>/dev/null
