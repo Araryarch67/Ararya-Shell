@@ -166,7 +166,7 @@ ground() {
         *alpine*|*postmarketos*) want=(dbus elogind polkit-elogind polkit rtkit chrony networkmanager networkmanager-wifi networkmanager-cli bluez upower udisks2 eudev udev-init-scripts linux-pam shadow util-linux-login); on=(chronyd dbus elogind polkit networkmanager bluetooth udev udev-trigger);;
         *gentoo*) want=(sys-apps/dbus sys-auth/polkit sys-auth/rtkit net-misc/networkmanager net-wireless/bluez sys-power/upower sys-fs/udisks); [ -d /run/systemd/system ] || want+=(sys-auth/elogind); on=(dbus elogind NetworkManager bluetooth);;
         *slackware*) :;;       # a full installation has them all
-        *solus*) want=(networkmanager bluez upower udisks polkit rtkit); on=(NetworkManager bluetooth);;
+        *solus*) want=(network-manager bluez upower udisks polkit rtkit); on=(NetworkManager bluetooth);;
         *suse*) want=(NetworkManager bluez upower udisks2 polkit rtkit sddm); on=(NetworkManager bluetooth);;
         *rhel*|*centos*|*fedora*) want=(NetworkManager NetworkManager-wifi bluez upower udisks2 polkit rtkit); on=(NetworkManager bluetooth);;
         *debian*|*ubuntu*) want=(network-manager bluez upower udisks2 polkitd rtkit sddm); on=(NetworkManager bluetooth);;
@@ -202,6 +202,10 @@ for f in /run/privileged/bin/unix_chkpwd /usr/sbin/unix_chkpwd /sbin/unix_chkpwd
 case \$(uname -r) in 4.*|5.[0-9].*|5.1[0-5].*) [ -e /dev/dri/card1 ] || ! dmesg | grep -q 'features: -virgl' || ln -sfn card0 /dev/dri/renderD128;; esac
 B
     sudo chmod 755 "$local_/lib/ararya/boot"; sudo "$local_/lib/ararya/boot"
+    # The lock screen from Nix has the modules of Linux-PAM only, and reads only /etc/pam.d. The rules of the distribution may name others, or be elsewhere
+    for u in ararya-lock hyprlock; do
+        [ -e "$etc/pam.d/$u" ] || { sudo mkdir -p "$etc/pam.d"; printf '# Written by the installer of Ararya Shell: how its lock screen checks your password\nauth     required pam_unix.so nullok\naccount  required pam_unix.so\n' | sudo tee "$etc/pam.d/$u" >/dev/null; }
+    done
     if [ -d /run/systemd/system ]; then
         sudo mkdir -p "$etc/systemd/system"
         printf '[Unit]\nDescription=Drivers for the programs of Ararya Shell\nBefore=display-manager.service\n[Service]\nType=oneshot\nExecStart=%s/lib/ararya/boot\n[Install]\nWantedBy=multi-user.target\n' "$local_" | sudo tee "$etc/systemd/system/ararya-boot.service" >/dev/null
@@ -222,10 +226,10 @@ foundation() {
     some() { local x; for x in "$@"; do case $x in /*) [ ! -e "${ARARYA_ROOTDIR:-}$x" ] || return 0;; *) ! have "$x" || return 0;; esac; done; return 1; }
     some dbus-daemon dbus-broker /usr/bin/dbus-daemon || miss+=("D-Bus")
     some /usr/lib/systemd/systemd-logind /lib/systemd/systemd-logind /usr/lib/elogind/elogind /usr/libexec/elogind/elogind /usr/libexec/elogind /lib/elogind/elogind /usr/lib/elogind elogind seatd loginctl || miss+=("systemd-logind, elogind or seatd (who may use the screen)")
-    some /etc/pam.d/login /usr/lib/pam.d/login || miss+=("Linux-PAM with /etc/pam.d/login (without it the lock screen could not let you back in)")
+    some /etc/pam.d/login /usr/lib/pam.d/login /usr/share/defaults/etc/pam.d/login || miss+=("Linux-PAM with /etc/pam.d/login (without it the lock screen could not let you back in)")
     some /run/privileged/bin/unix_chkpwd /usr/sbin/unix_chkpwd /sbin/unix_chkpwd /usr/bin/unix_chkpwd /usr/lib/security/unix_chkpwd unix_chkpwd || miss+=("unix_chkpwd of Linux-PAM (it checks your password)")
     some udevadm /sbin/udevadm || miss+=("udev")
-    some NetworkManager /usr/sbin/NetworkManager || weak+=("NetworkManager (the Wi-Fi list)"); some bluetoothd /usr/lib/bluetooth/bluetoothd /usr/libexec/bluetooth/bluetoothd || weak+=("BlueZ (Bluetooth)")
+    some NetworkManager /usr/sbin/NetworkManager || weak+=("NetworkManager (the Wi-Fi list)"); some bluetoothd /usr/lib/bluetooth/bluetoothd /usr/libexec/bluetooth/bluetoothd /usr/lib64/bluez/bluetooth/bluetoothd || weak+=("BlueZ (Bluetooth)")
     some upower || weak+=("UPower (battery)"); some pkexec || weak+=("polkit (password questions in the desktop)");
     [ ${#weak[@]} -eq 0 ] || { say "Works without these, but better with them:"; printf '   %s\n' "${weak[@]}"; }
     some /dev/dri/card0 /dev/dri/card1 /dev/dri/card2 || say "The kernel has no graphics driver running (/dev/dri is empty). The desktop starts only when it has one: look for the driver of your graphics card, or for nomodeset in the settings of the boot loader"

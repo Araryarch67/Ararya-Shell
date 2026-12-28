@@ -52,6 +52,12 @@ in_ "bash -c '$hy hyprctl layers; hyprctl clients | head -12; echo \"-- shell\";
 cat desktop.log | cut -c1-260
 in_ 'cat $(ls -t ~/.cache/hyprland/*.txt 2>/dev/null | head -1) /dev/null | head -400; ls -d /run/user/*/hypr/* 2>/dev/null | tail -3; cat $(ls -S /run/user/*/hypr/*/hyprland.log /tmp/run-*/hypr/*/hyprland.log 2>/dev/null | head -1) /dev/null | tail -400' > hyprland.log 2>&1 || true
 in_ "bash -c '$hy hyprctl dispatch \"hl.dsp.exec_cmd([[kitty]])\"'" > out 2>&1 || true; sleep 8; shot 4-terminal
+# locked, a wrong password, the right one. Nobody may be locked out
+in_ "bash -c '$hy hyprctl dispatch \"hl.dsp.exec_cmd([[~/.config/hypr/scripts/lock.sh]])\"'" > out 2>&1 || true; sleep 8; shot 8-lock
+locked='pgrep -f "[-]p .*/[a]rarya-lock" >/dev/null'
+t "the screen locks" "$locked"
+keys $'wrong\n'; sleep 6; t "a wrong password does not open it" "$locked"
+keys $'guest\n'; sleep 7; t "your password opens it" "! $locked && ! pgrep -x \"hyprlock|.hyprlock-wrapp\""; shot 9-open
 # the apps, each on a screen of its own, to look at their colors, font and icons
 app() { in_ "bash -c '$hy hyprctl dispatch \"hl.dsp.focus({ workspace = $2 })\"; hyprctl dispatch \"hl.dsp.exec_cmd([[$3]])\"'" >> apps.log 2>&1 || true; sleep "${4:-12}"; shot "$1"; }
 app 5-dolphin 2 dolphin; app 6-vlc 3 "vlc --no-qt-privacy-ask > /tmp/vlc.log 2>&1"; app 7-firefox 4 firefox 20

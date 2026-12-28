@@ -7,6 +7,8 @@ flock -n 9 || exit 0      # already locked
 export ARARYA_LOCK_WALLPAPER="$(timeout 1 qs ipc call wallpaper get 2>/dev/null)"
 timeout 1 qs ipc call wallpaper hold true >/dev/null 2>&1      # a moving wallpaper stands still meanwhile
 trap 'timeout 1 qs ipc call wallpaper hold false >/dev/null 2>&1' EXIT
+# programs from Nix check your password with rules of their own
+[ ! -e /etc/pam.d/ararya-lock ] || export ARARYA_LOCK_PAM=ararya-lock
 look="${XDG_DATA_HOME:-$HOME/.local/share}/ararya/qylock"
 name=$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/ararya-lock/theme" 2>/dev/null)
 if [[ $name =~ ^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)?$ && -f $look/themes/$name/Main.qml ]]; then

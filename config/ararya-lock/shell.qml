@@ -25,7 +25,7 @@ ShellRoot {
     function open() { lock.locked = false; Qt.quit(); }
     PamContext {
         id: pam
-        config: "login"
+        config: Quickshell.env("ARARYA_LOCK_PAM") || "login"
         onResponseRequiredChanged: if (responseRequired) { respond(root.password); root.password = ""; }
         onCompleted: result => {
             root.password = "";
