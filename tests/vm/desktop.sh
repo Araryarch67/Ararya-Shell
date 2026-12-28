@@ -47,7 +47,7 @@ t "its bar is on the screen" "$hy hyprctl layers | grep -qi namespace"
 t "the shell finds its programs" "$hy l=\$(qs log | grep \"binary could not be found\" | grep -v systemd-inhibit); echo \"\$l\"; [ -z \"\$l\" ]"
 t "sound" "$hy pactl info || wpctl status"
 [ "$bad" = 0 ] || in_ "bash -c '$hy ps -ef | grep -iE \"[p]ipewire|[w]ireplumber\"; journalctl --user -b --no-pager 2>/dev/null | grep -iE \"pipewire|wireplumber\" | tail -20; echo \"-- by hand\"; timeout 4 pipewire 2>&1 | head -20; ls -la \$XDG_RUNTIME_DIR'" 2>&1 | cut -c1-240
-t "the network" "$hy nmcli -t -f STATE general | grep -q connected || systemctl is-active -q systemd-networkd"
+t "the network" "$hy nmcli -t -f STATE general | grep -q connected || systemctl is-active -q systemd-networkd || pgrep dhcpcd"
 in_ "bash -c '$hy hyprctl layers; hyprctl clients | head -12; echo \"-- shell\"; qs log | grep -E \"ERROR|WARN\" | sort | uniq -c | sort -rn | head -25; echo \"-- units\"; systemctl --failed --no-legend; systemctl --user --failed --no-legend; echo \"-- errors\"; sudo journalctl -b -p err --no-pager | tail -25; echo \"-- denied\"; sudo journalctl -b --no-pager | grep -i \"avc.*denied\" | tail -10; echo \"-- check-up\"; ~/.local/bin/ararya doctor < /dev/null'" > desktop.log 2>&1 || true
 cat desktop.log | cut -c1-260
 in_ 'cat $(ls -t ~/.cache/hyprland/*.txt 2>/dev/null | head -1) /dev/null | head -400; ls -d /run/user/*/hypr/* 2>/dev/null | tail -3; cat $(ls -S /run/user/*/hypr/*/hyprland.log /tmp/run-*/hypr/*/hyprland.log 2>/dev/null | head -1) /dev/null | tail -400' > hyprland.log 2>&1 || true
