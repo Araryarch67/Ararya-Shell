@@ -16,7 +16,7 @@ var list = [
     { id: "startup", name: "Startup apps", icon: "rocket_launch", file: "PageStartup.qml", find: "autostart login start boot begin" },
     { id: "printers", name: "Printers", icon: "print", file: "PagePrinters.qml", find: "print cups paper ink scanner airprint ipp" },
     { id: "folders", name: "Network folders", icon: "folder_shared", file: "PageFolders.qml", find: "samba smb share windows nas sftp file sharing lan" },
-    { id: "system", name: "Date and system", icon: "schedule", file: "PageSystem.qml", find: "time zone clock hostname name keyboard usb drive eject" },
+    { id: "system", name: "Date and system", icon: "schedule", file: "PageSystem.qml", find: "time zone clock hostname name keyboard usb drive eject mouse middle click scroll wheel paste" },
     { id: "look", name: "Appearance", icon: "palette", file: "PageLook.qml", part: "Look", find: "font radius animation motion mouse cursor pointer bibata size" },
     { id: "colors", name: "Colors", icon: "wallpaper", file: "PageColor.qml", find: "theme matugen scheme style vibrant expressive tonal spot fidelity content fruit salad rainbow neutral monochrome smart catppuccin everblush gruvbox firefox chatbot gemini ai page" },
     { id: "bar", name: "Bar", icon: "dock_to_right", file: "PageBar.qml", find: "theme position side left right top bottom workspace pacman tray clock" },

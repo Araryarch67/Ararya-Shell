@@ -1,5 +1,7 @@
 -- Tells systemd and D-Bus about this session, so portals find the screen
 hl.on("hyprland.start", function()
+    -- GTK apps have a switch of their own for pasting with the wheel, and follow this one
+    hl.exec_cmd("gsettings set org.gnome.desktop.interface gtk-enable-primary-paste " .. tostring(hl.get_config("misc.middle_click_paste") == true))
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY PATH XDG_CURRENT_DESKTOP XDG_SESSION_TYPE HYPRLAND_INSTANCE_SIGNATURE QT_PLUGIN_PATH QT_QPA_PLATFORMTHEME XCURSOR_SIZE XCURSOR_THEME; systemctl --user try-restart xdg-desktop-portal-hyprland xdg-desktop-portal")
     -- without systemd: what you turned on in Ararya Dev starts with your session
     hl.exec_cmd("test -d /run/systemd/system || /usr/local/lib/ararya/services/systemctl --user default")

@@ -7,6 +7,7 @@
 - **Systems without systemd** (Void, Alpine, Slackware, Guix System, Gentoo with OpenRC): the shell brings a small stand-in, which only the shell sees. Restart and shut down, Backup, Disks, the equalizer, and the servers and timers of Ararya Dev need it.
 - **Ararya Dev and Ararya Emulator**: what a distribution lacks comes from Nix, where the installer brought that.
 - **Ararya Fonts** gets coding fonts with icons on every distribution, straight from Nerd Fonts where there are no packages of them.
+- **Settings > Date and system > Mouse**: a click with the wheel no longer pastes the text you selected last. The switch turns it back on.
 - The README is short. Details moved to `docs/install.md` and `docs/manual.md`.
 
 ### Fixed

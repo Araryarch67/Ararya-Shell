@@ -121,6 +121,8 @@ Singleton {
         if (v === "" && o.options.length > 0) { reset(o); return; }     // "Default"
         run(`hl.config({ [${str(o.key)}] = ${lua(v)} })`, err => {
             fail(o.name, err);
+            // GTK apps have a switch of their own for this
+            if (!err && o.name === "misc:middle_click_paste") Quickshell.execDetached(["gsettings", "set", "org.gnome.desktop.interface", "gtk-enable-primary-paste", String(v)]);
             if (!err) {
                 if (Schema.risky.test(o.name)) attempt(o, v);
                 else { put("config", o.key, v); save(false); }

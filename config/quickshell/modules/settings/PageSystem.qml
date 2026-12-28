@@ -55,6 +55,18 @@ Column {
         }
     }
     Group {
+        id: mouse
+        readonly property var wheel: Hypr.options.find(o => o.name === "misc:middle_click_paste") ?? null
+        title: "Mouse"
+        visible: !!wheel          // older versions of Hyprland do not have it
+        Component.onCompleted: Hypr.watched = true
+        Component.onDestruction: Hypr.watched = false
+        SetRow {
+            title: "Paste with a click of the wheel"; note: "Puts in the text you selected last. Off, the click still opens links in new tabs and closes tabs"
+            Toggle { on: mouse.wheel?.value === true; onToggled: Hypr.set(mouse.wheel, !on) }
+        }
+    }
+    Group {
         title: "USB drives, memory cards and discs"
         SetChoice { title: "When you plug one in"; note: "The bar shows it as long as it is there, with a button to eject it"; key: "usb"; options: [{ name: "Ask", value: "ask" }, { name: "Open it", value: "open" }, { name: "Stay quiet", value: "quiet" }] }
     }
