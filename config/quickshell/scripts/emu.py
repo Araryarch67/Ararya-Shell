@@ -17,8 +17,9 @@ RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "a
 def firmware():
     """(UEFI that keeps its settings safe, an empty copy of those settings), wherever the distribution has them. QEMU brings a pair of its own"""
     own = Path(shutil.which("qemu-system-x86_64") or "/usr/bin/qemu").resolve().parent.parent / "share/qemu"
+    more = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "ararya/more/share/qemu"        # the QEMU that came from Nix, also when another one is in front
     for d, code, kept in (("/usr/share/edk2/x64", "OVMF_CODE.secboot.4m.fd", "OVMF_VARS.4m.fd"), ("/usr/share/OVMF", "OVMF_CODE_4M.secboot.fd", "OVMF_VARS_4M.fd"), ("/usr/share/edk2/ovmf", "OVMF_CODE.secboot.fd", "OVMF_VARS.fd"),
-            (own, "edk2-x86_64-secure-code.fd", "edk2-i386-vars.fd"), ("/usr/share/qemu", "edk2-x86_64-secure-code.fd", "edk2-i386-vars.fd")):
+            (own, "edk2-x86_64-secure-code.fd", "edk2-i386-vars.fd"), ("/usr/share/qemu", "edk2-x86_64-secure-code.fd", "edk2-i386-vars.fd"), (more, "edk2-x86_64-secure-code.fd", "edk2-i386-vars.fd")):
         if (Path(d) / code).is_file() and (Path(d) / kept).is_file(): return Path(d) / code, Path(d) / kept
     return None
 SYS = Path("/sys/bus/pci/devices")

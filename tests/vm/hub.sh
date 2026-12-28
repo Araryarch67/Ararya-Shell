@@ -115,6 +115,6 @@ job "Machines" "pacman" python3 -I "$S/virt.py" machines && ok "Emulator: gets Q
 truncate -s 10M "$HOME/empty.iso"; [ -w /dev/kvm ] || sudo chmod 666 /dev/kvm 2>/dev/null
 reads "Emulator: nothing is missing" 'not d["missing"] or d["missing"]' emu list; p emu list | grep -o '"missing": \[[^]]*\]'
 df -BG --output=avail "$HOME" | tail -1
-p emu create try '{"kind":"linux","iso":"'"$HOME"'/empty.iso","ram":1,"cpus":1,"disk":16,"net":false}' > "$O/out" 2>&1 || true
+p emu create try '{"kind":"linux","iso":"'"$HOME"'/empty.iso","ram":1,"cpus":1,"disk":16,"net":false}' 2>&1 | tail -2; command -v qemu-system-x86_64
 if [ -c /dev/kvm ]; then p emu start try > "$O/out" 2>&1; sleep 4; reads "Emulator: a machine runs" 'd["machines"][0]["on"]' emu list; cat "$XDG_RUNTIME_DIR/ararya-vm/try/log" 2>/dev/null | tail -5; else echo "none Emulator: a machine runs (this test computer has no virtualization inside)"; [ -d "$HOME/VMs/try" ] && ok "Emulator: makes a machine" || no "Emulator: makes a machine"; fi
 rm -rf "$O"; exit $bad
