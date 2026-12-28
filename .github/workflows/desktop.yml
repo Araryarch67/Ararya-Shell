@@ -1,0 +1,30 @@
+name: Desktop
+# A whole machine: installs, restarts, logs in on the login screen, and keeps pictures of what is on the screen.
+on:
+  push: { branches: [vm-desktop] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "desktop-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Fedora, image: "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2", prepare: "sudo dnf install -y -q kernel-modules-$(uname -r) || sudo dnf install -y -q kernel-modules" }
+    name: "${{ matrix.name }}"
+    steps:
+      - uses: actions/checkout@v5
+      - name: A machine
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 qemu-utils cloud-image-utils > /dev/null
+          sudo chmod 666 /dev/kvm; mkdir vm; curl -fsSL --retry 3 -o vm/disk.qcow2 "${{ matrix.image }}"
+      - name: Install, restart, log in
+        env: { ARARYA_REF: "${{ github.ref_name }}", PREPARE: "${{ matrix.prepare }}" }
+        run: cd vm && bash ../tests/vm/desktop.sh disk.qcow2 "$PREPARE"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: "desktop-${{ matrix.name }}", path: "vm/shots\nvm/*.log", if-no-files-found: ignore }
