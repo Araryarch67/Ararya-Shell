@@ -3,7 +3,7 @@ import contextlib, fcntl, json, os, re, shutil, subprocess
 from pathlib import Path
 import game
 from . import listing, wine
-from .base import lacking, missing, ROOT
+from .base import ARCH, lacking, missing, ROOT
 
 WAYS = {"wine": "Windows programs", "proton": "Windows games", "android": "Android apps", "mac": "macOS apps"}
 ON = ROOT / "on.json"
@@ -57,12 +57,12 @@ def ways():
         need = lacking(w); packs = list(dict.fromkeys(need + missing(extras(w)))); is_on = w in turned() and not need; gets = []; trouble = ""
         if not is_on:
             if packs and w != "mac":
-                n = weigh(packs); gets.append(dict(what=", ".join(packs), source="the packages of Arch", size=n))
-                if w == "proton" and not n and not re.search(r"(?m)^\[multilib\]", game.read(Path(os.environ.get("ARARYA_PACMAN_CONF", "/etc/pacman.conf")))): trouble = "multilib"
+                n = weigh(packs); gets.append(dict(what=", ".join(packs), source="the packages of Arch" if ARCH else "your distribution", size=n))
+                if ARCH and w == "proton" and not n and not re.search(r"(?m)^\[multilib\]", game.read(Path(os.environ.get("ARARYA_PACMAN_CONF", "/etc/pacman.conf")))): trouble = "multilib"
             if w == "wine" and not direct(): gets.append(dict(what="DXVK and VKD3D-Proton: DirectX 8 to 12, drawn by your graphics card through Vulkan", source="GitHub", size=24_500_000))
             if w == "proton" and not (wine.room(w) / "user.reg").exists():
                 own = any(t["own"] for t in game.installed()); gets.append(dict(what="The Linux runtime of Steam" if own else "Proton, with DXVK and VKD3D-Proton in it, and the Linux runtime of Steam", source="Valve" if own else "GitHub and Valve", size=195_000_000 if own else 700_000_000))
-            if w == "mac" and need: gets.append(dict(what="Darling (darling-bin)", source="the AUR", size=118_000_000)); trouble = "" if helper() else "helper"
+            if w == "mac" and need: gets.append(dict(what="Darling (darling-bin)", source="the AUR", size=118_000_000)); trouble = "" if helper() else "helper" if ARCH else "arch"
             if w == "android" and not have and not os.access("/dev/kvm", os.W_OK): trouble = "kvm"
         out[w] = dict(on=is_on, name=name, gets=gets, needs=packs, trouble=trouble, phones=len(have) if w == "android" else 0)
     return out

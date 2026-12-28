@@ -65,7 +65,11 @@ def wants(c):
 COMMON = [("vulkan-icd-loader", "Finds the Vulkan drivers"), ("lib32-vulkan-icd-loader", "The same for 32-bit games"), ("vulkan-tools", "Tests Vulkan"), ("mesa-utils", "Tests OpenGL"), ("libva-utils", "Tests video decoding"), ("linux-firmware", "Firmware for most devices")]
 
 
-def rows(p): return [{"name": n, "note": w, "version": have(n)} for n, w in p]
+def here(p):
+    """without what this distribution does not have under any name"""
+    if ARCH: return p
+    can = set(run("pacman", "-T", "--offered", *(n for n, _ in p))[1].split()); return [(n, w) for n, w in p if have(n) or n in can]
+def rows(p): return [{"name": n, "note": w, "version": have(n)} for n, w in here(p)]
 def modver(m): return read(f"/sys/module/{m}/version") or (run("modinfo", "-F", "version", m)[1].strip().split("\n")[0] if m else "") or "Linux " + REL.split("-")[0]
 
 
@@ -99,7 +103,9 @@ def listing():
     elif read("/proc/cpuinfo").find("AuthenticAMD") > 0: extra.append(("amd-ucode", "Fixes for the processor"))
     if any(o["kind"] == "Sound" and "Intel" in o["maker"] for o in others()): extra.append(("sof-firmware", "Sound on newer laptops"))
     return {"cards": cs, "common": rows(extra), "others": others(), "kernel": REL, "multilib": multilib()}
-def multilib(): return bool(re.search(r"^\[multilib\]", read("/etc/pacman.conf"), re.M))
+# 32-bit packages and the lists below are those of Arch. Elsewhere only what the distribution has is asked for
+ARCH = os.path.exists("/etc/pacman.conf")
+def multilib(): return not ARCH or bool(re.search(r"^\[multilib\]", read("/etc/pacman.conf"), re.M))
 def missing():
     l = listing(); return list(dict.fromkeys(p["name"] for g in [c["packages"] for c in l["cards"]] + [l["common"]] for p in g if not p["version"]))
 
@@ -149,7 +155,7 @@ def test():
             say(G, "Plays video on the card", True if codecs else None, ", ".join(codecs) or "Videos play on the processor")
         if c["driver"] == "nvidia" and not c["main"]: say(G, "Sleeps when nobody needs it", None, {"active": "Awake right now", "suspended": "Asleep, saves battery"}.get(c["power"], c["power"] or "Unknown"))
     G = "Games"
-    say(G, "32-bit packages (multilib)", multilib(), "On" if multilib() else "Steam needs them. Turn on [multilib] in /etc/pacman.conf", "" if multilib() else "multilib")
+    if ARCH: say(G, "32-bit packages (multilib)", multilib(), "On" if multilib() else "Steam needs them. Turn on [multilib] in /etc/pacman.conf", "" if multilib() else "multilib")
     libs = []
     for c in cs:
         f = {"nvidia": "libGLX_nvidia.so.0", "i915": "libvulkan_intel.so", "xe": "libvulkan_intel.so", "amdgpu": "libvulkan_radeon.so"}.get(c["driver"])
@@ -157,7 +163,7 @@ def test():
         p = Path("/usr/lib32") / f; ok = p.exists() and p.read_bytes()[:5] == b"\x7fELF\x01"
         if ok and c["driver"] == "nvidia": ok = os.path.realpath(p).endswith(have("nvidia-utils").split("-")[0])
         libs.append((c["name"], ok))
-    say(G, "Vulkan for 32-bit games", bool(libs) and all(o for _, o in libs), "Fits the main driver" if libs and all(o for _, o in libs) else "Missing for " + ", ".join(a for a, o in libs if not o), "" if libs and all(o for _, o in libs) else "packages")
+    if ARCH: say(G, "Vulkan for 32-bit games", bool(libs) and all(o for _, o in libs), "Fits the main driver" if libs and all(o for _, o in libs) else "Missing for " + ", ".join(a for a, o in libs if not o), "" if libs and all(o for _, o in libs) else "packages")
     mm = int(read("/proc/sys/vm/max_map_count") or 0); say(G, "Memory maps for big games", mm >= 1048576, f"{mm}" + ("" if mm >= 1048576 else ", some games need 1048576"), "" if mm >= 1048576 else "maps")
     say(G, "Fast Windows locks (NTSYNC)", True if os.path.exists("/dev/ntsync") else None, "Ready for Proton" if os.path.exists("/dev/ntsync") else "Not loaded, Proton uses the older way")
     st = run("steam-runtime-check-requirements")[0] if shutil.which("steam-runtime-check-requirements") else -1

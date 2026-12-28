@@ -3,6 +3,7 @@
 #   gaming.sh list      group|package|1 or 0 (installed)|description
 #   gaming.sh check     what works: ok|title|note|1 when install repairs it
 #   gaming.sh install   install what is missing and set up the rest; shows everything and asks first
+conf=${ARARYA_PACMAN_CONF:-/etc/pacman.conf}; arch=; [ ! -e "$conf" ] || arch=1
 packages() {
     cat <<'P'
 Launchers|steam|Steam and Proton
@@ -37,13 +38,14 @@ Sound and fonts|ttf-liberation|Fonts many games expect
 P
 }
 list() {
-    local have; have=" $(pacman -Qq | tr '\n' ' ') "
+    local have can=""; have=" $(pacman -Qq | tr '\n' ' ') "
+    # another distribution: only what it has, under whatever name
+    [ -n "$arch" ] || can=" $(packages | cut -d'|' -f2 | xargs pacman -T --offered | tr '\n' ' ') "
     packages | while IFS='|' read -r g p d; do
-        case "$have" in *" $p "*) echo "$g|$p|1|$d";; *) echo "$g|$p|0|$d";; esac
+        case "$have" in *" $p "*) echo "$g|$p|1|$d";; *) case "$arch$can" in 1*|*" $p "*) echo "$g|$p|0|$d";; esac;; esac
     done
 }
-conf=${ARARYA_PACMAN_CONF:-/etc/pacman.conf}
-multilib() { grep -q '^\[multilib\]' "$conf"; }
+multilib() { [ -z "$arch" ] || grep -q '^\[multilib\]' "$conf"; }
 in_group() { ! getent group gamemode >/dev/null || id -nG "$(id -un)" | grep -qw gamemode; }
 maps() { [ "$(sysctl -n vm.max_map_count 2>/dev/null || echo 0)" -ge 1048576 ]; }
 sync_() { [ -e "${ARARYA_NTSYNC:-/dev/ntsync}" ] || ! modinfo ntsync >/dev/null 2>&1; }
@@ -58,8 +60,8 @@ check() {
         elif echo "$all" | grep -q '|nvidia-utils|' && ! echo "$cards" | grep -qi nvidia; then echo "0|Vulkan|Only $names answers, not the NVIDIA card. Look in Settings, Drivers, or restart after an update|0"
         else echo "1|Vulkan|$names|0"; fi
     else echo "0|Vulkan|Cannot be checked until vulkan-tools is installed|1"; fi
-    if echo "$all" | grep -E '\|lib32-(vulkan|nvidia-utils|mesa)' | grep -q '|0|'; then echo "0|Vulkan for 32-bit games|A driver is missing, so older games do not start|1"; else echo "1|Vulkan for 32-bit games|Older games and launchers use it|0"; fi
-    if multilib; then echo "1|32-bit packages|The multilib repository is on|0"; else echo "0|32-bit packages|The multilib repository is off. Steam and older games come from there|1"; fi
+    if [ -n "$arch" ]; then if echo "$all" | grep -E '\|lib32-(vulkan|nvidia-utils|mesa)' | grep -q '|0|'; then echo "0|Vulkan for 32-bit games|A driver is missing, so older games do not start|1"; else echo "1|Vulkan for 32-bit games|Older games and launchers use it|0"; fi
+    if multilib; then echo "1|32-bit packages|The multilib repository is on|0"; else echo "0|32-bit packages|The multilib repository is off. Steam and older games come from there|1"; fi; fi
     if in_group; then echo "1|GameMode may speed up the computer|You are in its group|0"; else echo "0|GameMode may speed up the computer|You are not in its group yet|1"; fi
     if maps; then echo "1|Memory for large games|Enough pieces of memory are allowed|0"; else echo "0|Memory for large games|Some games stop because too few pieces of memory are allowed|1"; fi
     if sync_; then echo "1|Faster timing for Windows games|NTSync|0"; else echo "0|Faster timing for Windows games|NTSync is in your kernel, but off|1"; fi

@@ -28,7 +28,7 @@ def kept():
 def look():
     k = kept(); files = [f for f in k.get("files", []) if isinstance(f, dict)]; on, setup = flag("SecureBoot"), flag("SetupMode")
     have = shutil.which("sbctl") is not None; ready = bool(files) and all(f.get("ok") for f in files); ours = bool(k.get("mark")) and k["mark"] == mark() and not setup
-    step = "none" if not VARS.is_dir() or not var("SetupMode") else "on" if on else "install" if not have else "sign" if not ready else "enroll" if setup else "switch" if ours else "clear"
+    step = "none" if not VARS.is_dir() or not var("SetupMode") else "on" if on else "other" if not ours and not (SYS / "etc/pacman.conf").exists() else "install" if not have else "sign" if not ready else "enroll" if setup else "switch" if ours else "clear"
     windows = any("Windows Boot Manager" in p.read_bytes().decode("utf-16-le", "replace") for p in VARS.glob(f"Boot[0-9A-F][0-9A-F][0-9A-F][0-9A-F]-{GLOBAL}") if os.access(p, os.R_OK)) if VARS.is_dir() else False
     print(json.dumps({"step": step, "on": on, "setup": setup, "ours": ours, "have": have, "windows": windows, "files": files, "time": k.get("time", 0), "quirks": k.get("quirks", [])}))
 

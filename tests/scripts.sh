@@ -293,6 +293,7 @@ elif a[0] == "enroll-keys":
     (v / "PK-$G").write_bytes(b"\6\0\0\0mine"); (v / "SetupMode-$G").write_bytes(b"\6\0\0\0\0")
 P
 chmod +x "$T/bin/sbctl"; z() { PATH=$T/bin:$PATH ARARYA_ROOT_DIR=$F python3 -I "$S/secureboot.py" "$@"; }; at() { z look | val 'd["step"]' | grep -qx "$1"; }
+mkdir -p "$F/etc"; at other && ok "another distribution looks after its kernels itself" || no "other"; touch "$F/etc/pacman.conf"
 at sign && ! z enroll 2>/dev/null && ! grep -q enroll "$F/sb/did" 2>/dev/null && ok "no keys for the firmware outside setup mode" || no "early"
 touch "$F/sb/broken"; set_ SetupMode '\1'; ! z enroll 2>/dev/null && ! grep -q enroll "$F/sb/did" && at sign && ok "and never while something is not signed" || no "unsigned"
 rm "$F/sb/broken"; set_ SetupMode '\0'; z sign && at clear && [ "$(z look | val 'len(d["files"])')" = 3 ] && ! grep -q 'sign.*Microsoft' "$F/sb/did" && ok "signs the menu and both kernels, leaves Windows alone" || no "sign"

@@ -15,6 +15,8 @@ PARTS = [(r"(vcruntime|msvcp|mfc|vcomp|concrt)14\d", "vcrun2022", "Visual C++ 20
     (r"(msvcr|msvcp|mfc)90", "vcrun2008", "Visual C++ 2008"), (r"mfc42", "mfc42", "Visual C++ 6"), (r"msvbvm60", "vb6run", "Visual Basic 6"), (r"d3dx9_\d+", "d3dx9", "DirectX 9"), (r"d3dx10_\d+", "d3dx10", "DirectX 10"), (r"d3dx11_\d+", "d3dx11_43", "DirectX 11"), (r"d3dcompiler_47", "d3dcompiler_47", "the DirectX compiler"), (r"xinput1_\d", "xinput", "controllers")]
 SERVANTS = {"wineserver", "services.exe", "winedevice.exe", "explorer.exe", "plugplay.exe", "svchost.exe", "rpcss.exe", "tabtip.exe", "conhost.exe"}
 
+ARCH = os.path.exists("/etc/pacman.conf")          # elsewhere, what the distribution does not have is not asked for
+
 class Bad(Exception): pass
 
 def path(t):
@@ -25,7 +27,7 @@ def path(t):
     return p
 
 def missing(packs):
-    try: return subprocess.run(["pacman", "-T", *packs], capture_output=True, text=True, timeout=20).stdout.split() if packs else []
+    try: return subprocess.run(["pacman", "-T", *([] if ARCH else ["--offered"]), *packs], capture_output=True, text=True, timeout=20).stdout.split() if packs else []
     except (OSError, subprocess.SubprocessError): return []
 
 def lacking(layer): return [] if layer == "android" else (["darling-bin"] if not shutil.which("darling") else []) if layer == "mac" else (["umu-launcher"] if not shutil.which("umu-run") else []) if layer == "proton" else ([] if shutil.which("wine") else ["wine"]) + missing(["wine-mono", "wine-gecko"])

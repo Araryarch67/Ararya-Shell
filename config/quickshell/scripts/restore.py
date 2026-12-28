@@ -36,6 +36,10 @@ def run(*cmd):
 
 def root():
     """device, name of the root subvolume, or why this computer can not do it"""
+    # the snapshots are taken by a hook of pacman, and what starts an older system again was only ever made for Arch
+    if not Path("/etc/pacman.conf").exists():
+        if Path("/etc/NIXOS").exists() or Path("/run/current-system/profile").exists(): raise Stop("This system keeps its earlier versions by itself. Choose one in the menu when the computer starts")
+        raise Stop("Going back to a snapshot works only on Arch and its relatives. Here, Timeshift or Snapper do the same")
     kind, source, sub = (run("findmnt", "-nro", k, "/") for k in ("FSTYPE", "SOURCE", "FSROOT"))
     if kind != "btrfs": raise Stop("Snapshots need btrfs as the file system of the system")
     if not re.fullmatch(r"/[^/]+", sub): raise Stop("The system has to be in a btrfs subvolume of its own, such as @")

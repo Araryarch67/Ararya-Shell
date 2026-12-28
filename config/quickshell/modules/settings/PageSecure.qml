@@ -48,7 +48,7 @@ Column {
             Label { width: parent.width; elide: Text.ElideRight; bold: true; font.pixelSize: Theme.px(19); color: Theme.selectedText; text: root.d.step === "" ? "Looking..." : root.d.on ? "Secure Boot is on" : root.d.step === "none" ? "Not on this computer" : "Secure Boot is off" }
             Label {
                 width: parent.width; wrapMode: Text.Wrap; color: Theme.selectedText; opacity: 0.85
-                text: root.d.step === "none" ? "It was not started with UEFI, and Secure Boot needs that." : root.d.on ? (root.d.ours ? "Only what is signed with your keys, those of Microsoft or of the maker can start this computer." : "It uses keys that were not set up here.") : "With it, only what is signed can start this computer. Some games and Windows ask for it. It takes two visits to the firmware (BIOS), and this page says what to do there."
+                text: root.d.step === "none" ? "It was not started with UEFI, and Secure Boot needs that." : root.d.step === "other" ? `The steps here are made for Arch, where kernels come without a signature. ${Updates.distro} looks after that in its own way: search its help for Secure Boot.` : root.d.on ? (root.d.ours ? "Only what is signed with your keys, those of Microsoft or of the maker can start this computer." : "It uses keys that were not set up here.") : "With it, only what is signed can start this computer. Some games and Windows ask for it. It takes two visits to the firmware (BIOS), and this page says what to do there."
             }
         }
     }
