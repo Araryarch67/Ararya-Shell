@@ -1,6 +1,6 @@
 """A cable that another program holds (dhcpcd, udhcpc, dhclient). NetworkManager only looks on there and knows no name servers,
 so when it writes /etc/resolv.conf anew, after a VPN or another DNS, the file is empty and no website is found."""
-import os, subprocess, time
+import os, re, subprocess, time
 from pathlib import Path
 
 FILE = Path(os.environ.get("ARARYA_AT") or "/") / "etc/resolv.conf"
@@ -18,15 +18,28 @@ def held():
     """cables that are connected, but whose name servers NetworkManager does not know"""
     rows = [l.split(":", 2) for l in nmcli("-t", "-f", "DEVICE,TYPE,STATE", "device").splitlines()]
     return [d for d, kind, state in (r for r in rows if len(r) == 3) if kind == "ethernet" and state.startswith("connected") and not nmcli("-g", "IP4.DNS,IP6.DNS", "device", "show", d).strip()]
+def client():
+    """a program that asks for addresses is running. The one of busybox may be called busybox"""
+    def line(p):
+        try: return p.read_bytes()[:80]
+        except OSError: return b""
+    return any(re.search(rb"(^|[/\0])(udhcpc|dhclient|dhcpcd)([:\0 ]|$)", line(p)) for p in Path("/proc").glob("[0-9]*/cmdline"))
+def filled():
+    end = time.monotonic() + 5
+    while emptied() and time.monotonic() < end: time.sleep(.25)
+    return not emptied()
 def mend(wait=0):
     """NetworkManager asks for the address itself, and learns the servers with it. False: names are still missing"""
     end = time.monotonic() + wait
     while not emptied() and time.monotonic() < end: time.sleep(.25)
     if not emptied(): return True
     for d in held(): nmcli("-w", "30", "device", "connect", d)
-    end = time.monotonic() + 5
-    while emptied() and time.monotonic() < end: time.sleep(.25)
-    return not emptied()
+    if filled(): return True
+    # it took the address over as a fixed one. Where a DHCP client got it, NetworkManager can ask as well
+    for d in held() if client() else []:
+        c = nmcli("-g", "GENERAL.CON-UUID", "device", "show", d).strip()
+        if c: nmcli("connection", "modify", c, "ipv4.method", "auto", "ipv4.addresses", "", "ipv4.gateway", "", "ipv4.routes", ""); nmcli("-w", "30", "connection", "up", c)
+    return filled()
 
 
 if __name__ == "__main__": raise SystemExit(not mend(3))

@@ -93,7 +93,15 @@ class Alpine(Swap):
     def file(self): return ROOT / "etc/apk/repositories"
     def lines(self): return re.findall(r"^(https?://\S+?/)((?:v[\d.]+|edge|latest-stable)/(?:main|community))\s*$", read(self.file()), re.M)
     def now(self): return list(dict.fromkeys(u for u, _ in self.lines()))
-    def others(self): return [good(u) for u in re.findall(r"^https://\S+", measure.text(LISTS or "https://mirrors.alpinelinux.org/mirrors.txt"), re.M)]
+    def others(self):
+        """the plain list only has http addresses, this one has both"""
+        text = measure.text(LISTS or "https://mirrors.alpinelinux.org/mirrors.json"); out = []
+        try: found = [u for m in json.loads(text) for u in m.get("urls", [])]
+        except ValueError: found = text.split()
+        for u in found:
+            try: out += [good(u)] if u.startswith("https://") else []
+            except Bad: pass
+        return out
     def sample(self, u): return u + next((p for _, p in self.lines() if p.endswith("community")), self.lines()[0][1]) + f"/{platform.machine()}/APKINDEX.tar.gz"
     def stamp(self, u):
         try: return int(measure.text(u + "last-updated", 100).strip())

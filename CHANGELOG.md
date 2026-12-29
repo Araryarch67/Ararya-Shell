@@ -7,6 +7,7 @@
 
 ### Fixed
 - Websites are still found after a VPN or a change of the DNS where another program holds the cable, as on Alpine and Slackware.
+- Alpine finds its other servers again: its list of them only had addresses without encryption, and was taken for empty.
 - A VPN that does not answer in time is switched off, so another password can be tried right away.
 - Force quit in the panel of a window ends the whole app, also from Flatpak.
 - Ararya Monitor keeps running when the driver of an NVIDIA card hangs.
