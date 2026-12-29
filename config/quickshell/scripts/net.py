@@ -10,7 +10,7 @@ gi.require_version("NM", "1.0")
 from gi.repository import Gio, GLib, NM
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from parts.net import save, vpn
+from parts.net import cable, save, vpn
 
 HOME = Path.home()
 CERTS = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "ararya/certs"
@@ -167,6 +167,10 @@ class Net(vpn.Vpn):
         try: f(r)
         except GLib.Error: pass
 
+    def mend(self):
+        """a VPN that comes or goes makes NetworkManager write the name servers anew"""
+        Gio.Subprocess.new([sys.executable, "-I", cable.__file__], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE)
+
     def saved(self):
         out = []
         for c in self.c.get_connections():
@@ -223,6 +227,7 @@ class Net(vpn.Vpn):
         for o, h in t["hooks"]:
             if o.handler_is_connected(h): o.disconnect(h)
         if t["timer"]: GLib.source_remove(t["timer"])
+        if t.get("vpn"): self.mend()
         if not ok and t["new"]:
             c = self.c.get_connection_by_uuid(t["uuid"])
             if c: c.delete_async(None, lambda s, r: self.quiet(s.delete_finish, r))
@@ -257,7 +262,11 @@ class Net(vpn.Vpn):
         self.trying = {"ssid": ssid, "uuid": ident, "new": new, "eap": eap, "checked": checked, "hooks": [], "timer": 0, "back": back}
         self.trying["timer"] = GLib.timeout_add_seconds(50, self.late); self.soon()
     def late(self):
-        if self.trying: self.trying["timer"] = 0; self.over(False, "timeout", "The network did not answer in time")
+        if self.trying:
+            self.trying["timer"] = 0; ident = self.trying["uuid"] if self.trying.get("vpn") else ""; self.over(False, "timeout", "The network did not answer in time")
+            # a VPN would go on trying, and the next try with another password is refused
+            for a in self.c.get_active_connections():
+                if ident and a.get_uuid() == ident: self.c.deactivate_connection_async(a, None, lambda s, r: self.quiet(s.deactivate_connection_finish, r))
         return False
 
     def do_connect(self, o):
@@ -299,7 +308,7 @@ class Net(vpn.Vpn):
     def do_down(self, o):
         if self.trying and (not o.get("uuid") or self.trying["uuid"] == o.get("uuid")): self.over(False, "stopped", "Stopped")
         for a in self.c.get_active_connections():
-            if a.get_uuid() == o.get("uuid"): self.c.deactivate_connection_async(a, None, lambda s, r: self.quiet(s.deactivate_connection_finish, r))
+            if a.get_uuid() == o.get("uuid"): self.c.deactivate_connection_async(a, None, lambda s, r: (self.quiet(s.deactivate_connection_finish, r), self.mend()))
 
     def do_forget(self, o): self.c.get_connection_by_uuid(o["uuid"]).delete_async(None, lambda s, r: self.quiet(s.delete_finish, r))
     def do_wifi(self, o): self.c.dbus_set_property(NM.DBUS_PATH, NM.DBUS_INTERFACE, "WirelessEnabled", GLib.Variant("b", o["on"]), -1, None, None)

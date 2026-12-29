@@ -74,14 +74,16 @@ if [ -z "$(find /usr/lib*/NetworkManager/VPN /usr/lib/*/NetworkManager/VPN /etc/
 else say "{\"do\":\"import\",\"path\":\"$T/work.ovpn\"}"; sleep 1; ok "OpenVPN is here"; fi
 # a real OpenVPN server on this computer, which wants a name and a password
 if [ "$way" = here ] && command -v openvpn >/dev/null; then
-    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 9 -subj /CN=server -addext basicConstraints=critical,CA:TRUE -keyout "$T/k.pem" -out "$T/c.pem" 2>/dev/null
+    # not -addext: older OpenSSL then writes it twice, and turns its own certificate down
+    printf '[req]\ndistinguished_name=d\nx509_extensions=v\nprompt=no\n[d]\nCN=server\n[v]\nbasicConstraints=critical,CA:TRUE\n' > "$T/ssl.cnf"
+    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 9 -config "$T/ssl.cnf" -keyout "$T/k.pem" -out "$T/c.pem" 2>/dev/null
     printf '#!/bin/sh\n[ "$(cat "$1" | tr "\\n" :)" = "rara:right:" ]\n' > "$T/check"; chmod 755 "$T" "$T/check"; chmod 644 "$T"/*.pem; g=$(getent group nobody >/dev/null && echo nobody || echo nogroup)
     sudo env "PATH=$PATH:/usr/sbin:/sbin" openvpn --dev tun9 --dev-type tun --port 11940 --proto udp4 --local 127.0.0.1 --server 10.8.0.0 255.255.255.0 --topology subnet --ca "$T/c.pem" --cert "$T/c.pem" --key "$T/k.pem" --dh none --verify-client-cert none --username-as-common-name --script-security 2 --auth-user-pass-verify "$T/check" via-file > "$T/server.log" 2>&1 &
     { printf 'client\ndev tun\nproto udp4\nremote 127.0.0.1 11940\nnobind\nauth-user-pass\nroute-nopull\n<ca>\n'; cat "$T/c.pem"; echo '</ca>'; } > "$T/work.ovpn"
     if [ -n "$(find /usr/lib*/NetworkManager/VPN /usr/lib/*/NetworkManager/VPN /etc/NetworkManager/VPN -name '*openvpn*' 2>/dev/null)" ]; then
         sleep 1; say "{\"do\":\"import\",\"path\":\"$T/work.ovpn\"}"; wait_for 'vpn["work"]["tunnel"]["ask"]' && ok "OpenVPN: knows that it needs a password" || no "OpenVPN: import"; V=$(id_of work)
         say "{\"do\":\"login\",\"uuid\":\"$V\",\"user\":\"rara\",\"password\":\"wrong\"}"; wait_for 'not r[-1]["ok"] and r[-1]["vpn"] == "openvpn" and r[-1]["why"] in ("login", "server")' 200 && ok "OpenVPN: says that a password is wrong" || no "OpenVPN: wrong password"
-        say "{\"do\":\"login\",\"uuid\":\"$V\",\"user\":\"rara\",\"password\":\"right\"}"; wait_for 'r[-1]["ok"] and r[-1]["vpn"] == "openvpn"' 200 && ok "OpenVPN: connects" || { no "OpenVPN: connects"; tail -8 "$T/server.log"; sudo journalctl -q -n 25 --no-pager -o cat -u NetworkManager; nmcli device; nmcli connection show --active; sudo cat /etc/NetworkManager/conf.d/92-ararya-vpn.conf; }
+        say "{\"do\":\"login\",\"uuid\":\"$V\",\"user\":\"rara\",\"password\":\"right\"}"; wait_for 'r[-1]["ok"] and r[-1]["vpn"] == "openvpn"' 200 && ok "OpenVPN: connects" || { no "OpenVPN: connects"; tail -8 "$T/server.log"; sudo grep -hE "nm-openvpn" /var/log/messages /var/log/syslog /var/log/daemon.log 2>/dev/null | tail -12; sudo journalctl -q -n 25 --no-pager -o cat -u NetworkManager; nmcli device; nmcli connection show --active; sudo cat /etc/NetworkManager/conf.d/92-ararya-vpn.conf; }
         say "{\"do\":\"down\",\"uuid\":\"$V\"}"; sleep 1; nmcli connection delete work >/dev/null 2>&1
     fi
 fi

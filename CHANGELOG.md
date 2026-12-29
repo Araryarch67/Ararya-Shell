@@ -6,6 +6,8 @@
 - **Force close**: Super+Shift+Q ends an app that hangs, also when Super+Q does nothing. When the driver of the graphics card holds the app, so that nothing can end it, it says so and puts the window out of the way.
 
 ### Fixed
+- Websites are still found after a VPN or a change of the DNS where another program holds the cable, as on Alpine and Slackware.
+- A VPN that does not answer in time is switched off, so another password can be tried right away.
 - Force quit in the panel of a window ends the whole app, also from Flatpak.
 - Ararya Monitor keeps running when the driver of an NVIDIA card hangs.
 - Networks can be added and changed where NetworkManager is older than the rest, as on Slackware 15.

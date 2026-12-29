@@ -2,6 +2,7 @@
 Encrypted through systemd-resolved; without that the plain way, by NetworkManager."""
 import json, os, re, subprocess, sys, time
 from pathlib import Path
+from . import cable
 
 ROOT = Path(os.environ.get("ARARYA_AT") or "/")
 RESOLVED, NM = ROOT / "etc/systemd/resolved.conf.d/90-ararya.conf", ROOT / "etc/NetworkManager/conf.d/91-ararya-dns.conf"
@@ -56,7 +57,9 @@ def automatic():
         if resolved() and not old["enabled"]: run("systemctl", "disable", "--now", "systemd-resolved")
         elif resolved(): run("systemctl", "restart", "systemd-resolved")
         point(old["link"], old["text"])
-    reload(); KEPT.unlink(missing_ok=True)
+    reload()
+    if old and not resolved() and not cable.mend(3): point(old["link"], old["text"])
+    KEPT.unlink(missing_ok=True)
 
 
 def use(c):
