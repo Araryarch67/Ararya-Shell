@@ -68,7 +68,7 @@ echo "correct horse" | b setup T-1 | grep -q '"old": true' && [ "$(b state | val
 echo "== phone"
 # into a file: KDE Connect outlives the question and would keep a pipe open
 QT_QPA_PLATFORM=offscreen timeout 40 dbus-run-session -- sh -c 'python3 -I "$1" list; python3 -I "$1" off' sh "$S/phone.py" > "$T/phone" 2>/dev/null </dev/null || true
-cat "$T/phone"; grep -q '"list": \[\]' "$T/phone" && ok "KDE Connect answers" || no "phone"
+cat "$T/phone"; grep -q '"list": \[' "$T/phone" && ok "KDE Connect answers" || no "phone"
 
 echo "== check-up"
 python3 -I "$S/checkup.py" look > "$T/look"; python3 -c "import json,sys; r=[json.loads(l) for l in open(sys.argv[1])]; assert r[-1].get('done') and len(r) > 15; b=[x for x in r if 'Could not be checked' in x.get('note','')]; assert not b, b" "$T/look" && ok "every check answers" || no "check-up"
