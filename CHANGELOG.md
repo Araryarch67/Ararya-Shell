@@ -1,6 +1,6 @@
 # Changes
 
-## Next
+## 1.17.0
 
 ### New
 - **Force close**: Super+Shift+Q ends an app that hangs, also when Super+Q does nothing. When the driver of the graphics card holds the app, so that nothing can end it, it says so and puts the window out of the way.
