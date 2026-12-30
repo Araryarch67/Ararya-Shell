@@ -5,6 +5,7 @@
   store.py search WORDS...            in all three places at once
   store.py app own:NAME | [flatpak:ID] [arch:PACKAGE] [aur:PACKAGE]      everything about one app, and where it comes from
   store.py mine                       what is installed
+  store.py fresh                      apps from GitHub that have a newer version
   store.py goes PACKAGE               what leaves together with it, or why it has to stay
   store.py get flatpak|arch|own ID    installs. In a terminal, or a job of job.py
   store.py bring flatpak|arch ID      installs as a job, and says if it worked
@@ -114,7 +115,7 @@ def mine():
     for i, o in OWN.items():
         a = next((a for a in out if a["id"] in o["packs"]), None)
         if a: a.update(key="own:" + i)
-        elif not o["packs"] and nest(i).is_file(): out.append({"key": "own:" + i, "name": o["name"], "note": o["note"], "look": str(nest(i).parent / f"{i}.png"), "id": i, "version": "", "size": nest(i).stat().st_size, "open": i, "window": True, "needed": [], "stays": False, "time": int(nest(i).stat().st_mtime)})
+        elif not o["packs"] and nest(i).is_file(): out.append({"key": "own:" + i, "name": o["name"], "note": o["note"], "look": str(nest(i).parent / f"{i}.png"), "id": i, "version": held(i)[0], "size": nest(i).stat().st_size, "open": i, "window": True, "needed": [], "stays": False, "time": int(nest(i).stat().st_mtime)})
         if a or not o["packs"] and nest(i).is_file(): (a or out[-1])["from"] = "own"
     out += [{"key": "flatpak:" + i, "name": f["name"], "note": "", "look": i, "from": "flatpak", "id": i, "version": f["version"], "size": f["size"], "open": i, "window": True, "needed": [], "stays": False, "time": 0} for i, f in flat.items()]
     return {"apps": sorted(out, key=lambda a: a["name"].lower())}
@@ -137,6 +138,23 @@ def newest(i):
     d = fetch(f"{API}/{OWN[i]['repo']}/releases/latest"); a = next((a for a in d.get("assets") or [] if re.fullmatch(OWN[i]["asset"], a["name"])), None)
     if not a: raise Stop("The newest release has nothing for this computer")
     return {"version": str(d.get("tag_name", "")).removeprefix("v"), "url": a["browser_download_url"], "size": a.get("size") or 0, "sum": str(a.get("digest") or "").removeprefix("sha256:"), "changes": (d.get("body") or "")[:3000]}
+def latest(i): return save("own-" + i, newest(i))
+def note(i): return nest(i).parent / f"{i}.version"
+def held(i, new=None):
+    """The version of the file that is here, and the newer one there is. The file itself decides: an app may have renewed itself."""
+    s = summed(nest(i))
+    try: v, was = note(i).read_text().split()
+    except (OSError, ValueError): v = was = ""
+    if new and s == new["sum"]: return new["version"], ""
+    return v if s == was else "", new["version"] if new and new["sum"] else ""
+def fresh():
+    """Asks GitHub itself, not what was kept."""
+    here = [i for i, o in OWN.items() if not o["packs"] and nest(i).is_file()]; l, mute = [], []
+    for i, new in zip(here, together(*((soft, latest, i) for i in here)) if here else []):
+        if not new: mute.append(OWN[i]["name"]); continue
+        v, more = held(i, new)
+        if more: l.append({"id": i, "name": OWN[i]["name"], "old": v or "older", "new": more, "size": new["size"]})
+    return {"apps": l, "trouble": f"GitHub did not answer about {' and '.join(mute)}" if mute else ""}
 def shown(i, path):
     """Qt has no WebP of its own, so such a picture is changed once and kept."""
     at = raw(i, path)
@@ -152,9 +170,10 @@ def shown(i, path):
 def page(i):
     o = OWN.get(i)
     if not o: raise Stop("That is not the name of an app")
-    pk, new = together(packages, (soft, lambda: kept("own-" + i, lambda: newest(i), 3))); at = owned(i, pk); new = new or {}
+    pk, new = together(packages, (soft, lambda: kept("own-" + i, lambda: newest(i), 1 / 6))); at = owned(i, pk); new = new or {}
+    v, more = (pk[at], "") if at in pk else held(i, new) if at else (new.get("version", ""), "")
     size = heavy((cards(run("pacman", "-Qi", at)[1]) or [{}])[0].get("Installed Size")) if at in pk else nest(i).stat().st_size if at else new.get("size", 0) if not o["packs"] else 0
-    src = {"from": "own", "id": i, "pack": at if at in pk else "", "version": pk.get(at, "") if at in pk else new.get("version", ""), "download": new.get("size", 0), "size": size, "note": "", "have": "yes" if at else "", "open": i if at else "", "stays": False}
+    src = {"from": "own", "id": i, "pack": at if at in pk else "", "version": v, "newer": more, "download": new.get("size", 0), "size": size, "note": "", "have": "yes" if at else "", "open": i if at else "", "stays": False}
     d = {"name": o["name"], "note": o["note"], "about": o["about"], "icon": raw(i, o["icon"]), "by": "Ararya, who makes this shell", "license": o["license"], "free": bool(o["license"]), "web": o["web"], "sure": False, "shots": [], "changes": "", "sources": [src], "helper": "", "trouble": "" if new else "GitHub did not answer", "key": "own:" + i}
     yield d                            # the pictures may take a moment
     if o["shots"]: yield d | {"shots": [{"small": p, "big": p, "ratio": 1.6} for p in together(*((soft, shown, i, p) for p in o["shots"])) if p]}
@@ -162,7 +181,7 @@ def summed(f):
     with open(f, "rb") as h: return hashlib.file_digest(h, "sha256").hexdigest()
 def settle(i):
     """A program that is one file: into your home folder, with its place in the menu. Needs no password."""
-    o, to = OWN[i], nest(i); new = newest(i)
+    o, to = OWN[i], nest(i); new = latest(i)
     if os.uname().machine != "x86_64": raise Stop("There is none for this kind of processor")
     if not re.fullmatch(r"[0-9a-f]{64}", new["sum"]): raise Stop("GitHub gave no checksum for it, so it was not installed")
     to.parent.mkdir(parents=True, exist_ok=True); part = to.with_suffix(".part")
@@ -171,7 +190,7 @@ def settle(i):
     try:
         if step("curl", "-fL", "--proto", "=https,http" if API.startswith("http://127.") else "=https", "--retry", "2", "-#", "-o", str(part), "--", new["url"]): raise Stop("The download did not work. Are you online?")
         if summed(part) != new["sum"]: raise Stop("The file does not match its checksum, so it was not installed")
-        print("The checksum is right", flush=True); part.chmod(0o755); part.replace(to)
+        print("The checksum is right", flush=True); part.chmod(0o755); runs = running(to); part.replace(to); note(i).write_text(f"{new['version']} {new['sum']}\n")
     finally: part.unlink(missing_ok=True)
     pic = to.parent / f"{i}.png"
     try:
@@ -180,11 +199,19 @@ def settle(i):
     m = DATA / f"applications/{i}.desktop"; m.parent.mkdir(parents=True, exist_ok=True); esc = str(to).replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%")
     # an AppImage opens itself with FUSE. Without that it can still unpack itself at every start
     env = "env APPIMAGE_EXTRACT_AND_RUN=1 " if new["url"].endswith(".AppImage") and not (shutil.which("fusermount3") or shutil.which("fusermount")) else ""
-    m.write_text(f"[Desktop Entry]\nType=Application\nName={o['name']}\nComment={o['note']}\nExec={env}\"{esc}\"\nIcon={pic if pic.is_file() else 'folder-download'}\nCategories={o.get('menu', 'Network;')}\nX-Ararya-Store={i}\n"); print(f"{o['name']} is in the launcher"); return 0
+    m.write_text(f"[Desktop Entry]\nType=Application\nName={o['name']}\nComment={o['note']}\nExec={env}\"{esc}\"\nIcon={pic if pic.is_file() else 'folder-download'}\nCategories={o.get('menu', 'Network;')}\nX-Ararya-Store={i}\n"); print(f"{o['name']} is in the launcher")
+    if runs: print(f"{o['name']} is still open in its old version. Quit it, also from the tray, and open it again")
+    return 0
+def running(p):
+    for x in Path("/proc").glob("[0-9]*/exe"):
+        try:
+            if os.readlink(x) == str(p): return True
+        except OSError: pass
+    return False
 def unsettle(i):
     m = DATA / f"applications/{i}.desktop"
     if m.is_file() and f"X-Ararya-Store={i}" in m.read_text(errors="replace"): m.unlink()
-    for f in (nest(i), nest(i).with_suffix(".old"), nest(i).parent / f"{i}.png"): f.unlink(missing_ok=True)
+    for f in (nest(i), nest(i).with_suffix(".old"), nest(i).parent / f"{i}.png", note(i)): f.unlink(missing_ok=True)
     try: nest(i).parent.rmdir()
     except OSError: pass
     print("Removed. What it saved is still there"); return 0
@@ -209,6 +236,8 @@ def mark(l, have=None, there=None):
         if not a["here"] and a["flat"] and not a["arch"] and (n := next((n for n in names(a["flat"], a["name"]) for n in (n, n + "-bin", n + "-desktop") if n in pk), "")): a["aur"], a["here"] = n, "aur"
         a["id"] = a["flat"] or a["arch"] or a["aur"]; a["key"] = " ".join(f"{k}:{a[f]}" for k, f in (("flatpak", "flat"), ("arch", "arch"), ("aur", "aur")) if a[f]); a.pop("words", None)
     return l
+def save(name, new):
+    f = KEEP / f"{name}.json"; KEEP.mkdir(parents=True, exist_ok=True); t = f.with_suffix(f".{os.getpid()}"); t.write_text(json.dumps(new)); t.replace(f); return new
 def kept(name, make, hours=12):
     f = KEEP / f"{name}.json"
     try: old = json.loads(f.read_text())
@@ -218,7 +247,7 @@ def kept(name, make, hours=12):
     except (OSError, ValueError, KeyError, TypeError):
         if old: return old
         raise Stop("Flathub did not answer. Is the internet on?")
-    KEEP.mkdir(parents=True, exist_ok=True); t = f.with_suffix(f".{os.getpid()}"); t.write_text(json.dumps(new)); t.replace(f); return new
+    return save(name, new)
 def age():
     try: return int((time.time() - max(f.stat().st_mtime for f in SYNC.glob("*.db"))) / 86400)
     except (OSError, ValueError): return 0
@@ -412,7 +441,7 @@ def main():
     if w == "get" and len(a) == 2 or w == "drop" and len(a) in (2, 3):
         try: return (get if w == "get" else drop)(*a)
         except Stop as e: print(e); return 1
-    f = {"front": front, "kind": kind, "mine": mine, "app": app, "goes": goes, "bring": bring, "search": lambda *a: search(" ".join(a[1:] if a[:1] == ("--",) else a))}.get(w)
+    f = {"front": front, "kind": kind, "mine": mine, "fresh": fresh, "app": app, "goes": goes, "bring": bring, "search": lambda *a: search(" ".join(a[1:] if a[:1] == ("--",) else a))}.get(w)
     if not f: sys.exit(__doc__)
     try:
         d = f(*a)

@@ -23,8 +23,9 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == "/gh/Donat/releases/latest":
             sums = hashlib.sha256(b"#!/bin/sh\necho donat\n").hexdigest() if not os.path.exists(sys.argv[1] + "/bad") else "0" * 64
             return s.say({"tag_name": "v1.2.3", "assets": [{"name": "donat-cli-v1.2.3-linux-x64", "digest": "x"}, {"name": "Donat-v1.2.3-linux-x64", "size": 21, "digest": "sha256:" + sums, "browser_download_url": f"http://127.0.0.1:{s.server.server_port}/file"}]})
-        if p == "/gh/OpenKlip/releases/latest": return s.say({"tag_name": "v0.1.0", "assets": [{"name": "OpenKlip-amd64.deb", "digest": "x"}, {"name": "OpenKlip-x86_64.AppImage", "size": 21, "digest": "sha256:" + hashlib.sha256(b"#!/bin/sh\necho donat\n").hexdigest(), "browser_download_url": f"http://127.0.0.1:{s.server.server_port}/file/OpenKlip-x86_64.AppImage"}]})
+        if p == "/gh/OpenKlip/releases/latest": new = os.path.exists(sys.argv[1] + "/newer"); return s.say({"tag_name": "v0.2.0" if new else "v0.1.0", "assets": [{"name": "OpenKlip-amd64.deb", "digest": "x"}, {"name": "OpenKlip-x86_64.AppImage", "size": 21, "digest": "sha256:" + hashlib.sha256(b"#!/bin/sh\necho newer\n" if new else b"#!/bin/sh\necho donat\n").hexdigest(), "browser_download_url": f"http://127.0.0.1:{s.server.server_port}/{'newer' if new else 'file'}/OpenKlip-x86_64.AppImage"}]})
         if p == "/raw/OpenKlip/master/crates/core/assets/openklip.png": s.send_response(200); s.end_headers(); s.wfile.write(b"icon"); return
+        if p.startswith("/newer"): s.send_response(200); s.end_headers(); s.wfile.write(b"#!/bin/sh\necho newer\n"); return
         if p.startswith("/file"): s.send_response(200); s.end_headers(); s.wfile.write(b"#!/bin/sh\necho donat\n"); return
         s.say({}, 404)
 s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); open(sys.argv[1] + "/port", "w").write(str(s.server_port)); s.serve_forever()
@@ -77,5 +78,14 @@ if [ "$(uname -m)" = x86_64 ]; then
     s app own:openklip; is "OpenKlip has a page without pictures, and says it has no license" '(len(l), d["shots"], d["free"], d["sources"][0]["version"])' "(1, [], False, '0.1.0')"
     s get own openklip || no openklip; m="$T/my data/applications/openklip.desktop"; [ -x "$T/my data/ararya/apps/openklip/OpenKlip" ] && [ "$(cat "$T/my data/ararya/apps/openklip/openklip.png")" = icon ] && grep -q '^Categories=AudioVideo;Video;$' "$m" && ok "it is installed with its icon, from the branch it has" || no "get openklip"
     s search clipper; is "and found by what it does" '(d["apps"][0]["key"], d["apps"][0]["here"])' "('own:openklip', 'own')"
+    s fresh; is "nothing newer yet" '(d["apps"], d["trouble"])' "([], '')"; K="$T/my data/ararya/apps/openklip"
+    touch "$T/newer"; s app own:openklip; is "what was kept a moment ago shows the version that is here" '(d["sources"][0]["version"], d["sources"][0]["newer"])' "('0.1.0', '')"
+    s fresh; is "a new version is found at once" '[(a["id"], a["old"], a["new"]) for a in d["apps"]]' "[('openklip', '0.1.0', '0.2.0')]"
+    s app own:openklip; is "and its page knows it too" '(d["sources"][0]["version"], d["sources"][0]["newer"])' "('0.1.0', '0.2.0')"
+    mv "$K/openklip.version" "$T/kept"; s fresh; is "also for one that was installed before versions were written down" '[(a["old"], a["new"]) for a in d["apps"]]' "[('older', '0.2.0')]"; mv "$T/kept" "$K/openklip.version"
+    touch "$T/off"; s fresh; is "without internet it says so" '(d["apps"], d["trouble"])' "([], 'GitHub did not answer about OpenKlip')"; rm "$T/off"
+    ARARYA_JOB=1 python3 -I "$S/updates.py" install own > "$T/out" 2>&1 && [ "$("$K/OpenKlip")" = newer ] || no "update openklip"; s fresh; is "Ararya Updates installs it" 'd["apps"]' "[]"
+    s mine; is "and the new version is written down" '[a["version"] for a in d["apps"] if a["from"] == "own"]' "['0.2.0']"
+    printf '#!/bin/sh\necho itself\n' > "$K/OpenKlip"; s mine; is "an app that renewed itself gets no wrong number" '[a["version"] for a in d["apps"] if a["from"] == "own"]' "['']"
     s drop own openklip && [ -z "$(find "$T/my data" -type f)" ] && ok "and leaves nothing behind either" || no "drop openklip"
 fi

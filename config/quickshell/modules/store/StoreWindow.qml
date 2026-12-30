@@ -268,7 +268,8 @@ AppWindow {
                     id: acts
                     anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter } spacing: 8
                     visible: !!page.s
-                    Btn { visible: !!page.s?.have && page.s.open !== ""; implicitHeight: 44; radius: 22; main: true; icon: "open_in_new"; word: "Open"; onClicked: win.start(page.s.open) }
+                    Btn { visible: !!page.s?.newer; implicitHeight: 44; radius: 22; main: true; icon: "download"; word: win.working ? "Working" : "Update"; enabled: !win.working; opacity: enabled ? 1 : 0.45; onClicked: win.install() }
+                    Btn { visible: !!page.s?.have && page.s.open !== ""; implicitHeight: 44; radius: 22; main: !page.s?.newer; icon: "open_in_new"; word: "Open"; onClicked: win.start(page.s.open) }
                     Btn { visible: !!page.s?.have && !page.s.stays; implicitHeight: 44; radius: 22; icon: "delete"; word: "Remove"; enabled: !win.working; opacity: enabled ? 1 : 0.45; onClicked: { if (!page.s.pack && ["flatpak", "own"].includes(page.s.from)) { page.s.from === "flatpak" ? leave.go("goes", "flatpak:" + page.s.id) : (win.goes = { stays: "", goes: [], size: page.s.size }); } else leave.go("goes", page.s.pack || page.s.id); } }
                     Btn { visible: !!page.s && !page.s.have; implicitHeight: 44; radius: 22; main: true; icon: "download"; word: win.working ? "Working" : "Install"; enabled: !win.working && (page.s?.from !== "aur" || !!page.a?.helper); opacity: enabled ? 1 : 0.45; onClicked: win.install() }
                 }
@@ -312,10 +313,10 @@ AppWindow {
                                 Label { bold: true; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Theme.px(14); color: way.on && ways.n > 1 ? Theme.accent : Theme.text; text: ({ arch: "From " + Updates.distro, flatpak: "From Flathub", aur: "From the AUR", own: "From GitHub" })[way.modelData.from] }
                                 Label { anchors { right: parent.right; verticalCenter: parent.verticalCenter } font.pixelSize: Theme.px(12); color: way.modelData.have ? Theme.accent : Theme.dim; text: way.modelData.have ? "Installed" : way.index === 0 && ways.n > 1 ? "Suggested" : "" }
                             }
-                            Label { width: parent.width; elide: Text.ElideRight; color: Theme.variant; font.pixelSize: Theme.px(12); text: way.modelData.id + (way.modelData.version ? "  " + way.modelData.version : "") }
+                            Label { width: parent.width; elide: Text.ElideRight; color: Theme.variant; font.pixelSize: Theme.px(12); text: way.modelData.id + (way.modelData.version ? "  " + way.modelData.version : "") + (way.modelData.newer ? `, ${way.modelData.newer} is out` : "") }
                             Label { width: parent.width; elide: Text.ElideRight; color: Theme.dim; font.pixelSize: Theme.px(12)
                                 text: way.modelData.from === "aur" ? `${way.modelData.votes ?? 0} votes` + (way.modelData.changed ? ", changed " + Qt.formatDateTime(new Date(way.modelData.changed * 1000), "d MMM yyyy") : "")
-                                    : [way.modelData.download && !way.modelData.have ? win.size(way.modelData.download) + " to download" : "", way.modelData.size ? win.size(way.modelData.size) + " on disk" : ""].filter(x => x).join(", ") }
+                                    : [way.modelData.download && (!way.modelData.have || way.modelData.newer) ? win.size(way.modelData.download) + " to download" : "", way.modelData.size ? win.size(way.modelData.size) + " on disk" : ""].filter(x => x).join(", ") }
                         }
                         StateLayer { onClicked: win.at = way.index }
                     }

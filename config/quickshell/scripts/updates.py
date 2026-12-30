@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Updates for this computer from Arch, the AUR, Flatpak, programs you build from Git, and firmware; and Arch news since the last update.
+"""Updates for this computer from Arch, the AUR, Flatpak, GitHub (apps by Ararya), programs you build from Git, and firmware; and Arch news since the last update.
   updates.py                          looks everywhere at once (JSON). Changes nothing but what Git knows of a source
-  updates.py install WHAT...          in a terminal, or a job of job.py: arch, aur, flatpak, firmware, git, git:NAME
+  updates.py install WHAT...          in a terminal, or a job of job.py: arch, aur, flatpak, own, firmware, git, git:NAME
   updates.py repair unlock|keys       after another program left pacman locked; or when signatures are not known
   updates.py sources                  the programs from Git (JSON)
   updates.py add ADDRESS|FOLDER [NAME]     one more. An address is fetched to ~/.local/src
@@ -78,6 +78,14 @@ def flatpak():
         f = (x.split("\t") + ["", "", ""])[:4]
         if f[1] and f[1] not in seen: seen.add(f[1]); l.append(item("flatpak", f[0] or f[1], now.get(f[1], ""), f[2] if f[2] and f[2] != now.get(f[1]) else "new build", weigh(f[3]), id=f[1]))
     return l
+STORE = Path(__file__).resolve().parent / "store.py"
+def own():
+    """Apps that Ararya Store took from GitHub"""
+    r = run(sys.executable, "-I", STORE, "fresh", t=60)
+    try: d = json.loads(r.stdout)
+    except (AttributeError, ValueError): raise Stop("Ararya Store could not look for updates")
+    if d.get("trouble"): out["trouble"]["own"] = d["trouble"]
+    return [item("own", a["name"], a["old"], a["new"], a["size"], id=a["id"]) for a in d.get("apps", [])]
 def firmware():
     if not out["firmware"]: return []
     r = run("fwupdmgr", "get-updates", "--json", "--no-unreported-check", t=60)
@@ -180,11 +188,11 @@ def look():
         try: got[f.__name__] = f()
         except Stop as e: out["trouble"][f.__name__] = str(e)
         except Exception as e: out["trouble"][f.__name__] = "Could not look: " + str(e)[:120]
-    l = [threading.Thread(target=one, args=(f,)) for f in (arch, aur, flatpak, gits, firmware, news, itself, left)]
+    l = [threading.Thread(target=one, args=(f,)) for f in (arch, aur, flatpak, own, gits, firmware, news, itself, left)]
     for t in l: t.start()
     for t in l: t.join()
-    for f in (arch, aur, flatpak, gits, firmware): out["updates"] += got.get(f.__name__) or []
-    out["download"] += sum(u["size"] for u in out["updates"] if u["from"] in ("flatpak", "firmware")); return out
+    for f in (arch, aur, flatpak, own, gits, firmware): out["updates"] += got.get(f.__name__) or []
+    out["download"] += sum(u["size"] for u in out["updates"] if u["from"] in ("flatpak", "own", "firmware")); return out
 
 
 # ---- in a terminal
@@ -217,10 +225,11 @@ def install(what):
             elif not helper(): print("\n   Packages from the AUR need yay or paru."); good = False
             else: good = step("Packages from the AUR", [helper(), "-Sua", "--devel", *(["--answerclean", "None", "--answerdiff", "All"] if JOB and helper() == "yay" else [])])
         elif w == "flatpak": good = step("Apps from Flatpak", ["flatpak", "update", *(["-y"] if JOB else [])])
+        elif w == "own": good = all([step(u["name"], [sys.executable, "-I", str(STORE), "get", "own", u["id"]]) for u in own()]) and "own" not in out["trouble"]
         elif w == "firmware": good = step("Firmware", ["fwupdmgr", "update"])
         elif w == "git": good = all([make(s["name"]) for s in sources() if s.get("waits") and s["build"]])
         elif w.startswith("git:"): good = make(w[4:])
-        else: raise Stop("There is: arch, aur, flatpak, firmware, git, git:NAME")
+        else: raise Stop("There is: arch, aur, flatpak, own, firmware, git, git:NAME")
         if not good: bad.append(w)
     print("\n" + ("Did not finish: " + ", ".join(bad) + ". Read the lines above." if bad else "Everything is installed" if JOB else "Done. You can close this window.")); return not bad
 

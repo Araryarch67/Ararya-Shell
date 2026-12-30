@@ -1,5 +1,10 @@
 # Changes
 
+## Next
+
+### New
+- **Updates for apps from GitHub**: Ararya Updates finds new versions of OpenKlip and Donat, and their page in Ararya Store has a button for it. It also shows the version you have, no longer the newest one.
+
 ## 1.17.0
 
 ### New

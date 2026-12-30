@@ -24,6 +24,7 @@ Flickable {
             SetRow { title: "AUR"; note: root.d.helper ? `${root.many("aur")}. Built with ${root.d.helper}, which shows you what it is about to run` : "Needs yay or paru to build packages" }
             SetRow { title: "Flatpak"; note: root.d.flatpak ? root.many("flatpak") : "Apps from Flathub, apart from the system"
                 Btn { visible: Updates.data.checked > 0 && !root.d.flatpak; icon: "download"; word: "Install Flatpak"; onClicked: Jobs.install("Flatpak", ["flatpak"]) } }
+            SetRow { title: "GitHub"; note: root.many("own") + ". Apps by Ararya that came from Ararya Store" }
             SetRow { visible: root.d.firmware; title: "Firmware"; note: root.many("firmware") + ". Never part of Update all, because it restarts the computer" }
         }
         Group {

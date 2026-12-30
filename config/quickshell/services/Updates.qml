@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Io
 import qs.config
 
-// Waiting updates from Arch, the AUR, Flatpak, Git and firmware, and Arch news (scripts/updates.py). Looks every three hours.
+// Waiting updates from Arch, the AUR, Flatpak, GitHub, Git and firmware, and Arch news (scripts/updates.py). Looks every three hours.
 Singleton {
     id: root
     property var data: ({ updates: [], news: [], download: 0, restart: false, last: 0, checked: 0, error: "", version: "", releases: [], shellError: "", trouble: {}, sources: [], free: 0, waiting: [], helper: "", flatpak: false, firmware: false })
@@ -40,7 +40,7 @@ Singleton {
     property bool twice: false
     function check() { if (ask.running) twice = true; else ask.running = true; }
     // where they come from; firmware is never part of "all", because it restarts the computer
-    readonly property var kinds: [{ id: "arch", name: distro }, { id: "aur", name: "AUR" }, { id: "flatpak", name: "Flatpak" }, { id: "git", name: "Git" }, { id: "firmware", name: "Firmware" }]
+    readonly property var kinds: [{ id: "arch", name: distro }, { id: "aur", name: "AUR" }, { id: "flatpak", name: "Flatpak" }, { id: "own", name: "GitHub" }, { id: "git", name: "Git" }, { id: "firmware", name: "Firmware" }]
     readonly property var here: kinds.filter(k => data.updates.some(u => u.from === k.id))
     readonly property string script: Quickshell.shellPath("scripts/updates.py")
     // what you build from Git is a job of its own: its command may want more than pacman

@@ -92,7 +92,7 @@ AppWindow {
                     required property int index
                     width: list.width; height: row.modelData.what ? 54 : 46
                     Enter { of: row; order: row.index; dy: 24; zoom: 0.98 }
-                    Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; size: 18; color: Theme.variant; text: ({ aur: "group", flatpak: "package_2", git: "account_tree", firmware: "developer_board" })[row.modelData.from] ?? (/^linux(-|$)/.test(row.modelData.name) ? "memory" : /hypr|quickshell|qt6/.test(row.modelData.name) ? "desktop_windows" : "deployed_code") }
+                    Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; size: 18; color: Theme.variant; text: ({ aur: "group", flatpak: "package_2", own: "storefront", git: "account_tree", firmware: "developer_board" })[row.modelData.from] ?? (/^linux(-|$)/.test(row.modelData.name) ? "memory" : /hypr|quickshell|qt6/.test(row.modelData.name) ? "desktop_windows" : "deployed_code") }
                     Column {
                         x: 52; width: parent.width * 0.42 - 52; anchors.verticalCenter: parent.verticalCenter; spacing: 1
                         Label { width: parent.width; elide: Text.ElideRight; text: row.modelData.name; font.pixelSize: Theme.px(14) }

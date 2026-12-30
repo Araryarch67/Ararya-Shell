@@ -32,4 +32,8 @@ yay -Sua --devel
 flatpak update" ] && ok "all in order: Arch first, then the AUR" || no order
 touch "$T/broken"; : > "$T/did"; u install arch aur && no half || { ! grep -q yay "$T/did" && ok "no AUR on top of a broken upgrade" || no half; }
 rm "$T/bin/yay"; if ! PATH=$T/bin:/usr/bin command -v yay paru > /dev/null; then echo '{"results":[]}' > "$T/none"; else echo "skip without a helper: yay is installed here"; fi
+mkdir -p "$XDG_DATA_HOME/ararya/apps/openklip" "$T/gh/OpenKlip/releases"; echo old > "$XDG_DATA_HOME/ararya/apps/openklip/OpenKlip"; export ARARYA_GITHUB=file://$T/gh XDG_CACHE_HOME=$T/cache
+printf '{"tag_name":"v2.0.0","assets":[{"name":"OpenKlip-x86_64.AppImage","size":7,"digest":"sha256:%064d","browser_download_url":"https://x.test/f"}]}' 1 > "$T/gh/OpenKlip/releases/latest"
+u; [ "$(j '[(x["name"], x["old"], x["new"], x["id"]) for x in d["updates"] if x["from"]=="own"]')" = "[('OpenKlip', 'older', '2.0.0', 'openklip')]" ] && ok "an app from GitHub has a new version" || no own
+rm "$T/gh/OpenKlip/releases/latest"; u; [ "$(j 'd["trouble"].get("own")')" = "GitHub did not answer about OpenKlip" ] && ok "and it says when GitHub does not answer" || no silent
 u forget prog; [ -d "$HOME/prog" ] && u sources && [ "$(j d)" = "[]" ] && ok "off the list, the folder stays" || no forget
