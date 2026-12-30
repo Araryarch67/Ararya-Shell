@@ -4,6 +4,7 @@
 
 ### New
 - **Force close**: Super+Shift+Q ends an app that hangs, also when Super+Q does nothing. When the driver of the graphics card holds the app, so that nothing can end it, it says so and puts the window out of the way.
+- **OpenKlip in Ararya Store**: makes vertical clips from live streams, and posts them.
 
 ### Fixed
 - Websites are still found after a VPN or a change of the DNS where another program holds the cable, as on Alpine and Slackware.

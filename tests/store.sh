@@ -23,7 +23,9 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == "/gh/Donat/releases/latest":
             sums = hashlib.sha256(b"#!/bin/sh\necho donat\n").hexdigest() if not os.path.exists(sys.argv[1] + "/bad") else "0" * 64
             return s.say({"tag_name": "v1.2.3", "assets": [{"name": "donat-cli-v1.2.3-linux-x64", "digest": "x"}, {"name": "Donat-v1.2.3-linux-x64", "size": 21, "digest": "sha256:" + sums, "browser_download_url": f"http://127.0.0.1:{s.server.server_port}/file"}]})
-        if p == "/file": s.send_response(200); s.end_headers(); s.wfile.write(b"#!/bin/sh\necho donat\n"); return
+        if p == "/gh/OpenKlip/releases/latest": return s.say({"tag_name": "v0.1.0", "assets": [{"name": "OpenKlip-amd64.deb", "digest": "x"}, {"name": "OpenKlip-x86_64.AppImage", "size": 21, "digest": "sha256:" + hashlib.sha256(b"#!/bin/sh\necho donat\n").hexdigest(), "browser_download_url": f"http://127.0.0.1:{s.server.server_port}/file/OpenKlip-x86_64.AppImage"}]})
+        if p == "/raw/OpenKlip/master/crates/core/assets/openklip.png": s.send_response(200); s.end_headers(); s.wfile.write(b"icon"); return
+        if p.startswith("/file"): s.send_response(200); s.end_headers(); s.wfile.write(b"#!/bin/sh\necho donat\n"); return
         s.say({}, 404)
 s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); open(sys.argv[1] + "/port", "w").write(str(s.server_port)); s.serve_forever()
 P
@@ -72,4 +74,8 @@ if [ "$(uname -m)" = x86_64 ]; then
     s app own:donat; is "a page about it, pictures last" "([len(x[\"shots\"]) for x in l], d[\"sources\"][0][\"version\"], d[\"sources\"][0][\"have\"])" "([0, 3], '1.2.3', '')"; s get own donat || no donat; m="$T/my data/applications/donat.desktop"; [ "$("$T/my data/ararya/apps/donat/Donat")" = donat ] && grep -q '^Exec="/' "$m" && ok "Donat goes into the home folder and the menu"
     s mine; is "and is listed" '[a["name"] for a in d["apps"] if a["from"] == "own"]' "['Donat']"; s search donat; is "found by name" '(d["apps"][0]["key"], d["apps"][0]["here"])' "('own:donat', 'own')"
     s drop own donat && [ -z "$(find "$T/my data" -type f)" ] && ok "and leaves nothing behind" || no "drop donat"
+    s app own:openklip; is "OpenKlip has a page without pictures, and says it has no license" '(len(l), d["shots"], d["free"], d["sources"][0]["version"])' "(1, [], False, '0.1.0')"
+    s get own openklip || no openklip; m="$T/my data/applications/openklip.desktop"; [ -x "$T/my data/ararya/apps/openklip/OpenKlip" ] && [ "$(cat "$T/my data/ararya/apps/openklip/openklip.png")" = icon ] && grep -q '^Categories=AudioVideo;Video;$' "$m" && ok "it is installed with its icon, from the branch it has" || no "get openklip"
+    s search clipper; is "and found by what it does" '(d["apps"][0]["key"], d["apps"][0]["here"])' "('own:openklip', 'own')"
+    s drop own openklip && [ -z "$(find "$T/my data" -type f)" ] && ok "and leaves nothing behind either" || no "drop openklip"
 fi

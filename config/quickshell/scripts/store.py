@@ -39,7 +39,9 @@ OWN = {
     "riflay": {"name": "Riflay", "repo": "Riflay", "note": "Your own music and YouTube Music in one player", "icon": "assets/icon/master-1024.png", "web": "https://www.riflay.my.id/", "license": "AGPL-3.0", "packs": ["riflay-bin", "riflay"], "asset": r"Riflay-linux-x86_64\.pkg\.tar\.zst", "find": "music player song lyrics youtube flac audio",
         "shots": [f"docs/screenshots/{n}.webp" for n in ("home", "fullscreen", "lyrics", "smart-playlists", "stats")], "about": "Brings the music on your computer and YouTube Music together in one library.\n\n\u2022  FLAC and other lossless music, untouched on devices that can\n\u2022  Lyrics that follow the song\n\u2022  Smart playlists, statistics and visualizers\n\u2022  Ararya Shell shows its song, lyrics and controls"},
     "donat": {"name": "Donat", "repo": "Donat", "note": "Saves videos, audio and photos from a link", "icon": "assets/brand/icon-256.png", "web": "https://github.com/Araryarch67/Donat", "license": "GPL-3.0", "packs": [], "asset": r"Donat-v[\d.]+-linux-x64", "find": "download downloader video audio photo converter compress pdf background tiktok instagram youtube",
-        "shots": [f"assets/screenshots/{n}.png" for n in ("home", "tools", "profiles")], "about": "Paste a link and choose the quality. Everything happens on this computer, without an account.\n\n\u2022  Many links at once, and whole profiles\n\u2022  A gallery with albums for what you saved\n\u2022  Tools for pictures, video, audio and PDF, such as removing a background or making a file smaller\n\nVideo tools use FFmpeg. It looks for its own new versions."}}
+        "shots": [f"assets/screenshots/{n}.png" for n in ("home", "tools", "profiles")], "about": "Paste a link and choose the quality. Everything happens on this computer, without an account.\n\n\u2022  Many links at once, and whole profiles\n\u2022  A gallery with albums for what you saved\n\u2022  Tools for pictures, video, audio and PDF, such as removing a background or making a file smaller\n\nVideo tools use FFmpeg. It looks for its own new versions."},
+    "openklip": {"name": "OpenKlip", "repo": "OpenKlip", "branch": "master", "note": "Turns live streams into vertical clips, and posts them", "icon": "crates/core/assets/openklip.png", "web": "https://github.com/Araryarch67/OpenKlip", "license": "", "packs": [], "asset": r"OpenKlip-x86_64\.AppImage", "menu": "AudioVideo;Video;", "find": "klip clip clips clipper video photo editor subtitle shorts reels stream live youtube facebook instagram tiktok animation post",
+        "shots": [], "about": "Finds one whole moment in a live stream, cuts it into a vertical clip and posts it. The app is in Indonesian.\n\n\u2022  Clips from one YouTube address, or from channels you choose\n\u2022  Editors for video and photos, with subtitles, effects and transitions\n\u2022  Posts to YouTube, Facebook and Instagram. This is off until you turn it on\n\u2022  Claude and Codex can work with it\n\nIt needs FFmpeg. Only use videos you are allowed to use."}}
 
 
 def run(*a, t=30):
@@ -124,11 +126,12 @@ def when(s):
 
 
 # ---- from GitHub
+def raw(i, path): return f"{RAW}/{OWN[i]['repo']}/{OWN[i].get('branch', 'main')}/{path}"
 def nest(i): return DATA / "ararya/apps" / i / OWN[i]["name"]
 def owned(i, pk):
     """The package it is in, or the file, when it is here."""
     return next((p for p in OWN[i]["packs"] if p in pk), "") or (str(nest(i)) if not OWN[i]["packs"] and nest(i).is_file() else "")
-def tiles(pk): return [{"id": "own:" + i, "key": "own:" + i, "own": i, "flat": "", "arch": "", "aur": "", "name": o["name"], "note": o["note"], "icon": f"{RAW}/{o['repo']}/main/{o['icon']}", "by": "Ararya", "sure": False, "gets": 0, "here": "own" if owned(i, pk) else ""} for i, o in OWN.items()]
+def tiles(pk): return [{"id": "own:" + i, "key": "own:" + i, "own": i, "flat": "", "arch": "", "aur": "", "name": o["name"], "note": o["note"], "icon": raw(i, o["icon"]), "by": "Ararya", "sure": False, "gets": 0, "here": "own" if owned(i, pk) else ""} for i, o in OWN.items()]
 def newest(i):
     """The latest release: its version, and the file with its address, size and checksum."""
     d = fetch(f"{API}/{OWN[i]['repo']}/releases/latest"); a = next((a for a in d.get("assets") or [] if re.fullmatch(OWN[i]["asset"], a["name"])), None)
@@ -136,7 +139,7 @@ def newest(i):
     return {"version": str(d.get("tag_name", "")).removeprefix("v"), "url": a["browser_download_url"], "size": a.get("size") or 0, "sum": str(a.get("digest") or "").removeprefix("sha256:"), "changes": (d.get("body") or "")[:3000]}
 def shown(i, path):
     """Qt has no WebP of its own, so such a picture is changed once and kept."""
-    at = f"{RAW}/{OWN[i]['repo']}/main/{path}"
+    at = raw(i, path)
     if not path.endswith(".webp"): return at
     f = KEEP / f"{i}-{Path(path).stem}.png"
     if not f.is_file():
@@ -152,9 +155,9 @@ def page(i):
     pk, new = together(packages, (soft, lambda: kept("own-" + i, lambda: newest(i), 3))); at = owned(i, pk); new = new or {}
     size = heavy((cards(run("pacman", "-Qi", at)[1]) or [{}])[0].get("Installed Size")) if at in pk else nest(i).stat().st_size if at else new.get("size", 0) if not o["packs"] else 0
     src = {"from": "own", "id": i, "pack": at if at in pk else "", "version": pk.get(at, "") if at in pk else new.get("version", ""), "download": new.get("size", 0), "size": size, "note": "", "have": "yes" if at else "", "open": i if at else "", "stays": False}
-    d = {"name": o["name"], "note": o["note"], "about": o["about"], "icon": f"{RAW}/{o['repo']}/main/{o['icon']}", "by": "Ararya, who makes this shell", "license": o["license"], "free": True, "web": o["web"], "sure": False, "shots": [], "changes": "", "sources": [src], "helper": "", "trouble": "" if new else "GitHub did not answer", "key": "own:" + i}
+    d = {"name": o["name"], "note": o["note"], "about": o["about"], "icon": raw(i, o["icon"]), "by": "Ararya, who makes this shell", "license": o["license"], "free": bool(o["license"]), "web": o["web"], "sure": False, "shots": [], "changes": "", "sources": [src], "helper": "", "trouble": "" if new else "GitHub did not answer", "key": "own:" + i}
     yield d                            # the pictures may take a moment
-    yield d | {"shots": [{"small": p, "big": p, "ratio": 1.6} for p in together(*((soft, shown, i, p) for p in o["shots"])) if p]}
+    if o["shots"]: yield d | {"shots": [{"small": p, "big": p, "ratio": 1.6} for p in together(*((soft, shown, i, p) for p in o["shots"])) if p]}
 def summed(f):
     with open(f, "rb") as h: return hashlib.file_digest(h, "sha256").hexdigest()
 def settle(i):
@@ -172,10 +175,12 @@ def settle(i):
     finally: part.unlink(missing_ok=True)
     pic = to.parent / f"{i}.png"
     try:
-        with urllib.request.urlopen(f"{RAW}/{o['repo']}/main/{o['icon']}", timeout=15) as r: pic.write_bytes(r.read(3_000_000))
+        with urllib.request.urlopen(raw(i, o["icon"]), timeout=15) as r: pic.write_bytes(r.read(3_000_000))
     except OSError: pass
     m = DATA / f"applications/{i}.desktop"; m.parent.mkdir(parents=True, exist_ok=True); esc = str(to).replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%")
-    m.write_text(f"[Desktop Entry]\nType=Application\nName={o['name']}\nComment={o['note']}\nExec=\"{esc}\"\nIcon={pic if pic.is_file() else 'folder-download'}\nCategories=Network;\nX-Ararya-Store={i}\n"); print(f"{o['name']} is in the launcher"); return 0
+    # an AppImage opens itself with FUSE. Without that it can still unpack itself at every start
+    env = "env APPIMAGE_EXTRACT_AND_RUN=1 " if new["url"].endswith(".AppImage") and not (shutil.which("fusermount3") or shutil.which("fusermount")) else ""
+    m.write_text(f"[Desktop Entry]\nType=Application\nName={o['name']}\nComment={o['note']}\nExec={env}\"{esc}\"\nIcon={pic if pic.is_file() else 'folder-download'}\nCategories={o.get('menu', 'Network;')}\nX-Ararya-Store={i}\n"); print(f"{o['name']} is in the launcher"); return 0
 def unsettle(i):
     m = DATA / f"applications/{i}.desktop"
     if m.is_file() and f"X-Ararya-Store={i}" in m.read_text(errors="replace"): m.unlink()
