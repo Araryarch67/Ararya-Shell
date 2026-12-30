@@ -1,6 +1,6 @@
 # Changes
 
-## Next
+## 1.19.0
 
 ### New
 - **An app that is still open in its old version** after an update from GitHub: Ararya Shell tells you, and one button in Ararya Updates or its page in the store closes OpenKlip and opens the new one. Not while it is working on something.
