@@ -5,7 +5,8 @@
   store.py search WORDS...            in all three places at once
   store.py app own:NAME | [flatpak:ID] [arch:PACKAGE] [aur:PACKAGE]      everything about one app, and where it comes from
   store.py mine                       what is installed
-  store.py fresh                      apps from GitHub that have a newer version
+  store.py fresh                      apps from GitHub that have a newer version, and those that still run in the old one
+  store.py leave NAME                 quits such an app, so it can be opened again
   store.py goes PACKAGE               what leaves together with it, or why it has to stay
   store.py get flatpak|arch|own ID    installs. In a terminal, or a job of job.py
   store.py bring flatpak|arch ID      installs as a job, and says if it worked
@@ -41,7 +42,7 @@ OWN = {
         "shots": [f"docs/screenshots/{n}.webp" for n in ("home", "fullscreen", "lyrics", "smart-playlists", "stats")], "about": "Brings the music on your computer and YouTube Music together in one library.\n\n\u2022  FLAC and other lossless music, untouched on devices that can\n\u2022  Lyrics that follow the song\n\u2022  Smart playlists, statistics and visualizers\n\u2022  Ararya Shell shows its song, lyrics and controls"},
     "donat": {"name": "Donat", "repo": "Donat", "note": "Saves videos, audio and photos from a link", "icon": "assets/brand/icon-256.png", "web": "https://github.com/Araryarch67/Donat", "license": "GPL-3.0", "packs": [], "asset": r"Donat-v[\d.]+-linux-x64", "find": "download downloader video audio photo converter compress pdf background tiktok instagram youtube",
         "shots": [f"assets/screenshots/{n}.png" for n in ("home", "tools", "profiles")], "about": "Paste a link and choose the quality. Everything happens on this computer, without an account.\n\n\u2022  Many links at once, and whole profiles\n\u2022  A gallery with albums for what you saved\n\u2022  Tools for pictures, video, audio and PDF, such as removing a background or making a file smaller\n\nVideo tools use FFmpeg. It looks for its own new versions."},
-    "openklip": {"name": "OpenKlip", "repo": "OpenKlip", "branch": "master", "note": "Turns live streams into vertical clips, and posts them", "icon": "crates/core/assets/openklip.png", "web": "https://github.com/Araryarch67/OpenKlip", "license": "", "packs": [], "asset": r"OpenKlip-x86_64\.AppImage", "menu": "AudioVideo;Video;", "find": "klip clip clips clipper video photo editor subtitle shorts reels stream live youtube facebook instagram tiktok animation post",
+    "openklip": {"name": "OpenKlip", "repo": "OpenKlip", "branch": "master", "note": "Turns live streams into vertical clips, and posts them", "icon": "crates/core/assets/openklip.png", "web": "https://github.com/Araryarch67/OpenKlip", "license": "", "packs": [], "asset": r"OpenKlip-x86_64\.AppImage", "menu": "AudioVideo;Video;", "quit": "Keluar", "idle": "Jalankan sekarang", "find": "klip clip clips clipper video photo editor subtitle shorts reels stream live youtube facebook instagram tiktok animation post",
         "shots": [], "about": "Finds one whole moment in a live stream, cuts it into a vertical clip and posts it. The app is in Indonesian.\n\n\u2022  Clips from one YouTube address, or from channels you choose\n\u2022  Editors for video and photos, with subtitles, effects and transitions\n\u2022  Posts to YouTube, Facebook and Instagram. This is off until you turn it on\n\u2022  Claude and Codex can work with it\n\nIt needs FFmpeg. Only use videos you are allowed to use."}}
 
 
@@ -154,7 +155,7 @@ def fresh():
         if not new: mute.append(OWN[i]["name"]); continue
         v, more = held(i, new)
         if more: l.append({"id": i, "name": OWN[i]["name"], "old": v or "older", "new": more, "size": new["size"]})
-    return {"apps": l, "trouble": f"GitHub did not answer about {' and '.join(mute)}" if mute else ""}
+    return {"apps": l, "old": [{"id": i, "name": OWN[i]["name"], "quits": "quit" in OWN[i]} for i in here if inside(i)[1]], "trouble": f"GitHub did not answer about {' and '.join(mute)}" if mute else ""}
 def shown(i, path):
     """Qt has no WebP of its own, so such a picture is changed once and kept."""
     at = raw(i, path)
@@ -173,7 +174,7 @@ def page(i):
     pk, new = together(packages, (soft, lambda: kept("own-" + i, lambda: newest(i), 1 / 6))); at = owned(i, pk); new = new or {}
     v, more = (pk[at], "") if at in pk else held(i, new) if at else (new.get("version", ""), "")
     size = heavy((cards(run("pacman", "-Qi", at)[1]) or [{}])[0].get("Installed Size")) if at in pk else nest(i).stat().st_size if at else new.get("size", 0) if not o["packs"] else 0
-    src = {"from": "own", "id": i, "pack": at if at in pk else "", "version": v, "newer": more, "download": new.get("size", 0), "size": size, "note": "", "have": "yes" if at else "", "open": i if at else "", "stays": False}
+    src = {"from": "own", "id": i, "pack": at if at in pk else "", "version": v, "newer": more, "download": new.get("size", 0), "size": size, "note": "", "have": "yes" if at else "", "open": i if at else "", "stays": False, "stale": bool(at) and at not in pk and bool(inside(i)[1]), "quits": "quit" in o}
     d = {"name": o["name"], "note": o["note"], "about": o["about"], "icon": raw(i, o["icon"]), "by": "Ararya, who makes this shell", "license": o["license"], "free": bool(o["license"]), "web": o["web"], "sure": False, "shots": [], "changes": "", "sources": [src], "helper": "", "trouble": "" if new else "GitHub did not answer", "key": "own:" + i}
     yield d                            # the pictures may take a moment
     if o["shots"]: yield d | {"shots": [{"small": p, "big": p, "ratio": 1.6} for p in together(*((soft, shown, i, p) for p in o["shots"])) if p]}
@@ -190,7 +191,7 @@ def settle(i):
     try:
         if step("curl", "-fL", "--proto", "=https,http" if API.startswith("http://127.") else "=https", "--retry", "2", "-#", "-o", str(part), "--", new["url"]): raise Stop("The download did not work. Are you online?")
         if summed(part) != new["sum"]: raise Stop("The file does not match its checksum, so it was not installed")
-        print("The checksum is right", flush=True); part.chmod(0o755); runs = running(to); part.replace(to); note(i).write_text(f"{new['version']} {new['sum']}\n")
+        print("The checksum is right", flush=True); part.chmod(0o755); part.replace(to); note(i).write_text(f"{new['version']} {new['sum']}\n")
     finally: part.unlink(missing_ok=True)
     pic = to.parent / f"{i}.png"
     try:
@@ -200,14 +201,49 @@ def settle(i):
     # an AppImage opens itself with FUSE. Without that it can still unpack itself at every start
     env = "env APPIMAGE_EXTRACT_AND_RUN=1 " if new["url"].endswith(".AppImage") and not (shutil.which("fusermount3") or shutil.which("fusermount")) else ""
     m.write_text(f"[Desktop Entry]\nType=Application\nName={o['name']}\nComment={o['note']}\nExec={env}\"{esc}\"\nIcon={pic if pic.is_file() else 'folder-download'}\nCategories={o.get('menu', 'Network;')}\nX-Ararya-Store={i}\n"); print(f"{o['name']} is in the launcher")
-    if runs: print(f"{o['name']} is still open in its old version. Quit it, also from the tray, and open it again")
+    if inside(i)[1]: print(f"{o['name']} is still open in its old version. Quit it, also from the tray, and open it again")
     return 0
-def running(p):
-    for x in Path("/proc").glob("[0-9]*/exe"):
+def inside(i):
+    """What runs of it, and which of that still comes from a file that was replaced. As the tools of an AI (mcp) it has no window."""
+    at, all, old = str(nest(i)), [], []
+    try: now = nest(i).stat().st_ino
+    except OSError: return [], []
+    for p in Path("/proc").glob("[0-9]*"):
         try:
-            if os.readlink(x) == str(p): return True
+            if p.stat().st_uid != os.getuid(): continue
+            here = os.readlink(p / "exe").startswith(at)
+            if not here and f"APPIMAGE={at}".encode() not in (p / "environ").read_bytes().split(b"\0"): continue
+            if b"mcp" in (p / "cmdline").read_bytes().split(b"\0"): continue
+            all.append(int(p.name))
+            if here and (p / "exe").stat().st_ino != now: old.append(int(p.name))
         except OSError: pass
-    return False
+    return all, old
+def leave(i):
+    """Quits it the way you would: through its menu in the tray. Never while it works on something."""
+    o = OWN.get(i) or {}
+    if "quit" not in o: raise Stop("Close it yourself, and open it again")
+    all, old = inside(i)
+    if not old: return {"done": True}
+    import gi
+    from gi.repository import Gio, GLib
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    def call(to, path, face, what, args=None): return bus.call_sync(to, path, face, what, args, None, 0, 4000, None).unpack()
+    main = ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus"); found = None
+    for n in call(*main, "ListNames")[0]:
+        try:
+            if not n.startswith(":") or call(*main, "GetConnectionUnixProcessID", GLib.Variant("(s)", (n,)))[0] not in all: continue
+            m = call(n, "/StatusNotifierItem", "org.freedesktop.DBus.Properties", "Get", GLib.Variant("(ss)", ("org.kde.StatusNotifierItem", "Menu")))[0]
+            found = n, m, {k[1].get("label", "").replace("_", ""): (k[0], k[1].get("enabled", True)) for k in call(n, m, "com.canonical.dbusmenu", "GetLayout", GLib.Variant("(iias)", (0, -1, [])))[1][2]}; break
+        except GLib.Error: pass
+    if not found or o["quit"] not in found[2]: raise Stop(f"{o['name']} has no menu in the tray. Quit it yourself, and open it again")
+    # this entry is grey as long as it has something to do
+    if not found[2].get(o["idle"], (0, False))[1] or any(int(c) not in all for p in all for c in lines("pgrep", "-P", p)): raise Stop(f"{o['name']} is working on something. Try again when it is done")
+    try: call(found[0], found[1], "com.canonical.dbusmenu", "Event", GLib.Variant("(isvu)", (found[2][o["quit"]][0], "clicked", GLib.Variant("s", ""), 0)))
+    except GLib.Error: pass            # gone before it answered
+    for _ in range(40):
+        if not inside(i)[1]: return {"done": True}
+        time.sleep(0.25)
+    raise Stop(f"{o['name']} did not quit. It may be asking you something")
 def unsettle(i):
     m = DATA / f"applications/{i}.desktop"
     if m.is_file() and f"X-Ararya-Store={i}" in m.read_text(errors="replace"): m.unlink()
@@ -441,7 +477,7 @@ def main():
     if w == "get" and len(a) == 2 or w == "drop" and len(a) in (2, 3):
         try: return (get if w == "get" else drop)(*a)
         except Stop as e: print(e); return 1
-    f = {"front": front, "kind": kind, "mine": mine, "fresh": fresh, "app": app, "goes": goes, "bring": bring, "search": lambda *a: search(" ".join(a[1:] if a[:1] == ("--",) else a))}.get(w)
+    f = {"front": front, "kind": kind, "mine": mine, "fresh": fresh, "leave": leave, "app": app, "goes": goes, "bring": bring, "search": lambda *a: search(" ".join(a[1:] if a[:1] == ("--",) else a))}.get(w)
     if not f: sys.exit(__doc__)
     try:
         d = f(*a)

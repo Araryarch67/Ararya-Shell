@@ -71,6 +71,7 @@ AppWindow {
         target: Jobs
         function onEnded(j) { if (!["store", "packages", "updates"].includes(j.tag)) return; win.goes = null; here.go("mine"); front.go("front"); if (win.kind) { win.leaf = 1; rack.go("kind", win.kind); } if (win.open) about.go("app", ...win.open.split(" ")); if (win.q.length > 1) finder.go("search", win.q); }
     }
+    Connections { target: Updates; function onReopened(id) { if (win.open === "own:" + id) about.go("app", win.open); } }
     function ask(t) { back(); field.text = t; pace.stop(); q = t.trim(); }
     function show(a) { card = a; app = null; at = 0; goes = null; trouble = ""; open = a.key; about.go("app", ...a.key.split(" ")); }
     function back() { open = ""; app = null; card = null; goes = null; trouble = ""; about.drop(); }
@@ -83,11 +84,7 @@ AppWindow {
         else Jobs.run(name, ["python3", "-I", script, "get", s.from, s.id], { tag: "store", only: ["pacman"] });
     }
     function remove(all) { Jobs.run("Remove " + app.name, ["python3", "-I", script, "drop", src.pack || !["flatpak", "own"].includes(src.from) ? "pacman" : src.from, src.pack || src.id, ...(all && src.from === "flatpak" ? ["all"] : [])], { tag: "store", only: ["pacman"] }); }
-    function start(id) {
-        const e = DesktopEntries.byId(id) ?? DesktopEntries.heuristicLookup(id);
-        if (!e) { trouble = "It has no entry in the menu yet. Try again in a moment."; return; }
-        Quickshell.execDetached({ command: e.runInTerminal ? DefaultApps.terminal(e.command) : Sys.onCard([...e.command]), workingDirectory: e.workingDirectory, environment: { MALLOC_CONF: null, J2D_UISCALE: String(Math.max(1, Math.round(Hyprland.focusedMonitor?.scale ?? 1))) } });
-    }
+    function start(id) { if (!DefaultApps.start(id)) trouble = "It has no entry in the menu yet. Try again in a moment."; }
 
     Timer { id: pace; interval: 450; onTriggered: { if (win.open) win.back(); win.q = field.text.trim(); } }
     heading: [
@@ -275,6 +272,8 @@ AppWindow {
                 }
             }
             Note { visible: win.trouble !== ""; tone: Theme.critical; icon: "error"; words: win.trouble }
+            Note { visible: page.s?.stale ?? false; icon: "restart_alt"; words: Updates.stuck || `${page.a?.name} is still open in its old version. ` + (page.s?.quits ? "Open it again to use the new one" : "Close it and open it again to use the new one")
+                Btn { visible: page.s?.quits ?? false; word: Updates.leaving ? "Closing" : "Open again"; enabled: !Updates.leaving; onClicked: Updates.reopen(page.s.id) } }
             // before it goes
             Rectangle {
                 visible: !!win.goes

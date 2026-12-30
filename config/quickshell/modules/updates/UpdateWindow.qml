@@ -69,6 +69,11 @@ AppWindow {
                     }
                 }
                 Banner { visible: Updates.next !== ""; icon: "auto_awesome"; words: `Ararya Shell ${Updates.next} is out`; Btn { word: "Look"; onClicked: win.page = 3 } }
+                Repeater {
+                    model: ScriptModel { values: Updates.data.old ?? []; objectProp: "id" }
+                    Banner { required property var modelData; icon: "restart_alt"; words: Updates.stuck || `${modelData.name} is updated, but still open in its old version` + (modelData.quits ? "" : ". Close it and open it again")
+                        Btn { visible: modelData.quits; word: Updates.leaving ? "Closing" : "Open again"; enabled: !Updates.leaving; onClicked: Updates.reopen(modelData.id) } }
+                }
                 Banner { visible: Updates.data.restart; icon: "restart_alt"; words: "A new kernel is installed. Until you restart, a new USB drive or device may not work"; HoldButton { implicitHeight: 36; icon: "restart_alt"; word: "Hold to restart"; onHeld: { fill = 0; Quickshell.execDetached(["systemctl", "reboot"]); } } }
                 Banner { visible: Updates.count > 0 && Updates.tight; tone: Theme.critical; icon: "hard_drive"; words: `Only ${Updates.size(Updates.data.free)} is free, which may be too little for this`; Btn { word: "Make room"; onClicked: { Shell.diskClean = true; Shell.disks = true; } } }
                 Banner { visible: Updates.count > 0 && Sys.hasBattery && !Sys.plugged && Sys.battery < 40; tone: Theme.critical; icon: "battery_alert"; words: `The battery is at ${Sys.battery}%. Plug in the charger first, an update should not be cut short` }

@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 
 // Which app opens what. The work is done by scripts/default-apps.py.
@@ -14,6 +15,13 @@ Singleton {
     // the app of a window. Asked again once the list of apps is read, right after the start it is still empty
     readonly property int known: DesktopEntries.applications.values.length
     function entry(id) { return known >= 0 && id ? DesktopEntries.heuristicLookup(id) : null; }
+    // opens an app by its name in the menu; false when it is not there
+    function start(id) {
+        const e = DesktopEntries.byId(id) ?? DesktopEntries.heuristicLookup(id);
+        if (!e) return false;
+        Quickshell.execDetached({ command: e.runInTerminal ? terminal(e.command) : Sys.onCard([...e.command]), workingDirectory: e.workingDirectory, environment: { MALLOC_CONF: null, J2D_UISCALE: String(Math.max(1, Math.round(Hyprland.focusedMonitor?.scale ?? 1))) } });
+        return true;
+    }
     // a command to run inside the default terminal
     function terminal(command) {
         const t = shell.split(" ");

@@ -184,6 +184,7 @@ Singleton {
         }
         function run(action) {
             if (action?.reply) { root.reply(t); return; }
+            if (!action && go === "updates") { Shell.updatesPage = 0; Shell.updates = true; }
             if (!action && go === "new") { Shell.updatesPage = 3; Shell.updates = true; }
             const stay = n?.resident ?? false;
             if (n) action?.invoke();

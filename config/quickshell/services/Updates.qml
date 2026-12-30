@@ -7,7 +7,7 @@ import qs.config
 // Waiting updates from Arch, the AUR, Flatpak, GitHub, Git and firmware, and Arch news (scripts/updates.py). Looks every three hours.
 Singleton {
     id: root
-    property var data: ({ updates: [], news: [], download: 0, restart: false, last: 0, checked: 0, error: "", version: "", releases: [], shellError: "", trouble: {}, sources: [], free: 0, waiting: [], helper: "", flatpak: false, firmware: false })
+    property var data: ({ updates: [], news: [], download: 0, restart: false, last: 0, checked: 0, error: "", version: "", releases: [], shellError: "", trouble: {}, sources: [], free: 0, waiting: [], old: [], helper: "", flatpak: false, firmware: false })
     // what this computer runs, for the names on the pages
     readonly property string distro: (os.text().match(/^NAME="?([^"\n]+)/m)?.[1] ?? "Arch").replace(/ (GNU\/)?Linux.*/, "")
     readonly property bool arch: /^ID(_LIKE)?=.*\barch/m.test(os.text())
@@ -49,7 +49,32 @@ Singleton {
         if (rest.length) Jobs.run(rest.length === 1 && rest[0] === "firmware" ? "Firmware" : "Updates", ["python3", "-I", script, "install", ...rest], { tag: "updates", only: ["pacman"] });
         if (git.length) Jobs.run(git.length === 1 && git[0] !== "git" ? "Building " + git[0].slice(4) : "Programs from Git", ["python3", "-I", script, "install", ...git], { tag: "updates" });
     }
-    Connections { target: Jobs; function onEnded(j) { if (j.tag === "updates" || j.tag === "packages") root.check(); } }
+    Connections { target: Jobs; function onEnded(j) { if (["updates", "packages", "store"].includes(j.tag)) root.check(); } }
+
+    // updated, but still open in the old version: say so once, and open it again when you want
+    property string stuck: ""
+    property var told: []
+    property string going
+    readonly property bool leaving: bye.running
+    signal reopened(string id)
+    function reopen(id) { if (bye.running) return; stuck = ""; going = id; bye.running = true; }
+    onDataChanged: {
+        const l = data.old ?? [], first = l.filter(a => !told.includes(a.id));
+        told = l.map(a => a.id);
+        if (!l.length) stuck = "";
+        if (first.length) Quickshell.execDetached(["notify-send", "-a", "Ararya Shell", "-h", "string:x-ararya-open:updates", first.map(a => a.name).join(" and ") + (first.length === 1 ? " has" : " have") + " a new version", "The old one is still open. Click to open it again"]);
+    }
+    Process {
+        id: bye
+        command: ["python3", "-I", Quickshell.shellPath("scripts/store.py"), "leave", root.going]
+        stdout: StdioCollector { id: last }
+        onExited: {
+            let d = { error: "It could not be closed. Quit it yourself, and open it again" }; try { d = JSON.parse(last.text); } catch (e) {}
+            if (d.error) { root.stuck = d.error; return; }
+            if (!DefaultApps.start(root.going)) root.stuck = "It is closed. Open it from the launcher";
+            root.data = Object.assign({}, root.data, { old: (root.data.old ?? []).filter(a => a.id !== root.going) }); root.reopened(root.going);
+        }
+    }
 
     // programs you build from Git
     property string wrong: ""

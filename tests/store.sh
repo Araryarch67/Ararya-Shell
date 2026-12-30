@@ -86,6 +86,38 @@ if [ "$(uname -m)" = x86_64 ]; then
     touch "$T/off"; s fresh; is "without internet it says so" '(d["apps"], d["trouble"])' "([], 'GitHub did not answer about OpenKlip')"; rm "$T/off"
     ARARYA_JOB=1 python3 -I "$S/updates.py" install own > "$T/out" 2>&1 && [ "$("$K/OpenKlip")" = newer ] || no "update openklip"; s fresh; is "Ararya Updates installs it" 'd["apps"]' "[]"
     s mine; is "and the new version is written down" '[a["version"] for a in d["apps"] if a["from"] == "own"]' "['0.2.0']"
+    cat > "$T/tray.py" <<'P'
+import os, sys
+from gi.repository import Gio, GLib
+T, loop = os.environ["T"], GLib.MainLoop(); bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+X = Gio.DBusNodeInfo.new_for_xml('<node><interface name="org.kde.StatusNotifierItem"><property name="Menu" type="o" access="read"/></interface><interface name="com.canonical.dbusmenu"><method name="GetLayout"><arg type="i" direction="in"/><arg type="i" direction="in"/><arg type="as" direction="in"/><arg type="u" direction="out"/><arg type="(ia{sv}av)" direction="out"/></method><method name="Event"><arg type="i" direction="in"/><arg type="s" direction="in"/><arg type="v" direction="in"/><arg type="u" direction="in"/></method></interface></node>')
+def did(c, who, path, face, what, args, call):
+    if what == "GetLayout":
+        kids = [GLib.Variant("(ia{sv}av)", (n, {"label": GLib.Variant("s", l), "enabled": GLib.Variant("b", on)}, [])) for n, l, on in ((4, "Jalankan sekarang", not os.path.exists(T + "/busy")), (7, "Keluar", True))]
+        return call.return_value(GLib.Variant("(u(ia{sv}av))", (1, (0, {}, kids))))
+    call.return_value(None); open(T + "/clicked", "w").write(str(args.unpack()[0])); GLib.timeout_add(100, loop.quit)
+bus.register_object("/StatusNotifierItem", X.interfaces[0], None, lambda *a: GLib.Variant("o", "/MenuBar"), None); bus.register_object("/MenuBar", X.interfaces[1], did, None, None)
+open(T + "/up", "w").write("x"); GLib.timeout_add_seconds(40, loop.quit); loop.run()
+P
+    if python3 -c 'from gi.repository import Gio' 2>/dev/null && command -v dbus-run-session > /dev/null; then
+        cat > "$T/old.sh" <<'P'
+set -e; K="$T/my data/ararya/apps/openklip"; cp "$K/OpenKlip" "$T/real"; cp "$(python3 -c 'import os,sys; print(os.path.realpath(sys.executable))')" "$K/OpenKlip"
+q() { python3 -I "$S/store.py" "$@" | python3 -c "import json,sys; d=json.loads(sys.stdin.read().splitlines()[-1]); print($Q)"; }
+PYTHONHOME=$(python3 -c 'import sys; print(sys.base_prefix)') "$K/OpenKlip" "$T/tray.py" & P=$!; for _ in $(seq 50); do [ -s "$T/up" ] && break; sleep .1; done
+Q='d["old"]'; echo "same file: $(q fresh)"; cp "$T/real" "$K/new"; mv "$K/new" "$K/OpenKlip"
+echo "replaced: $(q fresh)"; Q='(d["sources"][0]["stale"], d["sources"][0]["quits"])'; echo "page: $(q app own:openklip)"
+touch "$T/busy"; Q='d.get("error")'; echo "busy: $(q leave openklip || true)"; [ -d /proc/$P ] && [ ! -e "$T/clicked" ]; rm "$T/busy"
+Q='d.get("done")'; echo "left: $(q leave openklip)"; echo "clicked: $(cat "$T/clicked")"; Q='d["old"]'; echo "after: $(q fresh)"
+P
+        S="$S" T="$T" timeout 60 dbus-run-session -- bash "$T/old.sh" > "$T/out" 2>&1 || no "old version"
+        [ "$(cat "$T/out")" = "same file: []
+replaced: [{'id': 'openklip', 'name': 'OpenKlip', 'quits': True}]
+page: (True, True)
+busy: OpenKlip is working on something. Try again when it is done
+left: True
+clicked: 7
+after: []" ] && ok "an app still open in its old version is found, left alone while it works, and quits through its own menu" || no "old version"
+    fi
     printf '#!/bin/sh\necho itself\n' > "$K/OpenKlip"; s mine; is "an app that renewed itself gets no wrong number" '[a["version"] for a in d["apps"] if a["from"] == "own"]' "['']"
     s drop own openklip && [ -z "$(find "$T/my data" -type f)" ] && ok "and leaves nothing behind either" || no "drop openklip"
 fi

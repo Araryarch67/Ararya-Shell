@@ -27,7 +27,7 @@ def run(*cmd, t=120, **k):
     except (OSError, subprocess.TimeoutExpired): return None
 def helper(): return next((h for h in ("yay", "paru") if shutil.which(h)), "")
 out = {"error": "", "updates": [], "news": [], "download": 0, "restart": not any(Path(d, os.uname().release).is_dir() for d in ("/usr/lib/modules", "/lib/modules", "/run/booted-system/kernel-modules/lib/modules")), "last": 0, "version": "0.0.0", "releases": [], "shellError": "", "checked": int(time.time()),
-       "trouble": {}, "helper": helper(), "flatpak": bool(shutil.which("flatpak")), "firmware": bool(shutil.which("fwupdmgr")), "sources": [], "free": 0, "waiting": []}
+       "trouble": {}, "helper": helper(), "flatpak": bool(shutil.which("flatpak")), "firmware": bool(shutil.which("fwupdmgr")), "sources": [], "free": 0, "waiting": [], "old": []}
 def item(of, name, old, new, size=0, **k): return {"from": of, "name": name, "old": old, "new": new, "size": size, "repo": "", "id": name, "note": ""} | k
 
 
@@ -85,6 +85,7 @@ def own():
     try: d = json.loads(r.stdout)
     except (AttributeError, ValueError): raise Stop("Ararya Store could not look for updates")
     if d.get("trouble"): out["trouble"]["own"] = d["trouble"]
+    out["old"] = d.get("old", [])      # updated, but still open as it was
     return [item("own", a["name"], a["old"], a["new"], a["size"], id=a["id"]) for a in d.get("apps", [])]
 def firmware():
     if not out["firmware"]: return []
